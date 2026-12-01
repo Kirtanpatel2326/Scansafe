@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+import { supabase, ensurePersistentSession, signOut } from '@/lib/supabase'
 import { User } from '@supabase/supabase-js'
 import { LogOut, User as UserIcon, ShieldAlert, Sparkles, History, Camera, CreditCard, ChevronDown, FileText, Zap, Crown, GitCompare, Menu, X, Bookmark } from 'lucide-react'
 import LanguageSwitcher from './LanguageSwitcher'
@@ -31,11 +31,12 @@ export default function Header() {
   const t = useTranslation(lang)
 
   useEffect(() => {
-    // Get current user session
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setUser(user)
-      if (user) {
-        fetchUserProfile(user.id)
+    // Restore persistent session (cookies -> refresh -> localStorage backup)
+    ensurePersistentSession().then((session) => {
+      const currentUser = session?.user ?? null
+      setUser(currentUser)
+      if (currentUser) {
+        fetchUserProfile(currentUser.id)
       }
     })
 
@@ -45,7 +46,7 @@ export default function Header() {
       setUser(currentUser)
       if (currentUser) {
         fetchUserProfile(currentUser.id)
-      } else {
+      } else if (_event === 'SIGNED_OUT') {
         setScanCredits(0)
         setScanPlan('free')
       }
@@ -74,9 +75,8 @@ export default function Header() {
   }
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut()
     setIsDropdownOpen(false)
-    window.location.href = '/'
+    await signOut()
   }
 
   const isActive = (path: string) => pathname === path

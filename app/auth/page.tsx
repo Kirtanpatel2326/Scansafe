@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase, signInWithGoogle, signInWithApple } from '@/lib/supabase'
+import { supabase, ensurePersistentSession, signInWithGoogle, signInWithApple } from '@/lib/supabase'
 import { Sparkles, Mail, Lock, User, ArrowRight, RefreshCw, AlertCircle, CheckCircle } from 'lucide-react'
 import { motion } from 'framer-motion'
 
@@ -32,9 +32,9 @@ export default function AuthPage() {
       }
     }
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    ensurePersistentSession().then((session) => {
       if (session?.user) {
-        router.push('/')
+        router.replace('/')
       }
     })
   }, [router])

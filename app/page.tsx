@@ -28,7 +28,7 @@ import {
   Baby,
   ActivitySquare
 } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
+import { supabase, ensurePersistentSession } from '@/lib/supabase'
 import { motion, useScroll, useTransform, Variants } from 'framer-motion'
 import { useTranslation } from '@/lib/translations'
 
@@ -53,7 +53,7 @@ export default function LandingPage() {
   const t = useTranslation(lang)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    ensurePersistentSession().then((session) => {
       setIsLoggedIn(!!session)
       
       const email = session?.user?.email?.toLowerCase()

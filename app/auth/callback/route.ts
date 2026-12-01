@@ -1,29 +1,60 @@
-import { createClient } from '@/lib/supabase-server'
+import { createServerClient } from '@supabase/ssr'
 import { NextRequest, NextResponse } from 'next/server'
 
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const code = searchParams.get('code')
-  
+  const requestUrl = new URL(request.url)
+  const code = requestUrl.searchParams.get('code')
+  const nextPath = requestUrl.searchParams.get('redirect') || requestUrl.searchParams.get('next') || '/'
+  const safeRedirect = nextPath.startsWith('/') ? nextPath : '/'
+
+  const response = NextResponse.redirect(new URL(safeRedirect, requestUrl.origin))
+  const isHttps = requestUrl.protocol === 'https:'
+
   if (code) {
-    const supabase = await createClient()
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookieOptions: {
+          maxAge: 31536000, // 1 year persistent session
+          secure: isHttps,
+          sameSite: 'lax',
+          path: '/'
+        },
+        cookies: {
+          getAll() {
+            return request.cookies.getAll()
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              response.cookies.set(name, value, {
+                ...options,
+                maxAge: options?.maxAge === 0 ? 0 : 31536000,
+                sameSite: 'lax',
+                path: '/',
+                secure: isHttps
+              })
+            )
+          }
+        }
+      }
+    )
+
     const { data, error } = await supabase.auth.exchangeCodeForSession(code)
-    
+
     if (!error && data?.user) {
       const user = data.user
-      
-      // Check if user profile already exists
+
       const { data: profile } = await supabase
         .from('profiles')
         .select('id')
         .eq('id', user.id)
-        .single()
-        
+        .maybeSingle()
+
       if (!profile) {
-        // Create user profile
         const email = user.email || ''
         const fullName = user.user_metadata?.full_name || email.split('@')[0] || 'User'
-        
+
         await supabase.from('profiles').insert({
           id: user.id,
           email: email,
@@ -36,6 +67,5 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Redirect to home page
-  return NextResponse.redirect(new URL('/', request.url))
+  return response
 }

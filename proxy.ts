@@ -9,6 +9,8 @@ export async function proxy(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
+  const isHttps = request.nextUrl.protocol === 'https:'
+
   if (supabaseUrl && supabaseKey) {
     const supabase = createServerClient(
       supabaseUrl,
@@ -16,7 +18,7 @@ export async function proxy(request: NextRequest) {
       {
         cookieOptions: {
           maxAge: 31536000, // 1 year in seconds
-          secure: true,
+          secure: isHttps,
           sameSite: 'lax',
           path: '/'
         },
@@ -27,7 +29,13 @@ export async function proxy(request: NextRequest) {
           setAll(cookiesToSet) {
             cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
             cookiesToSet.forEach(({ name, value, options }) =>
-              supabaseResponse.cookies.set(name, value, options)
+              supabaseResponse.cookies.set(name, value, {
+                ...options,
+                maxAge: options?.maxAge === 0 ? 0 : 31536000,
+                sameSite: 'lax',
+                path: '/',
+                secure: isHttps
+              })
             )
           },
         },

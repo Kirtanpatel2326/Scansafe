@@ -4,7 +4,7 @@ import React, { useEffect, useState, useRef } from 'react'
 import Header from '@/components/Header'
 import { compressImageFile } from '@/lib/image-compress'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+import { supabase, ensurePersistentSession } from '@/lib/supabase'
 import { User } from '@supabase/supabase-js'
 import { 
   GitCompare, 
@@ -156,7 +156,7 @@ export default function ComparePage() {
       if (isMounted) setLoadingSession(false)
     }, 1200)
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    ensurePersistentSession().then((session) => {
       if (!isMounted) return
       setUser(session?.user ?? null)
       setLoadingSession(false)

@@ -6,7 +6,7 @@ import Link from 'next/link'
 import Header from '@/components/Header'
 import ScanUpload from '@/components/ScanUpload'
 import ResultCard, { IngredientAnalysisResult } from '@/components/ResultCard'
-import { supabase } from '@/lib/supabase'
+import { supabase, ensurePersistentSession } from '@/lib/supabase'
 import { User } from '@supabase/supabase-js'
 import { 
   Sparkles, 
@@ -168,23 +168,12 @@ export default function ScanPage() {
     // Safety timeout: never leave user hanging on loading spinner if network hangs
     const safetyTimer = setTimeout(() => {
       if (isMounted) setLoadingSession(false)
-    }, 1500)
+    }, 3000)
 
-    // 1. Check active session (retrieves cached session and handles background refreshes)
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+    // 1. Restore persistent session automatically (cookies -> refresh -> localStorage backup)
+    ensurePersistentSession().then(async (session) => {
       if (!isMounted) return
-      let activeUser = session?.user ?? null
-
-      // If no cached session, attempt a fast refresh to catch valid refresh cookies/tokens
-      if (!activeUser) {
-        try {
-          const { data: refreshRes } = await supabase.auth.refreshSession()
-          if (refreshRes?.session?.user) {
-            session = refreshRes.session
-            activeUser = refreshRes.session.user
-          }
-        } catch {}
-      }
+      const activeUser = session?.user ?? null
 
       setUser(activeUser)
 
@@ -219,12 +208,13 @@ export default function ScanPage() {
       if (isMounted) setLoadingSession(false)
     })
 
-    // 2. Listen for auth changes (token refreshes, sign ins, sign outs)
+    // 2. Listen for auth changes (token refreshes, sign ins, explicit sign outs)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      const currentUser = session?.user ?? null
-      setUser(currentUser)
-      if (currentUser) {
-        await fetchProfile(currentUser.id)
+      if (session?.user) {
+        setUser(session.user)
+        await fetchProfile(session.user.id)
+      } else if (event === 'SIGNED_OUT') {
+        setUser(null)
       }
     })
 

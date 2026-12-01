@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { ensurePersistentSession } from "@/lib/supabase"
 import { 
   Bookmark, 
   Trash2, 
@@ -41,10 +42,11 @@ export default function SavedProductsPage() {
     setIsLoading(true)
     setError(null)
     try {
+      await ensurePersistentSession()
       const res = await fetch("/api/saved")
       if (!res.ok) {
         if (res.status === 401) {
-          router.push("/auth/login?redirect=/saved")
+          router.push("/auth?redirect=/saved")
           return
         }
         throw new Error("Failed to load saved shopping list")

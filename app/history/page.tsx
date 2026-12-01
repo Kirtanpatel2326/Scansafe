@@ -6,7 +6,7 @@ import Header from '@/components/Header'
 import ResultCard from '@/components/ResultCard'
 import NutritionTable from '@/components/NutritionTable'
 import OnboardingChecklist from '@/components/OnboardingChecklist'
-import { supabase } from '@/lib/supabase'
+import { supabase, ensurePersistentSession } from '@/lib/supabase'
 import { User } from '@supabase/supabase-js'
 import { History, Search, ArrowLeft, ShieldCheck, ShieldAlert, Shield, Calendar, RefreshCw, ChevronRight, Trash2 } from 'lucide-react'
 
@@ -35,8 +35,8 @@ export default function HistoryPage() {
   const [historyImageUrl, setHistoryImageUrl] = useState<string | null>(null)
 
   useEffect(() => {
-    // 1. Check active session (retrieves cached session and handles background refreshes)
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+    // 1. Check and restore persistent session automatically
+    ensurePersistentSession().then(async (session) => {
       const currentUser = session?.user ?? null
       if (currentUser) {
         setUser(currentUser)
@@ -48,11 +48,13 @@ export default function HistoryPage() {
       }
     })
 
-    // 2. Listen for auth changes (token refreshes, sign ins, sign outs)
+    // 2. Listen for explicit sign-outs or session updates (ignore transient null INITIAL_SESSION)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       const currentUser = session?.user ?? null
-      setUser(currentUser)
-      if (!currentUser) {
+      if (currentUser) {
+        setUser(currentUser)
+      } else if (event === 'SIGNED_OUT') {
+        setUser(null)
         router.push('/auth')
       }
     })

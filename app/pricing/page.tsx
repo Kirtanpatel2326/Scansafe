@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Header from '@/components/Header'
-import { supabase } from '@/lib/supabase'
+import { supabase, ensurePersistentSession } from '@/lib/supabase'
 import { User } from '@supabase/supabase-js'
 import {
   getAllPacks,
@@ -87,8 +87,8 @@ export default function PricingPage() {
         setIsIndia(tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta')
       })
 
-    // 1. Check active session in parallel with server region detection
-    const checkSession = supabase.auth.getSession().then(async ({ data: { session } }) => {
+    // 1. Check and restore persistent session in parallel with server region detection
+    const checkSession = ensurePersistentSession().then(async (session) => {
       const currentUser = session?.user ?? null
       if (!active) return
       setUser(currentUser)
