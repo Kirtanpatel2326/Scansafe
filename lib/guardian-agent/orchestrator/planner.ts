@@ -107,8 +107,7 @@ IMPORTANT: searchQueries MUST identify the target food category. For instance, i
           generationConfig: {
             temperature: 0.1,
             maxOutputTokens: 1200,
-            responseMimeType: 'application/json',
-            thinkingConfig: { thinkingBudget: 0 }
+            responseMimeType: 'application/json'
           }
         })
       })

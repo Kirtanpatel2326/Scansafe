@@ -1475,8 +1475,7 @@ JSON.stringify({
           generationConfig: {
             responseMimeType: "application/json",
             maxOutputTokens: 2048,
-            temperature: 0.1,
-            thinkingConfig: { thinkingBudget: 0 }
+            temperature: 0.1
           }
         },
         {
@@ -1587,8 +1586,7 @@ Return ONLY raw JSON.`;
           contents: [{ parts: [{ text: enrichmentPrompt }] }],
           generationConfig: {
             responseMimeType: "application/json",
-            maxOutputTokens: 1500,
-            thinkingConfig: { thinkingBudget: 0 }
+            maxOutputTokens: 1500
           }
         },
         {
@@ -1934,8 +1932,7 @@ JSON.stringify({
         ],
         generationConfig: {
           responseMimeType: "application/json",
-          maxOutputTokens: 1500,
-          thinkingConfig: { thinkingBudget: 0 }
+          maxOutputTokens: 1500
         }
       },
       {

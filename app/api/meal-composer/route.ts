@@ -449,8 +449,7 @@ Return ONLY plain text.`;
           {
             contents: [{ parts: [{ text: promptText }] }],
             generationConfig: {
-              maxOutputTokens: 500,
-              thinkingConfig: { thinkingBudget: 0 }
+              maxOutputTokens: 500
             }
           },
           { headers: { "content-type": "application/json" } }
