@@ -55,7 +55,8 @@ export async function runGuardianAutonomousAgent(
   }
   const VALID_CONSTRAINTS = [
     'peanut', 'tree_nut', 'milk', 'egg', 'soy', 'wheat', 'sesame',
-    'gluten', 'crustacean', 'fish', 'mustard', 'celery', 'lupin', 'mollusc', 'sulphite'
+    'gluten', 'crustacean', 'fish', 'mustard', 'celery', 'lupin', 'mollusc', 'sulphite',
+    'jain', 'swaminarayan'
   ]
   for (const c of rawRequest.constraints) {
     if (!VALID_CONSTRAINTS.includes(c)) {

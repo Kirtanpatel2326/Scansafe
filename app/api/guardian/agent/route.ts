@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { AgentRequestSchema, executeGuardianAgent } from '@/lib/guardian-agent/engine'
 import { searchApprovedCatalog } from '@/lib/guardian-agent/catalog'
-import { createClient } from '@/lib/supabase-server'
+import { createClient, createAdminClient } from '@/lib/supabase-server'
 import {
   checkGuardianRateLimitShared,
   extractClientIdentifier,
@@ -27,18 +27,40 @@ export async function POST(request: Request) {
   let db: Awaited<ReturnType<typeof createClient>> | undefined
 
   if (hasDatabase) {
+    let usingBearer = false
     try {
       db = await createClient()
       const { data } = await db.auth.getUser()
       userId = data.user?.id
     } catch {
-      // Unauthenticated / offline context
+      // Unauthenticated / cookie missing context
+    }
+    if (!userId) {
+      const authHeader = request.headers.get('authorization')
+      if (authHeader && authHeader.startsWith('Bearer ')) {
+        const token = authHeader.substring(7).trim()
+        if (token) {
+          try {
+            const adminClient = createAdminClient()
+            const tokenUserRes = await adminClient.auth.getUser(token)
+            if (tokenUserRes.data?.user) {
+              userId = tokenUserRes.data.user.id
+              usingBearer = true
+            }
+          } catch {
+            // Invalid bearer token
+          }
+        }
+      }
     }
     if (!userId) {
       return NextResponse.json(
         { error: 'Authentication required. Please sign in to run the Guardian Agent.' },
         { status: 401 }
       )
+    }
+    if (usingBearer) {
+      db = createAdminClient() as any
     }
   }
 

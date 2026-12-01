@@ -16,7 +16,9 @@ export const ConstraintEnum = z.enum([
   'celery',
   'lupin',
   'mollusc',
-  'sulphite'
+  'sulphite',
+  'jain',
+  'swaminarayan'
 ])
 export type Constraint = z.infer<typeof ConstraintEnum>
 

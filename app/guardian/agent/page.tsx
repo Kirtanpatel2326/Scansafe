@@ -1,8 +1,12 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
+import { motion } from 'framer-motion'
 import Header from '@/components/Header'
 import { compressImageFile } from '@/lib/image-compress'
+import { ensurePersistentSession, supabase } from '@/lib/supabase'
+import type { User } from '@supabase/supabase-js'
 import {
   ShieldAlert,
   ShieldCheck,
@@ -25,10 +29,15 @@ import {
   ShoppingBag,
   ExternalLink,
   X,
-  Check
+  Check,
+  Sparkles,
+  Bot,
+  Ban
 } from 'lucide-react'
 
 const ALLERGEN_OPTIONS = [
+  { id: 'jain', label: 'Jain Diet (No Onion/Garlic/Roots)' },
+  { id: 'swaminarayan', label: 'Swaminarayan (No Onion/Garlic/Hing)' },
   { id: 'peanut', label: 'Peanuts' },
   { id: 'tree_nut', label: 'Tree Nuts' },
   { id: 'milk', label: 'Milk / Dairy' },
@@ -47,10 +56,40 @@ const ALLERGEN_OPTIONS = [
 ] as const
 
 const GOAL_PRESETS = [
-  'Find suitable peanut-free breakfast options under 250 INR',
+  'Find Swaminarayan-safe snacks (no onion, garlic, or hing) under 250 INR',
+  'Find strict Jain snacks (no onion, garlic, potato, or roots) under 250 INR',
   'Compare dairy-free protein bars with clean ingredient declarations',
-  'Identify gluten-free snack options with zero cross-contact warnings',
-  'Evaluate quick breakfast choices free from soy and tree nuts under 30 AED'
+  'Identify gluten-free snack options with zero cross-contact warnings'
+]
+
+const SAMPLE_EVIDENCE_PACK = [
+  {
+    id: 'sample_masala_chips',
+    name: 'Masala Cream & Onion Chips',
+    ingredients: 'Potato, Edible Vegetable Oil, Salt, Onion Powder, Garlic Powder, Milk Solids',
+    allergenStatement: 'Contains: Milk Solids. Manufactured in facility handling peanuts.',
+    labelComplete: true,
+    evidenceSource: 'Sample Package Panel #1 (Masala Chips)',
+    price: 40
+  },
+  {
+    id: 'sample_salted_potato_chips',
+    name: 'Classic Salted Potato Wafers',
+    ingredients: 'Potato, Sunflower Oil, Iodised Salt',
+    allergenStatement: 'No declared allergens on visible package.',
+    labelComplete: true,
+    evidenceSource: 'Sample Package Panel #2 (Plain Salted Wafers)',
+    price: 35
+  },
+  {
+    id: 'sample_roasted_makhana',
+    name: 'Roasted Makhana (Fox Nuts) — Rock Salt',
+    ingredients: 'Popped Lotus Seeds (Makhana), Olive Oil, Rock Salt (Sendha Namak), Black Pepper',
+    allergenStatement: 'No declared allergens or animal byproducts on package.',
+    labelComplete: true,
+    evidenceSource: 'Sample Package Panel #3 (Roasted Makhana)',
+    price: 120
+  }
 ]
 
 const blankProduct = () => ({
@@ -115,14 +154,15 @@ interface HistoryTask {
 }
 
 export default function GuardianAgentPage() {
-  const [goal, setGoal] = useState('Find suitable breakfast products for my dietary restrictions and budget.')
-  const [constraints, setConstraints] = useState<string[]>(['peanut'])
+  const [user, setUser] = useState<User | null>(null)
+  const [goal, setGoal] = useState('Find Swaminarayan-safe snacks (no onion, garlic, or hing) under 250 INR')
+  const [constraints, setConstraints] = useState<string[]>(['swaminarayan'])
   const [budget, setBudget] = useState('500')
   const [currency, setCurrency] = useState<'INR' | 'AED' | 'USD'>('INR')
   
   // Research Tools Configuration
   const [allowInternalCatalog, setAllowInternalCatalog] = useState(true)
-  const [allowPublicOffCatalog, setAllowPublicOffCatalog] = useState(false)
+  const [allowPublicOffCatalog, setAllowPublicOffCatalog] = useState(true)
   const [allowPartnerCatalog, setAllowPartnerCatalog] = useState(false)
 
   // Affirmative Consent Gate
@@ -208,9 +248,14 @@ export default function GuardianAgentPage() {
     setIsOcrProcessing(true)
     setOcrStatusText('Reading packaging label via Vision OCR...')
     try {
+      const activeSession = await ensurePersistentSession()
+      const authHeader: Record<string, string> = {}
+      if (activeSession?.access_token) {
+        authHeader['Authorization'] = `Bearer ${activeSession.access_token}`
+      }
       const res = await fetch('/api/analyze', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeader },
         body: JSON.stringify({
           image: base64Image,
           filename: sourceName,
@@ -276,13 +321,44 @@ export default function GuardianAgentPage() {
   }
 
   useEffect(() => {
-    fetchHistory()
+    const syncAuthAndHistory = () => {
+      ensurePersistentSession().then((session) => {
+        const currentUser = session?.user ?? null
+        setUser(currentUser)
+        if (currentUser) {
+          fetchHistory(session?.access_token)
+        }
+      })
+    }
+
+    syncAuthAndHistory()
+    window.addEventListener('focus', syncAuthAndHistory)
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        setUser(session.user)
+        fetchHistory(session.access_token)
+      } else if (event === 'SIGNED_OUT') {
+        setUser(null)
+        setHistoryTasks([])
+      }
+    })
+
+    return () => {
+      window.removeEventListener('focus', syncAuthAndHistory)
+      subscription.unsubscribe()
+    }
   }, [])
 
-  async function fetchHistory() {
+  async function fetchHistory(token?: string) {
     setHistoryLoading(true)
     try {
-      const res = await fetch('/api/guardian/history')
+      const headers: Record<string, string> = {}
+      const accessToken = token || (await ensurePersistentSession())?.access_token
+      if (accessToken) {
+        headers['Authorization'] = `Bearer ${accessToken}`
+      }
+      const res = await fetch('/api/guardian/history', { headers })
       if (res.ok) {
         const data = await res.json()
         if (data.tasks) setHistoryTasks(data.tasks)
@@ -304,12 +380,23 @@ export default function GuardianAgentPage() {
     )
   }
 
+  const loadSampleEvidencePack = () => {
+    setProducts(SAMPLE_EVIDENCE_PACK.map(item => ({ ...item })))
+    setShowManualEvidence(true)
+    setError('')
+  }
+
   async function handleRunAgent() {
     setError('')
     setResult(null)
     setBusy(true)
 
     try {
+      const activeSession = await ensurePersistentSession()
+      if (!activeSession?.user) {
+        throw new Error('Please sign in first to execute the Guardian Agent.')
+      }
+
       let manualPayload: ManualProduct[] | undefined = undefined
       if (showManualEvidence) {
         const validProducts = products.filter(
@@ -323,9 +410,14 @@ export default function GuardianAgentPage() {
         }
       }
 
+      const headers: Record<string, string> = { 'content-type': 'application/json' }
+      if (activeSession?.access_token) {
+        headers['Authorization'] = `Bearer ${activeSession.access_token}`
+      }
+
       const response = await fetch('/api/guardian/agent', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers,
         body: JSON.stringify({
           goal,
           constraints,
@@ -341,13 +433,19 @@ export default function GuardianAgentPage() {
         })
       })
 
-      const data = await response.json()
+      const rawText = await response.text()
+      let data: any = null
+      try {
+        data = rawText ? JSON.parse(rawText) : {}
+      } catch {
+        throw new Error(`Server returned status ${response.status}. Please try again.`)
+      }
       if (!response.ok) {
         throw new Error(data.error || 'Guardian autonomous execution failed.')
       }
       setResult(data)
       if (approveSave && data.saved) {
-        fetchHistory()
+        fetchHistory(activeSession?.access_token)
       }
     } catch (err: any) {
       setError(err instanceof Error ? err.message : 'Unable to complete agent execution.')
@@ -357,47 +455,112 @@ export default function GuardianAgentPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 selection:bg-emerald-500 selection:text-zinc-950">
-      <Header />
-      <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
+    <div className="relative min-h-screen bg-[#050608] text-zinc-100 selection:bg-emerald-500 selection:text-zinc-950 overflow-x-clip">
+      {/* Tech dot-grid backdrop & ambient floating orbs */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 opacity-45"
+        style={{
+          backgroundImage: 'radial-gradient(rgba(16,185,129,0.24) 1px, transparent 1px)',
+          backgroundSize: '28px 28px',
+        }}
+      />
+      <motion.div
+        aria-hidden="true"
+        animate={{ scale: [1, 1.08, 1], opacity: [0.16, 0.24, 0.16] }}
+        transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+        className="pointer-events-none fixed -top-36 -left-32 h-[420px] w-[420px] rounded-full bg-emerald-500/20 blur-[130px]"
+      />
+      <motion.div
+        aria-hidden="true"
+        animate={{ scale: [1, 1.1, 1], opacity: [0.12, 0.2, 0.12] }}
+        transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut', delay: 1.5 }}
+        className="pointer-events-none fixed -bottom-40 -right-32 h-[440px] w-[440px] rounded-full bg-cyan-500/15 blur-[140px]"
+      />
+
+      <div className="relative z-10">
+        <Header />
+        <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
         
         {/* Navigation & Header */}
-        <div className="border-b border-zinc-800 pb-6">
+        <div className="border-b border-zinc-800/80 pb-6">
           <div className="flex items-center justify-between flex-wrap gap-4">
-            <a
+            <Link
               href="/guardian"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition"
             >
               ← Back to Guardian Evidence Auditor
-            </a>
-            <button
-              onClick={() => {
-                setShowHistory(!showHistory)
-                if (!showHistory) fetchHistory()
-              }}
-              className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 border border-zinc-800 rounded-lg px-3 py-1.5 transition"
-            >
-              <History className="w-3.5 h-3.5" />
-              {showHistory ? 'Hide History' : `Task History (${historyTasks.length})`}
-            </button>
+            </Link>
+            <div className="flex items-center gap-2.5">
+              {!user && (
+                <Link
+                  href="/auth"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-black text-black hover:bg-emerald-400 transition"
+                >
+                  Sign In to Run
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowHistory(!showHistory)
+                  if (!showHistory) fetchHistory()
+                }}
+                className="inline-flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white border border-zinc-800 bg-[#0B0D10]/85 rounded-xl px-3.5 py-1.5 transition cursor-pointer"
+              >
+                <History className="w-3.5 h-3.5 text-emerald-400" />
+                {showHistory ? 'Hide History' : `Task History (${historyTasks.length})`}
+              </button>
+            </div>
           </div>
 
-          <div className="mt-4 flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/60 px-2.5 py-0.5 text-xs font-medium text-emerald-400 border border-emerald-800/40">
-              <ShieldCheck className="w-3.5 h-3.5" />
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300 border border-emerald-500/25">
+              <Bot className="w-3.5 h-3.5 text-emerald-400" />
               ScanSafe Guardian AI • Phase 2
             </span>
-            <span className="text-xs text-zinc-500 uppercase tracking-widest font-mono">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 border border-amber-500/25">
+              <Sparkles className="w-3 h-3" /> Pro &amp; Super Feature
+            </span>
+            <span className="text-[11px] text-zinc-500 uppercase tracking-widest font-mono">
               Deterministic State Machine
             </span>
           </div>
 
-          <h1 className="text-3xl font-extrabold tracking-tight text-white mt-2">
-            Autonomous Food Research & Safety Agent
+          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white mt-3">
+            Autonomous Food Research &amp; Safety Agent
           </h1>
           <p className="text-zinc-400 text-sm max-w-3xl mt-2 leading-relaxed">
-            Performs goal-driven multi-source catalog research, cross-references ingredients against 15 strict dietary constraints, enforces affirmative user persistence controls, and guarantees zero fabricated products.
+            Unlike single-label scanning, Guardian Agent takes your shopping goal and budget, searches authorized catalogs, runs deterministic checks against up to 17 restrictions (including Jain, Swaminarayan, and allergens), and builds a safe verified shortlist with zero fabricated products.
           </p>
+
+          {/* What Guardian Agent Does & Why Users Upgrade */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-5">
+            <div className="rounded-2xl border border-zinc-800/80 bg-[#0B0D10]/85 p-4">
+              <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
+                <Search className="w-4 h-4" /> 1. Multi-Product Discovery
+              </div>
+              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                Researches an entire food category and price limit in one run instead of checking labels manually one by one.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-zinc-800/80 bg-[#0B0D10]/85 p-4">
+              <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
+                <Ban className="w-4 h-4" /> 2. Strict Cultural &amp; Allergen Firewall
+              </div>
+              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                Separates Jain (no onion, garlic, potato/roots) vs. Swaminarayan (no onion, garlic, hing) plus 15 allergen &amp; facility cross-contact rules.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-zinc-800/80 bg-[#0B0D10]/85 p-4">
+              <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
+                <ShieldCheck className="w-4 h-4" /> 3. Verified Shortlists &amp; Buy Links
+              </div>
+              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                Produces an auditable report showing exactly which items you can or cannot eat, why, and direct links within budget.
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Task History Drawer (If toggled) */}
@@ -603,18 +766,28 @@ export default function GuardianAgentPage() {
           </div>
 
           {/* User Provided Evidence Accordion */}
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={() => setShowManualEvidence(!showManualEvidence)}
-              className="flex items-center justify-between w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-zinc-300 hover:text-white transition"
-            >
-              <span className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-emerald-400" />
-                Provide Specific Physical Package Evidence ({products.length} Item{products.length > 1 ? 's' : ''})
-              </span>
-              {showManualEvidence ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </button>
+          <div className="pt-2 space-y-2.5">
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                onClick={() => setShowManualEvidence(!showManualEvidence)}
+                className="flex-1 flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-zinc-300 hover:text-white transition cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-emerald-400" />
+                  Provide Specific Physical Package Evidence ({products.length} Item{products.length > 1 ? 's' : ''})
+                </span>
+                {showManualEvidence ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={loadSampleEvidencePack}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-4 py-2.5 text-xs font-bold text-emerald-300 transition cursor-pointer shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Load Sample 3-Product Audit
+              </button>
+            </div>
 
             {showManualEvidence && (
               <div className="mt-3 space-y-3 rounded-lg border border-zinc-800 bg-zinc-950/80 p-4">
@@ -855,6 +1028,28 @@ export default function GuardianAgentPage() {
                   <p className="text-[11px] text-amber-300/80 mt-1">
                     Zero fake candidate records were synthesized. Safety guarantees preserved.
                   </p>
+                </div>
+              </div>
+            )}
+
+            {/* Excluded / Cannot Eat Verdict Box */}
+            {result.products.some(p => p.status === 'excluded') && (
+              <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-5 space-y-2.5">
+                <h3 className="text-sm font-black uppercase tracking-wide text-rose-200 flex items-center gap-2">
+                  <Ban className="w-4 h-4 text-rose-400" />
+                  Cannot Eat — Excluded Products ({result.products.filter(p => p.status === 'excluded').length})
+                </h3>
+                <div className="space-y-2 text-xs">
+                  {result.products
+                    .filter(p => p.status === 'excluded')
+                    .map(p => (
+                      <div key={p.id} className="rounded-lg border border-rose-500/25 bg-black/40 p-3">
+                        <span className="font-bold text-white">{p.name}</span>
+                        <span className="text-rose-200/90 ml-2">
+                          — {p.reasons.find(r => r.startsWith('Excluded')) || p.reasons[0] || 'Contains restricted ingredients.'}
+                        </span>
+                      </div>
+                    ))}
                 </div>
               </div>
             )}
@@ -1191,6 +1386,7 @@ export default function GuardianAgentPage() {
           </div>
         </div>
       )}
+      </div>
     </div>
   )
 }
