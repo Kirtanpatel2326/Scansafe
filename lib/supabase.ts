@@ -116,7 +116,23 @@ export async function ensurePersistentSession(): Promise<Session | null> {
   return inFlightRestore
 }
 
-// Sign in with Google (requests offline refresh token without forcing re-consent every time)
+// Sign in directly with Google ID Token (shows scansafe.co.in directly on Google prompt — zero Supabase URL!)
+export async function signInWithGoogleIdToken(idToken: string, nonce?: string) {
+  const { data, error } = await supabase.auth.signInWithIdToken({
+    provider: 'google',
+    token: idToken,
+    ...(nonce ? { nonce } : {})
+  })
+  if (error) {
+    throw error
+  }
+  if (data?.session) {
+    saveSessionBackup(data.session)
+  }
+  return data
+}
+
+// Fallback OAuth redirect via Supabase
 export async function signInWithGoogle() {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://scansafe.co.in'
   const redirectTo = `${origin}/auth/callback`

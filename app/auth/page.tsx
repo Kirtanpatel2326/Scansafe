@@ -1,9 +1,9 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { supabase, ensurePersistentSession, signInWithGoogle } from '@/lib/supabase'
+import { supabase, ensurePersistentSession, signInWithGoogle, signInWithGoogleIdToken } from '@/lib/supabase'
 import {
   Mail,
   Lock,
@@ -29,6 +29,10 @@ const LIVE_SYNERGY_FEED = [
   { label: 'Rolled Oats · Whole Grain', risk: 'Verified Clean Label', color: 'text-emerald-400', bg: 'bg-emerald-500/10 border-emerald-500/30', score: 94 },
 ]
 
+const GOOGLE_CLIENT_ID =
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+  '486724454423-099edh0v194dei297m7gq75klam03iqm.apps.googleusercontent.com'
+
 export default function AuthPage() {
   const router = useRouter()
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
@@ -40,6 +44,8 @@ export default function AuthPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
   const [activeFeedIdx, setActiveFeedIdx] = useState(0)
+  const [gisReady, setGisReady] = useState(false)
+  const googleBtnRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -68,6 +74,67 @@ export default function AuthPage() {
         router.replace('/')
       }
     })
+  }, [router])
+
+  // Load Google Identity Services directly on scansafe.co.in (shows ScanSafe instead of *.supabase.co)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    const initGis = () => {
+      const g = (window as any).google
+      if (!g?.accounts?.id) return
+
+      g.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        ux_mode: 'popup',
+        auto_select: false,
+        callback: async (response: { credential?: string }) => {
+          if (!response?.credential) return
+          setLoading(true)
+          setErrorMsg(null)
+          try {
+            await signInWithGoogleIdToken(response.credential)
+            await fetch('/api/profile/ensure', { method: 'POST' }).catch(() => {})
+            setSuccessMsg('Signed in with Google! Redirecting...')
+            router.replace('/')
+          } catch (err: any) {
+            console.error('Google authentication error:', err?.message || 'Sign-in failed')
+            setErrorMsg(err?.message || 'Google Sign-In failed. Please try again.')
+          } finally {
+            setLoading(false)
+          }
+        },
+      })
+
+      if (googleBtnRef.current) {
+        googleBtnRef.current.innerHTML = ''
+        g.accounts.id.renderButton(googleBtnRef.current, {
+          type: 'standard',
+          theme: 'filled_black',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'rectangular',
+          width: googleBtnRef.current.offsetWidth || 360,
+        })
+      }
+      setGisReady(true)
+    }
+
+    if ((window as any).google?.accounts?.id) {
+      initGis()
+      return
+    }
+
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.defer = true
+    script.onload = initGis
+    document.body.appendChild(script)
+
+    return () => {
+      script.onload = null
+    }
   }, [router])
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -484,25 +551,36 @@ export default function AuthPage() {
                 </span>
               </div>
 
-              {/* Google OAuth Button */}
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                type="button"
-                onClick={signInWithGoogle}
-                className="w-full border border-zinc-700/80 bg-zinc-900/70 hover:bg-zinc-800/90 hover:border-emerald-500/50 text-white font-bold py-3.5 rounded-xl flex items-center justify-center gap-3 transition-all cursor-pointer shadow-sm hover:shadow-[0_0_24px_rgba(16,185,129,0.16)]"
-              >
-                <div className="bg-white p-1 rounded-full flex items-center justify-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" className="w-4 h-4">
-                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-                    <path fill="none" d="M0 0h48v48H0z"/>
-                  </svg>
-                </div>
-                Continue with Google
-              </motion.button>
+              {/* Direct Google Sign-In on scansafe.co.in (no *.supabase.co screen) */}
+              <div className="space-y-2.5">
+                <div
+                  ref={googleBtnRef}
+                  className={`w-full flex justify-center min-h-[44px] rounded-xl overflow-hidden ${
+                    gisReady ? '' : 'hidden'
+                  }`}
+                />
+
+                {!gisReady && (
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    type="button"
+                    onClick={signInWithGoogle}
+                    className="w-full border border-zinc-700/80 bg-zinc-900/70 hover:bg-zinc-800/90 hover:border-emerald-500/50 text-white font-bold py-3.5 rounded-xl flex items-center justify-center gap-3 transition-all cursor-pointer shadow-sm hover:shadow-[0_0_24px_rgba(16,185,129,0.16)]"
+                  >
+                    <div className="bg-white p-1 rounded-full flex items-center justify-center">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" className="w-4 h-4">
+                        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                        <path fill="none" d="M0 0h48v48H0z"/>
+                      </svg>
+                    </div>
+                    Continue with Google
+                  </motion.button>
+                )}
+              </div>
 
               {/* Persistent Auto-Login Assurance Footer */}
               <div className="mt-6 pt-4 border-t border-zinc-800/70 flex items-center justify-center gap-2 text-[11px] font-semibold text-zinc-400">
