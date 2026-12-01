@@ -1474,8 +1474,9 @@ JSON.stringify({
           ],
           generationConfig: {
             responseMimeType: "application/json",
-            maxOutputTokens: 4096,
-            temperature: 0.1
+            maxOutputTokens: 2048,
+            temperature: 0.1,
+            thinkingConfig: { thinkingBudget: 0 }
           }
         },
         {
@@ -1553,12 +1554,7 @@ JSON.stringify({
   );
 
   const initialCheck = calculateHealthScore(rawJson);
-  const needsEnrichment = isIdentifiedProduct && (
-    initialCheck.score === null ||
-    rawJson.panel_status !== "extracted" ||
-    rawJson.ingredients.length < 3 ||
-    !rawJson.nutrition_facts?.calories
-  );
+  const needsEnrichment = isIdentifiedProduct && initialCheck.score === null;
 
   if (needsEnrichment && apiKey) {
     try {
@@ -1589,7 +1585,11 @@ Return ONLY raw JSON.`;
         `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`,
         {
           contents: [{ parts: [{ text: enrichmentPrompt }] }],
-          generationConfig: { responseMimeType: "application/json" }
+          generationConfig: {
+            responseMimeType: "application/json",
+            maxOutputTokens: 1500,
+            thinkingConfig: { thinkingBudget: 0 }
+          }
         },
         {
           headers: { "content-type": "application/json" },
@@ -1932,7 +1932,11 @@ JSON.stringify({
             ]
           }
         ],
-        generationConfig: { responseMimeType: "application/json" }
+        generationConfig: {
+          responseMimeType: "application/json",
+          maxOutputTokens: 1500,
+          thinkingConfig: { thinkingBudget: 0 }
+        }
       },
       {
         headers: { "content-type": "application/json" },

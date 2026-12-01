@@ -108,6 +108,197 @@ export const SCAN_PACKS: Record<string, ScanPack> = {
   }
 };
 
+export const INDIA_PLANS: Record<string, ScanPack> = {
+  // === INDIA STANDARD (₹49/mo, ₹269/6mo, ₹499/yr) — 20 scans/mo, NO Guardian Agent ===
+  in_standard_monthly: {
+    id: "in_standard_monthly",
+    name: "Standard",
+    scans: 20,
+    priceInr: 49,
+    pricePaise: 4900,
+    currency: "INR",
+    tier: "standard",
+    billingCycle: "monthly",
+    guardianAgent: false,
+    tag: "Student Friendly",
+    description: "Essential clinical food label scanning at an ultra-affordable India price.",
+    features: [
+      "20 High-Precision Food Scans / month",
+      "Chemical Synergy & Greenwashing Detection",
+      "Personalized Allergen & Dietary Alerts",
+      "Full Scan History & Saved List"
+    ]
+  },
+  in_standard_6m: {
+    id: "in_standard_6m",
+    name: "Standard",
+    scans: 120,
+    priceInr: 269,
+    pricePaise: 26900,
+    currency: "INR",
+    tier: "standard",
+    billingCycle: "6m",
+    guardianAgent: false,
+    tag: "Save ₹25",
+    description: "6-month plan with 20 scans every month for smart grocery shopping.",
+    features: [
+      "20 High-Precision Food Scans / month (120 total)",
+      "Chemical Synergy & Greenwashing Detection",
+      "Personalized Allergen & Dietary Alerts",
+      "Full Scan History & Saved List"
+    ]
+  },
+  in_standard_yearly: {
+    id: "in_standard_yearly",
+    name: "Standard",
+    scans: 240,
+    priceInr: 499,
+    pricePaise: 49900,
+    currency: "INR",
+    tier: "standard",
+    billingCycle: "yearly",
+    guardianAgent: false,
+    tag: "~2 Months Free",
+    description: "Annual plan with 20 scans every month for consistent clean eating.",
+    features: [
+      "20 High-Precision Food Scans / month (240 total)",
+      "Chemical Synergy & Greenwashing Detection",
+      "Personalized Allergen & Dietary Alerts",
+      "Full Scan History & Saved List"
+    ]
+  },
+
+  // === INDIA PRO (₹149/mo, ₹799/6mo, ₹1,299/yr) — 40 scans/mo, WITH Guardian Agent ===
+  in_pro_monthly: {
+    id: "in_pro_monthly",
+    name: "Pro",
+    scans: 40,
+    priceInr: 149,
+    pricePaise: 14900,
+    currency: "INR",
+    tier: "pro",
+    billingCycle: "monthly",
+    guardianAgent: true,
+    isPopular: true,
+    tag: "Most Popular ⭐",
+    description: "Advanced clinical screening + autonomous Guardian Agent intelligence.",
+    features: [
+      "40 High-Precision Food Scans / month",
+      "Includes Guardian Agent AI Assistant",
+      "PCOS, Renal & Pediatric Clinical Profiles",
+      "Smart Swaps & Product Comparison",
+      "Priority OCR & PDF Health Exports"
+    ]
+  },
+  in_pro_6m: {
+    id: "in_pro_6m",
+    name: "Pro",
+    scans: 240,
+    priceInr: 799,
+    pricePaise: 79900,
+    currency: "INR",
+    tier: "pro",
+    billingCycle: "6m",
+    guardianAgent: true,
+    isPopular: true,
+    tag: "Save ₹95 ⭐",
+    description: "6-month Pro access with 40 scans/month & Guardian Agent.",
+    features: [
+      "40 High-Precision Food Scans / month (240 total)",
+      "Includes Guardian Agent AI Assistant",
+      "PCOS, Renal & Pediatric Clinical Profiles",
+      "Smart Swaps & Product Comparison",
+      "Priority OCR & PDF Health Exports"
+    ]
+  },
+  in_pro_yearly: {
+    id: "in_pro_yearly",
+    name: "Pro",
+    scans: 480,
+    priceInr: 1299,
+    pricePaise: 129900,
+    currency: "INR",
+    tier: "pro",
+    billingCycle: "yearly",
+    guardianAgent: true,
+    isPopular: true,
+    tag: "3+ Months Free ⭐",
+    description: "Annual Pro access with 40 scans/month & Guardian Agent.",
+    features: [
+      "40 High-Precision Food Scans / month (480 total)",
+      "Includes Guardian Agent AI Assistant",
+      "PCOS, Renal & Pediatric Clinical Profiles",
+      "Smart Swaps & Product Comparison",
+      "Priority OCR & PDF Health Exports"
+    ]
+  },
+
+  // === INDIA SUPER (₹299/mo, ₹1,499/6mo, ₹2,499/yr) — EVERYTHING UNLIMITED ===
+  in_super_monthly: {
+    id: "in_super_monthly",
+    name: "Super",
+    scans: 999999,
+    priceInr: 299,
+    pricePaise: 29900,
+    currency: "INR",
+    tier: "super",
+    billingCycle: "monthly",
+    guardianAgent: true,
+    isUnlimited: true,
+    tag: "Everything Unlimited 👑",
+    description: "Unrestricted scans, unlimited Guardian Agent & full family protection.",
+    features: [
+      "Unlimited Food Label Scans",
+      "Unlimited Guardian Agent Runs",
+      "Unlimited Family Dietary Profiles",
+      "Everything in Pro + Priority AI Engine",
+      "Dedicated VIP Support"
+    ]
+  },
+  in_super_6m: {
+    id: "in_super_6m",
+    name: "Super",
+    scans: 999999,
+    priceInr: 1499,
+    pricePaise: 149900,
+    currency: "INR",
+    tier: "super",
+    billingCycle: "6m",
+    guardianAgent: true,
+    isUnlimited: true,
+    tag: "Save ₹295 👑",
+    description: "6 months of completely unlimited scans & Guardian Agent.",
+    features: [
+      "Unlimited Food Label Scans",
+      "Unlimited Guardian Agent Runs",
+      "Unlimited Family Dietary Profiles",
+      "Everything in Pro + Priority AI Engine",
+      "Dedicated VIP Support"
+    ]
+  },
+  in_super_yearly: {
+    id: "in_super_yearly",
+    name: "Super",
+    scans: 999999,
+    priceInr: 2499,
+    pricePaise: 249900,
+    currency: "INR",
+    tier: "super",
+    billingCycle: "yearly",
+    guardianAgent: true,
+    isUnlimited: true,
+    tag: "Save ₹1,089 👑",
+    description: "Full year of completely unlimited scans & Guardian Agent.",
+    features: [
+      "Unlimited Food Label Scans",
+      "Unlimited Guardian Agent Runs",
+      "Unlimited Family Dietary Profiles",
+      "Everything in Pro + Priority AI Engine",
+      "Dedicated VIP Support"
+    ]
+  }
+};
+
 export const INTERNATIONAL_PLANS: Record<string, ScanPack> = {
   // === STANDARD ($10/mo, $55/6mo, $110/yr) — 20 scans/mo, NO Guardian Agent ===
   intl_standard_monthly: {
@@ -342,9 +533,14 @@ export function getScanPack(packId: unknown): ScanPack | null {
 
   const normalized = packId.trim();
 
-  // Check official India catalog directly with hasOwnProperty
+  // Check official India legacy scan packs directly with hasOwnProperty
   if (Object.prototype.hasOwnProperty.call(SCAN_PACKS, normalized)) {
     return SCAN_PACKS[normalized];
+  }
+
+  // Check India 3-tier INR plans directly with hasOwnProperty
+  if (Object.prototype.hasOwnProperty.call(INDIA_PLANS, normalized)) {
+    return INDIA_PLANS[normalized];
   }
 
   // Check international USD catalog directly with hasOwnProperty
@@ -367,6 +563,14 @@ export function getAllPacks(): ScanPack[] {
     SCAN_PACKS.pack_100,
     SCAN_PACKS.pack_320,
     SCAN_PACKS.pack_1200
+  ];
+}
+
+export function getIndiaPlansByCycle(cycle: 'monthly' | '6m' | 'yearly'): ScanPack[] {
+  return [
+    INDIA_PLANS[`in_standard_${cycle}`],
+    INDIA_PLANS[`in_pro_${cycle}`],
+    INDIA_PLANS[`in_super_${cycle}`]
   ];
 }
 

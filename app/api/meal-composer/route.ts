@@ -437,7 +437,11 @@ Return ONLY plain text.`;
         const geminiRes = await axios.post(
           `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiApiKey}`,
           {
-            contents: [{ parts: [{ text: promptText }] }]
+            contents: [{ parts: [{ text: promptText }] }],
+            generationConfig: {
+              maxOutputTokens: 500,
+              thinkingConfig: { thinkingBudget: 0 }
+            }
           },
           { headers: { "content-type": "application/json" } }
         );

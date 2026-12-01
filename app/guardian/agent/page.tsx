@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Header from '@/components/Header'
+import { compressImageFile } from '@/lib/image-compress'
 import {
   ShieldAlert,
   ShieldCheck,
@@ -191,16 +192,16 @@ export default function GuardianAgentPage() {
     processImageEvidence(base64, 'Live Camera Snapshot')
   }
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      const base64 = reader.result as string
-      processImageEvidence(base64, file.name)
-    }
-    reader.readAsDataURL(file)
     e.target.value = ''
+    try {
+      const base64 = await compressImageFile(file)
+      processImageEvidence(base64, file.name)
+    } catch {
+      // ignore invalid file
+    }
   }
 
   const processImageEvidence = async (base64Image: string, sourceName: string) => {

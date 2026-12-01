@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react'
 import Header from '@/components/Header'
+import { compressImageFile } from '@/lib/image-compress'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { User } from '@supabase/supabase-js'
@@ -262,12 +263,12 @@ export default function ComparePage() {
       setSavedProductB(null)
     }
 
-    const reader = new FileReader()
-    reader.onloadend = () => {
-      if (target === 'A') setImageA(reader.result as string)
-      else setImageB(reader.result as string)
-    }
-    reader.readAsDataURL(file)
+    compressImageFile(file)
+      .then((compressed) => {
+        if (target === 'A') setImageA(compressed)
+        else setImageB(compressed)
+      })
+      .catch(() => {})
   }
 
   // Camera handling

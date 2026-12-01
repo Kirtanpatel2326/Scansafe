@@ -34,6 +34,12 @@ export async function POST(request: Request) {
     } catch {
       // Unauthenticated / offline context
     }
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'Authentication required. Please sign in to run the Guardian Agent.' },
+        { status: 401 }
+      )
+    }
   }
 
   // Rate Limiting (Priority 0)

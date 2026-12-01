@@ -384,7 +384,9 @@ JSON.stringify({
           }
         ],
         generationConfig: {
-          responseMimeType: "application/json"
+          responseMimeType: "application/json",
+          maxOutputTokens: 1500,
+          thinkingConfig: { thinkingBudget: 0 }
         }
       },
       { headers: { "content-type": "application/json" } }
