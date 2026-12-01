@@ -105,18 +105,6 @@ export default function AuthPage() {
           }
         },
       })
-
-      if (googleBtnRef.current) {
-        googleBtnRef.current.innerHTML = ''
-        g.accounts.id.renderButton(googleBtnRef.current, {
-          type: 'standard',
-          theme: 'filled_black',
-          size: 'large',
-          text: 'continue_with',
-          shape: 'rectangular',
-          width: googleBtnRef.current.offsetWidth || 360,
-        })
-      }
       setGisReady(true)
     }
 
@@ -136,6 +124,22 @@ export default function AuthPage() {
       script.onload = null
     }
   }, [router])
+
+  useEffect(() => {
+    if (!gisReady || !googleBtnRef.current) return
+    const g = (window as any).google
+    if (!g?.accounts?.id) return
+    googleBtnRef.current.innerHTML = ''
+    const width = Math.min(Math.max(googleBtnRef.current.clientWidth || 360, 260), 400)
+    g.accounts.id.renderButton(googleBtnRef.current, {
+      type: 'standard',
+      theme: 'filled_black',
+      size: 'large',
+      text: 'continue_with',
+      shape: 'rectangular',
+      width,
+    })
+  }, [gisReady])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -553,14 +557,12 @@ export default function AuthPage() {
 
               {/* Direct Google Sign-In on scansafe.co.in (no *.supabase.co screen) */}
               <div className="space-y-2.5">
-                <div
-                  ref={googleBtnRef}
-                  className={`w-full flex justify-center min-h-[44px] rounded-xl overflow-hidden ${
-                    gisReady ? '' : 'hidden'
-                  }`}
-                />
-
-                {!gisReady && (
+                {gisReady ? (
+                  <div
+                    ref={googleBtnRef}
+                    className="w-full flex justify-center min-h-[44px] rounded-xl overflow-hidden"
+                  />
+                ) : (
                   <motion.button
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
