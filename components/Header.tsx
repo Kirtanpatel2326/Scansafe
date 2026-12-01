@@ -46,14 +46,16 @@ export default function Header() {
     window.addEventListener('focus', syncSession)
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      const currentUser = session?.user || null
-      setUser(currentUser)
-      if (currentUser) {
-        fetchUserProfile(currentUser.id)
-      } else if (_event === 'SIGNED_OUT') {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        setUser(session.user)
+        fetchUserProfile(session.user.id)
+      } else if (event === 'SIGNED_OUT') {
+        setUser(null)
         setScanCredits(0)
         setScanPlan('free')
+      } else if (event === 'INITIAL_SESSION') {
+        syncSession()
       }
     })
 

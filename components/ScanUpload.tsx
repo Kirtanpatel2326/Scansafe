@@ -68,7 +68,13 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
   const [productNameInput, setProductNameInput] = useState('')
   const [fileName, setFileName] = useState('')
   const [selectionRequired, setSelectionRequired] = useState(false)
+  const [inlineError, setInlineError] = useState<string | null>(null)
   const [activeOpKey, setActiveOpKey] = useState<string>(() => generateClientOpKey('scan'))
+
+  const reportError = (msg: string) => {
+    setInlineError(msg)
+    onScanError(msg)
+  }
   
   // Load saved dietary profile preferences
   useEffect(() => {
@@ -191,14 +197,18 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
 
   const processFile = (file: File) => {
     if (!file.type.startsWith('image/')) {
-      onScanError('Please select a valid image file.')
+      reportError('Please select a valid image file.')
       return
     }
+    setInlineError(null)
     setFileName(file.name)
     const reader = new FileReader()
     reader.readAsDataURL(file)
     reader.onloadend = () => {
       const img = new Image()
+      img.onerror = () => {
+        reportError('Could not load this image format in your browser. Please upload a PNG, JPG, or WebP photo.')
+      }
       img.onload = () => {
         const canvas = document.createElement('canvas')
         let width = img.width
@@ -452,7 +462,12 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
     const targetProductName = overrideProductName !== undefined ? overrideProductName : productNameInput
     const targetBarcode = overrideBarcode || (activeSubTab === 'barcode' ? barcodeInput : '')
 
-    if (!targetImage && !isDemoScan && !targetBarcode) return
+    if (!targetImage && !isDemoScan && !targetBarcode) {
+      reportError('Please upload or capture an ingredients label image first.')
+      return
+    }
+
+    setInlineError(null)
 
     // Pre-flight session check: restore & verify persistent user session before starting upload
     let activeSession = null
@@ -467,7 +482,7 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
     }
 
     if (!isDemoScan && !activeSession?.user) {
-      onScanError('Please sign in to scan food products. You can also explore our Guest Demo without signing in.')
+      reportError('Please sign in to scan food products. You can also try Sample Cereal without signing in.')
       return
     }
 
@@ -508,13 +523,19 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
 
         clearTimeout(timeoutId)
 
-        const data = await response.json()
+        const rawText = await response.text()
+        let data: any = null
+        try {
+          data = rawText ? JSON.parse(rawText) : {}
+        } catch {
+          throw new Error(`Server returned status ${response.status}. Please try again.`)
+        }
 
         if (!response.ok) {
           if (data.error === 'LIMIT_EXCEEDED') {
             throw new Error('LIMIT_EXCEEDED:' + data.message)
           }
-          const errorText = data.message || data.error || 'Failed to analyze product. Please try again.'
+          const errorText = data.message || data.error || `Failed to analyze product (HTTP ${response.status}). Please try again.`
           throw new Error(errorText)
         }
 
@@ -535,9 +556,9 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
       }
     } catch (err: any) {
       if (err.name === 'AbortError') {
-        onScanError('Analysis timed out. The server took too long to respond. Please try again.')
+        reportError('Analysis timed out. The server took too long to respond. Please try again.')
       } else {
-        onScanError(err.message || 'An unexpected error occurred.')
+        reportError(err.message || 'An unexpected error occurred.')
       }
     } finally {
       setLoading(false)
@@ -546,6 +567,7 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
 
   const clearSelection = () => {
     setImagePreview(null)
+    setInlineError(null)
     setBarcodeInput('')
     setProductNameInput('')
     setFileName('')
@@ -850,11 +872,30 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
               </div>
             </div>
 
+            {/* Inline Error Alert near Action Button */}
+            {inlineError && (
+              <div className="mt-2 rounded-xl border border-rose-500/40 bg-rose-950/35 px-4 py-3 text-xs sm:text-sm text-rose-200 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>{inlineError.replace(/^LIMIT_EXCEEDED:/, '')}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInlineError(null)}
+                  className="text-rose-400 hover:text-rose-200 p-1 rounded cursor-pointer"
+                  aria-label="Dismiss error"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
             {/* Action Trigger Button */}
             {imagePreview && (
               <motion.button
                 whileHover={{ scale: 1.01 }}
                 whileTap={{ scale: 0.99 }}
+                type="button"
                 data-testid="analyze-btn"
                 onClick={() => handleScanSubmit()}
                 className="mt-2 w-full flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 py-4 text-base font-black tracking-wide text-black hover:brightness-110 transition duration-200 shadow-[0_0_30px_rgba(16,185,129,0.35)] cursor-pointer"

@@ -373,6 +373,9 @@ export default function ScanPage() {
     } else {
       setErrorMsg(error)
     }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
   }
 
   const resetScanner = () => {
