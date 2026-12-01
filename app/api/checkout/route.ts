@@ -51,9 +51,12 @@ export async function POST(request: Request) {
       }, { status: 400 });
     }
 
-    // Always use canonical INR paise amount from server catalog
-    const amount = pack.pricePaise;
-    const currency = "INR";
+    // Always use canonical server-owned amount & currency from catalog
+    const isUsd = pack.currency === "USD";
+    const amount = isUsd
+      ? (pack.priceCents || (pack.priceUsd ? pack.priceUsd * 100 : 1000))
+      : pack.pricePaise;
+    const currency = isUsd ? "USD" : "INR";
 
     const options = {
       amount,

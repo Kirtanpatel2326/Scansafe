@@ -11,6 +11,11 @@ export interface ScanPack {
   pricePaise: number // in Paise (for Razorpay)
   priceUsd?: number
   priceCents?: number
+  currency?: 'INR' | 'USD'
+  tier?: 'standard' | 'pro' | 'super'
+  billingCycle?: 'monthly' | '6m' | 'yearly'
+  guardianAgent?: boolean
+  isUnlimited?: boolean
   tag?: string
   description: string
   isPopular?: boolean
@@ -103,6 +108,215 @@ export const SCAN_PACKS: Record<string, ScanPack> = {
   }
 };
 
+export const INTERNATIONAL_PLANS: Record<string, ScanPack> = {
+  // === STANDARD ($10/mo, $55/6mo, $110/yr) — 20 scans/mo, NO Guardian Agent ===
+  intl_standard_monthly: {
+    id: "intl_standard_monthly",
+    name: "Standard",
+    scans: 20,
+    priceInr: 0,
+    pricePaise: 0,
+    priceUsd: 10,
+    priceCents: 1000,
+    currency: "USD",
+    tier: "standard",
+    billingCycle: "monthly",
+    guardianAgent: false,
+    tag: "$10 / month",
+    description: "Essential clinical food label scanning for everyday grocery shopping.",
+    features: [
+      "20 High-Precision Food Scans / month",
+      "Chemical Synergy & Greenwashing Detection",
+      "Personalized Allergen & Dietary Alerts",
+      "Full Scan History & Saved List"
+    ]
+  },
+  intl_standard_6m: {
+    id: "intl_standard_6m",
+    name: "Standard",
+    scans: 120,
+    priceInr: 0,
+    pricePaise: 0,
+    priceUsd: 55,
+    priceCents: 5500,
+    currency: "USD",
+    tier: "standard",
+    billingCycle: "6m",
+    guardianAgent: false,
+    tag: "Save $5 ($9.17/mo)",
+    description: "6-month plan with 20 scans every month for smart grocery shopping.",
+    features: [
+      "20 High-Precision Food Scans / month (120 total)",
+      "Chemical Synergy & Greenwashing Detection",
+      "Personalized Allergen & Dietary Alerts",
+      "Full Scan History & Saved List"
+    ]
+  },
+  intl_standard_yearly: {
+    id: "intl_standard_yearly",
+    name: "Standard",
+    scans: 240,
+    priceInr: 0,
+    pricePaise: 0,
+    priceUsd: 110,
+    priceCents: 11000,
+    currency: "USD",
+    tier: "standard",
+    billingCycle: "yearly",
+    guardianAgent: false,
+    tag: "1 Month Free ($9.17/mo)",
+    description: "Annual plan with 20 scans every month for consistent clean eating.",
+    features: [
+      "20 High-Precision Food Scans / month (240 total)",
+      "Chemical Synergy & Greenwashing Detection",
+      "Personalized Allergen & Dietary Alerts",
+      "Full Scan History & Saved List"
+    ]
+  },
+
+  // === PRO ($25/mo, $140/6mo, $275/yr) — 40 scans/mo, WITH Guardian Agent ===
+  intl_pro_monthly: {
+    id: "intl_pro_monthly",
+    name: "Pro",
+    scans: 40,
+    priceInr: 0,
+    pricePaise: 0,
+    priceUsd: 25,
+    priceCents: 2500,
+    currency: "USD",
+    tier: "pro",
+    billingCycle: "monthly",
+    guardianAgent: true,
+    isPopular: true,
+    tag: "Most Popular ⭐",
+    description: "Advanced clinical screening + autonomous Guardian Agent intelligence.",
+    features: [
+      "40 High-Precision Food Scans / month",
+      "Includes Guardian Agent AI Assistant",
+      "PCOS, Renal & Pediatric Clinical Profiles",
+      "Smart Swaps & Product Comparison",
+      "Priority OCR & PDF Health Exports"
+    ]
+  },
+  intl_pro_6m: {
+    id: "intl_pro_6m",
+    name: "Pro",
+    scans: 240,
+    priceInr: 0,
+    pricePaise: 0,
+    priceUsd: 140,
+    priceCents: 14000,
+    currency: "USD",
+    tier: "pro",
+    billingCycle: "6m",
+    guardianAgent: true,
+    isPopular: true,
+    tag: "Save $10 ⭐",
+    description: "6-month Pro access with 40 scans/month & Guardian Agent.",
+    features: [
+      "40 High-Precision Food Scans / month (240 total)",
+      "Includes Guardian Agent AI Assistant",
+      "PCOS, Renal & Pediatric Clinical Profiles",
+      "Smart Swaps & Product Comparison",
+      "Priority OCR & PDF Health Exports"
+    ]
+  },
+  intl_pro_yearly: {
+    id: "intl_pro_yearly",
+    name: "Pro",
+    scans: 480,
+    priceInr: 0,
+    pricePaise: 0,
+    priceUsd: 275,
+    priceCents: 27500,
+    currency: "USD",
+    tier: "pro",
+    billingCycle: "yearly",
+    guardianAgent: true,
+    isPopular: true,
+    tag: "1 Month Free ⭐",
+    description: "Annual Pro access with 40 scans/month & Guardian Agent.",
+    features: [
+      "40 High-Precision Food Scans / month (480 total)",
+      "Includes Guardian Agent AI Assistant",
+      "PCOS, Renal & Pediatric Clinical Profiles",
+      "Smart Swaps & Product Comparison",
+      "Priority OCR & PDF Health Exports"
+    ]
+  },
+
+  // === SUPER ($50/mo, $265/6mo, $500/yr) — EVERYTHING UNLIMITED ===
+  intl_super_monthly: {
+    id: "intl_super_monthly",
+    name: "Super",
+    scans: 999999,
+    priceInr: 0,
+    pricePaise: 0,
+    priceUsd: 50,
+    priceCents: 5000,
+    currency: "USD",
+    tier: "super",
+    billingCycle: "monthly",
+    guardianAgent: true,
+    isUnlimited: true,
+    tag: "Everything Unlimited 👑",
+    description: "Unrestricted scans, unlimited Guardian Agent & full family protection.",
+    features: [
+      "Unlimited Food Label Scans",
+      "Unlimited Guardian Agent Runs",
+      "Unlimited Family Dietary Profiles",
+      "Everything in Pro + Priority AI Engine",
+      "Dedicated VIP Support"
+    ]
+  },
+  intl_super_6m: {
+    id: "intl_super_6m",
+    name: "Super",
+    scans: 999999,
+    priceInr: 0,
+    pricePaise: 0,
+    priceUsd: 265,
+    priceCents: 26500,
+    currency: "USD",
+    tier: "super",
+    billingCycle: "6m",
+    guardianAgent: true,
+    isUnlimited: true,
+    tag: "Save $35 👑",
+    description: "6 months of completely unlimited scans & Guardian Agent.",
+    features: [
+      "Unlimited Food Label Scans",
+      "Unlimited Guardian Agent Runs",
+      "Unlimited Family Dietary Profiles",
+      "Everything in Pro + Priority AI Engine",
+      "Dedicated VIP Support"
+    ]
+  },
+  intl_super_yearly: {
+    id: "intl_super_yearly",
+    name: "Super",
+    scans: 999999,
+    priceInr: 0,
+    pricePaise: 0,
+    priceUsd: 500,
+    priceCents: 50000,
+    currency: "USD",
+    tier: "super",
+    billingCycle: "yearly",
+    guardianAgent: true,
+    isUnlimited: true,
+    tag: "2 Months Free ($41.67/mo) 👑",
+    description: "Full year of completely unlimited scans & Guardian Agent.",
+    features: [
+      "Unlimited Food Label Scans",
+      "Unlimited Guardian Agent Runs",
+      "Unlimited Family Dietary Profiles",
+      "Everything in Pro + Priority AI Engine",
+      "Dedicated VIP Support"
+    ]
+  }
+};
+
 const LEGACY_PACK_ALIASES: Record<string, string> = {
   day: "pack_10",
   week: "pack_100",
@@ -118,7 +332,7 @@ export const CREDIT_COSTS = {
 } as const;
 
 /**
- * Validates and retrieves a scan pack. Strictly checks own properties
+ * Validates and retrieves a scan pack or international plan. Strictly checks own properties
  * to prevent inherited prototype pollution or malformed strings.
  */
 export function getScanPack(packId: unknown): ScanPack | null {
@@ -128,9 +342,14 @@ export function getScanPack(packId: unknown): ScanPack | null {
 
   const normalized = packId.trim();
 
-  // Check official catalog directly with hasOwnProperty
+  // Check official India catalog directly with hasOwnProperty
   if (Object.prototype.hasOwnProperty.call(SCAN_PACKS, normalized)) {
     return SCAN_PACKS[normalized];
+  }
+
+  // Check international USD catalog directly with hasOwnProperty
+  if (Object.prototype.hasOwnProperty.call(INTERNATIONAL_PLANS, normalized)) {
+    return INTERNATIONAL_PLANS[normalized];
   }
 
   // Check legacy aliases
@@ -148,5 +367,13 @@ export function getAllPacks(): ScanPack[] {
     SCAN_PACKS.pack_100,
     SCAN_PACKS.pack_320,
     SCAN_PACKS.pack_1200
+  ];
+}
+
+export function getInternationalPlansByCycle(cycle: 'monthly' | '6m' | 'yearly'): ScanPack[] {
+  return [
+    INTERNATIONAL_PLANS[`intl_standard_${cycle}`],
+    INTERNATIONAL_PLANS[`intl_pro_${cycle}`],
+    INTERNATIONAL_PLANS[`intl_super_${cycle}`]
   ];
 }

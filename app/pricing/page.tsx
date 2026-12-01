@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import Header from '@/components/Header'
 import { supabase } from '@/lib/supabase'
 import { User } from '@supabase/supabase-js'
-import { getAllPacks, SCAN_PACKS, LIVE_PAYMENTS_ENABLED } from '@/lib/plans'
-import { Sparkles, Check, CreditCard, RefreshCw, Star, Zap, ShieldCheck, Shield, Smartphone, QrCode, X, AlertTriangle } from 'lucide-react'
+import { getAllPacks, getInternationalPlansByCycle, getScanPack, SCAN_PACKS, LIVE_PAYMENTS_ENABLED } from '@/lib/plans'
+import { Sparkles, Check, CreditCard, RefreshCw, Star, Zap, ShieldCheck, Shield, Smartphone, QrCode, X, AlertTriangle, Globe, Crown } from 'lucide-react'
 import Image from 'next/image'
 
 // Load script helper
@@ -29,14 +29,33 @@ export default function PricingPage() {
   const [upgrading, setUpgrading] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
   const [selectedPeriod, setSelectedPeriod] = useState<string>('pack_100')
+  const [billingCycle, setBillingCycle] = useState<'monthly' | '6m' | 'yearly'>('monthly')
+  const [isIndia, setIsIndia] = useState<boolean>(true)
   const [showManualModal, setShowManualModal] = useState(false)
   const [utr, setUtr] = useState('')
   const [submittingUtr, setSubmittingUtr] = useState(false)
 
   const packs = getAllPacks()
   const selectedPack = SCAN_PACKS[selectedPeriod] || packs[1]
+  const intlPlans = getInternationalPlansByCycle(billingCycle)
 
   useEffect(() => {
+    // Detect region: GeoIP headers via /api/region, fallback to browser timezone
+    fetch('/api/region')
+      .then((res) => res.json())
+      .then((data) => {
+        if (typeof data?.isIndia === 'boolean') {
+          setIsIndia(data.isIndia)
+        } else {
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+          setIsIndia(tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta')
+        }
+      })
+      .catch(() => {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+        setIsIndia(tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta')
+      })
+
     // 1. Check active session
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       const currentUser = session?.user ?? null
@@ -164,15 +183,16 @@ export default function PricingPage() {
         throw new Error(data.message || data.error || 'Failed to initialize payment order.')
       }
 
-      const targetPack = SCAN_PACKS[planTypeParam] || packs[1]
+      const targetPack = getScanPack(planTypeParam) || packs[1]
+      const scanLabel = targetPack.isUnlimited ? 'Unlimited Scans' : `${targetPack.scans} Scans`
 
       // Open Razorpay Options
       const options = {
         key: data.keyId,
         amount: data.amount,
         currency: data.currency || 'INR',
-        name: 'ScanSafe Pro',
-        description: `Upgrade to ${targetPack.name} (${targetPack.scans} Scans)`,
+        name: `ScanSafe ${targetPack.name}`,
+        description: `Upgrade to ${targetPack.name} (${scanLabel})`,
         order_id: data.orderId,
         prefill: {
           name: data.user.name || '',
@@ -240,15 +260,40 @@ export default function PricingPage() {
           </div>
         ) : (
           /* Normal pricing state */
-          <div className="w-full max-w-4xl flex flex-col items-center">
+          <div className="w-full max-w-6xl flex flex-col items-center">
             {/* Header banner */}
-            <div className="text-center mb-8">
+            <div className="text-center mb-6">
               <h1 className="text-4xl font-black text-white sm:text-5xl">
                 Choose Your <span className="text-emerald-400">Health Journey</span>
               </h1>
-              <p className="text-zinc-400 text-sm mt-3 max-w-md mx-auto leading-relaxed">
-                ScanSafe helps you shop smart and eat healthy. All scan packs feature lifetime validity with no subscription lock-in.
+              <p className="text-zinc-400 text-sm mt-3 max-w-lg mx-auto leading-relaxed">
+                {!isIndia
+                  ? 'Clinical food safety & AI toxicology screening for individuals and families worldwide.'
+                  : 'ScanSafe helps you shop smart and eat healthy. All India scan packs feature lifetime validity with no subscription lock-in.'}
               </p>
+
+              {/* Region Switcher */}
+              <div className="mt-5 inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-900/60 p-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setIsIndia(false)}
+                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-bold transition cursor-pointer ${
+                    !isIndia ? 'bg-emerald-500 text-black' : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  Global (USD)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsIndia(true)}
+                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-bold transition cursor-pointer ${
+                    isIndia ? 'bg-emerald-500 text-black' : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  🇮🇳 India (INR)
+                </button>
+              </div>
             </div>
 
             {/* Prototype Demo Notice when live payments are unverified */}
@@ -267,8 +312,161 @@ export default function PricingPage() {
               </div>
             )}
 
-            {/* Plan Display cards */}
-            <div className="grid md:grid-cols-2 gap-8 w-full">
+            {!isIndia ? (
+              /* ================= INTERNATIONAL 3-TIER WINDOW (Standard, Pro, Super) ================= */
+              <div className="w-full flex flex-col items-center">
+                {/* Billing Cycle Switcher: Monthly / 6 Months / 1 Year */}
+                <div className="mb-10 inline-flex items-center gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle('monthly')}
+                    className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
+                      billingCycle === 'monthly' ? 'bg-white text-black shadow' : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    Monthly
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle('6m')}
+                    className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                      billingCycle === '6m' ? 'bg-white text-black shadow' : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    6 Months
+                    <span className="rounded bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 text-[10px] font-extrabold">
+                      SAVE
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle('yearly')}
+                    className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                      billingCycle === 'yearly' ? 'bg-emerald-500 text-black shadow' : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    1 Year
+                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
+                      billingCycle === 'yearly' ? 'bg-black text-emerald-400' : 'bg-emerald-500/20 text-emerald-400'
+                    }`}>
+                      BEST VALUE
+                    </span>
+                  </button>
+                </div>
+
+                {/* 3 Pricing Cards: Standard, Pro, Super */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
+                  {intlPlans.map((tier) => {
+                    const isPro = tier.tier === 'pro'
+                    const isSuper = tier.tier === 'super'
+                    const periodSuffix =
+                      billingCycle === 'monthly' ? '/mo' : billingCycle === '6m' ? '/6 mos' : '/yr'
+
+                    return (
+                      <div
+                        key={tier.id}
+                        className={`relative rounded-2xl p-7 flex flex-col justify-between transition ${
+                          isPro
+                            ? 'border-2 border-emerald-500 bg-zinc-900/40 shadow-xl shadow-emerald-500/10'
+                            : isSuper
+                            ? 'border-2 border-amber-400/70 bg-gradient-to-b from-amber-500/10 to-zinc-950 shadow-xl shadow-amber-500/5'
+                            : 'border border-zinc-800 bg-zinc-900/20'
+                        }`}
+                      >
+                        {tier.tag && (
+                          <div
+                            className={`absolute top-4 right-4 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+                              isPro
+                                ? 'bg-emerald-500 text-black'
+                                : isSuper
+                                ? 'bg-amber-400 text-black'
+                                : 'bg-zinc-800 text-zinc-300'
+                            }`}
+                          >
+                            {tier.tag}
+                          </div>
+                        )}
+
+                        <div>
+                          <div className="flex items-center gap-2">
+                            {isSuper && <Crown className="w-5 h-5 text-amber-400" />}
+                            {isPro && <Zap className="w-5 h-5 text-emerald-400 fill-emerald-400" />}
+                            <h3 className="text-2xl font-black text-white">{tier.name}</h3>
+                          </div>
+                          <p className="text-zinc-400 text-xs mt-1.5 min-h-[32px]">{tier.description}</p>
+
+                          <div className="mt-5 mb-2 flex items-baseline gap-1.5">
+                            <span className="text-4xl font-black text-white">${tier.priceUsd}</span>
+                            <span className="text-zinc-400 text-sm font-semibold">{periodSuffix}</span>
+                          </div>
+
+                          <div className="mb-5 text-xs font-bold uppercase tracking-wider">
+                            {tier.isUnlimited ? (
+                              <span className="text-amber-400">Unlimited Scans &bull; Unlimited Guardian Agent</span>
+                            ) : tier.guardianAgent ? (
+                              <span className="text-emerald-400">40 Scans / month &bull; With Guardian Agent</span>
+                            ) : (
+                              <span className="text-zinc-400">20 Scans / month &bull; No Guardian Agent</span>
+                            )}
+                          </div>
+
+                          <div className="h-[1px] bg-zinc-800/80 my-5" />
+
+                          <ul className="space-y-3.5 text-sm">
+                            {tier.features.map((feat, idx) => (
+                              <li key={idx} className="flex items-start gap-2.5 text-zinc-300">
+                                <div className={`mt-0.5 rounded-full p-0.5 shrink-0 ${
+                                  isSuper ? 'bg-amber-400/20 text-amber-400' : 'bg-emerald-500/20 text-emerald-400'
+                                }`}>
+                                  <Check className="w-3.5 h-3.5" />
+                                </div>
+                                <span>{feat}</span>
+                              </li>
+                            ))}
+                            {!tier.guardianAgent && (
+                              <li className="flex items-start gap-2.5 text-zinc-500">
+                                <div className="mt-0.5 rounded-full p-0.5 shrink-0 bg-rose-500/10 text-rose-400">
+                                  <X className="w-3.5 h-3.5" />
+                                </div>
+                                <span>No Guardian Agent AI</span>
+                              </li>
+                            )}
+                          </ul>
+                        </div>
+
+                        <button
+                          disabled={upgrading || !LIVE_PAYMENTS_ENABLED}
+                          onClick={() => handleUpgrade(tier.id)}
+                          className={`mt-8 w-full flex items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold transition cursor-pointer disabled:bg-zinc-900 disabled:border disabled:border-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed ${
+                            isSuper
+                              ? 'bg-amber-400 text-black hover:bg-amber-300'
+                              : isPro
+                              ? 'bg-emerald-500 text-black hover:bg-emerald-400'
+                              : 'bg-white text-black hover:bg-zinc-200'
+                          }`}
+                        >
+                          {upgrading ? (
+                            <>
+                              <RefreshCw className="w-4 h-4 animate-spin" /> Initializing...
+                            </>
+                          ) : !LIVE_PAYMENTS_ENABLED ? (
+                            <>
+                              <CreditCard className="w-4 h-4" /> Checkout Awaiting Verification
+                            </>
+                          ) : (
+                            <>
+                              <CreditCard className="w-4 h-4" /> Get {tier.name} (${tier.priceUsd}{periodSuffix})
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : (
+              /* ================= INDIA INR SCAN PACKS ================= */
+              <div className="grid md:grid-cols-2 gap-8 w-full max-w-4xl">
               {/* Free Plan */}
               <div className="rounded-2xl border border-zinc-850 bg-zinc-900/10 p-8 flex flex-col justify-between relative overflow-hidden">
                 {plan === 'free' && (
@@ -452,6 +650,7 @@ export default function PricingPage() {
                 </div>
               </div>
             </div>
+            )}
           </div>
         )}
       </main>
