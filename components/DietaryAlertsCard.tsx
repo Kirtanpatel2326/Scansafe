@@ -1,11 +1,19 @@
 'use client'
 
 import React from "react"
-import { ShieldAlert, AlertTriangle, AlertCircle, HelpCircle, Info } from "lucide-react"
-import { DietaryAlert, DietaryAlertState } from "@/lib/preferences"
+import { ShieldAlert, ShieldCheck, AlertTriangle, AlertCircle, HelpCircle, Info, Ban } from "lucide-react"
+import { DietaryAlert, DietaryAlertState, resolvePreference } from "@/lib/preferences"
+
+interface DietaryViolationItem {
+  preference: string
+  ingredient: string
+  reason: string
+}
 
 interface DietaryAlertsCardProps {
   alerts?: DietaryAlert[]
+  violations?: DietaryViolationItem[]
+  matchedPreferences?: string[]
   medicalDisclaimer?: string
   disclaimers?: string[]
   unsupportedPreferences?: string[]
@@ -65,6 +73,8 @@ const STATE_CONFIG: Record<
 
 export function DietaryAlertsCard({
   alerts = [],
+  violations = [],
+  matchedPreferences = [],
   medicalDisclaimer,
   disclaimers = [],
   unsupportedPreferences = [],
@@ -73,6 +83,30 @@ export function DietaryAlertsCard({
 }: DietaryAlertsCardProps) {
   // If there are no alerts and no custom disclaimers, provide a truthful absence-of-evidence state
   const hasAlerts = alerts && alerts.length > 0
+
+  const violatingPrefs = Array.from(
+    new Set([
+      ...violations.map((v) => v.preference),
+      ...alerts
+        .filter((a) => a.state === "declared" || a.state === "potential_match")
+        .map((a) => a.preference_label)
+    ])
+  )
+  const offendingItems = Array.from(
+    new Set([
+      ...violations.map((v) => v.ingredient),
+      ...alerts
+        .filter((a) => a.state === "declared" || a.state === "potential_match")
+        .map((a) => a.source_label_text)
+        .filter((s): s is string => Boolean(s))
+    ])
+  )
+  const resolvedPrefLabels = Array.from(
+    new Set(
+      matchedPreferences.map((p) => resolvePreference(p)?.label || p)
+    )
+  )
+  const showCannotEatBanner = isCompatible === false && (violatingPrefs.length > 0 || offendingItems.length > 0)
 
   return (
     <div className={`rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 md:p-6 flex flex-col gap-4 shadow-xl ${className}`}>
@@ -96,6 +130,42 @@ export function DietaryAlertsCard({
           <span>Absence of evidence is not proof of absence</span>
         </div>
       </div>
+
+      {/* Explicit Do Not Eat / Compatibility Verdict */}
+      {showCannotEatBanner && (
+        <div className="rounded-xl border border-rose-500/45 bg-rose-950/40 p-4 flex items-start gap-3 shadow-[0_0_24px_rgba(244,63,94,0.12)]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-400">
+            <Ban className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h4 className="text-sm font-black uppercase tracking-wide text-rose-200">
+              You Cannot Eat This Product ({violatingPrefs.join(", ")})
+            </h4>
+            <p className="text-xs sm:text-sm text-rose-100/90 mt-1 leading-relaxed">
+              This product contains{" "}
+              <strong className="text-white">
+                {offendingItems.length > 0 ? offendingItems.join(", ") : "restricted ingredients"}
+              </strong>
+              , which {offendingItems.length === 1 ? "is" : "are"} not allowed under your{" "}
+              <strong className="text-rose-200">{violatingPrefs.join(", ")}</strong> dietary rules.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {!showCannotEatBanner && isCompatible !== false && resolvedPrefLabels.length > 0 && !hasAlerts && (
+        <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/25 p-4 flex items-start gap-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400">
+            <ShieldCheck className="w-4 h-4" />
+          </div>
+          <div className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
+            <strong className="text-emerald-300 font-bold">
+              Permitted for {resolvedPrefLabels.join(", ")}:
+            </strong>{" "}
+            None of the restricted ingredients for your selected rules appeared in the extracted label.
+          </div>
+        </div>
+      )}
 
       {/* Alert Items or Clean Status */}
       {hasAlerts ? (

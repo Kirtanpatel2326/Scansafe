@@ -945,7 +945,8 @@ export function applyPreferences(
     cloned.ingredients || [],
     declaredList,
     userPreferences,
-    cloned.nutrition_facts
+    cloned.nutrition_facts,
+    cloned.additives || []
   );
 
   cloned.dietary_compatibility = evalResult;
@@ -1421,7 +1422,7 @@ async function analyzeLabelWithGemini(
 
   const systemPrompt = "You are ScanSafe EVIDENCE-BASED FOOD OCR, a rigorous food intelligence auditor and food scientist.\n" +
 "Analyze the provided product image strictly following EVIDENCE-BASED rules:\n" +
-"1. Extract the product name, brand, and all clearly visible information from the image.\n" +
+"1. Extract the product name, brand, and all clearly visible information from the image, preserving parenthetical sub-ingredients (especially onion, garlic, potato solids/starch, carrot, ginger, hing/asafoetida, eggs, gelatin, and E-numbers like E120/E631/E627 inside seasoning or spice blends).\n" +
 "2. If the user captures the front/side packaging of an identifiable branded packaged product, identify the exact product and brand, extract any visible claims, and provide the manufacturer's standard formulation, ingredients, and nutrition facts table with panel_status 'extracted'.\n" +
 "3. Only set panel_status to 'unreadable' or 'missing' if the image is completely blurry, corrupted, unidentifiable, or non-food.\n" +
 "4. In unreadable_instructions, provide camera guidance when unreadable.\n" +

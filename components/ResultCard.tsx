@@ -730,6 +730,8 @@ export default function ResultCard({ result, scanId, imageUrl, onScanAnother }: 
       {/* Separated Dietary Safety Alerts Card */}
       <DietaryAlertsCard
         alerts={dietary_compatibility?.dietary_alerts}
+        violations={dietary_compatibility?.violations}
+        matchedPreferences={dietary_compatibility?.matched_preferences}
         medicalDisclaimer={dietary_compatibility?.medical_disclaimer}
         disclaimers={dietary_compatibility?.disclaimers}
         unsupportedPreferences={dietary_compatibility?.unsupported_preferences}

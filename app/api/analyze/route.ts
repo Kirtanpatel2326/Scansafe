@@ -163,8 +163,11 @@ export async function POST(request: Request) {
           .select("dietary_profile")
           .eq("id", user.id)
           .maybeSingle();
-        if (profile?.dietary_profile?.allergies) {
-          finalPrefs = profile.dietary_profile.allergies;
+        if (profile?.dietary_profile) {
+          finalPrefs = Array.from(new Set([
+            ...(profile.dietary_profile.allergies || []),
+            ...(profile.dietary_profile.conditions || [])
+          ]));
         }
       } catch {
         // dietary_profile column may not exist yet in live database

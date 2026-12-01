@@ -197,19 +197,54 @@ export const CANONICAL_PREFERENCES: PreferenceDefinition[] = [
     id: "jain",
     label: "Jain Diet",
     category: "diet",
-    description: "Strict vegetarian diet excluding meat, fish, eggs, gelatin, and root/underground vegetables.",
-    aliases: ["jain", "jain diet"],
+    description: "Strict Jain dietary observance excluding all meat, fish, eggs, gelatin, non-veg additives, onion, garlic, underground root vegetables (kandmul), honey, mushrooms, yeast, and alcohol.",
+    aliases: ["jain", "jain diet", "jainism"],
     searchTerms: [
-      "meat", "beef", "chicken", "pork", "fish", "gelatin", "lard", "carmine", "egg", "egg white", "egg yolk",
-      "onion", "garlic", "potato", "potatoes", "carrot", "carrots", "radish", "ginger", "beetroot", 
-      "turnip", "sweet potato", "tapioca root", "yam", "shallot", "shallots", "onion powder", "garlic powder",
-      "hing (compounded with root starch)"
+      "meat", "meats", "beef", "chicken", "pork", "lamb", "mutton", "fish", "prawn", "prawns", "shrimp", "crab", "crabs", "seafood",
+      "gelatin", "lard", "tallow", "suet", "carmine", "cochineal", "e120", "ins 120", "e631", "ins 631", "e627", "ins 627",
+      "animal rennet", "isinglass", "shellac", "e904", "egg", "eggs", "egg white", "egg yolk", "albumin", "albumen", "lysozyme",
+      "alcohol", "ethanol", "ethyl alcohol", "wine", "rum", "beer", "whisky", "brandy",
+      "onion", "onion powder", "dehydrated onion", "onion flakes", "onion extract", "fried onion",
+      "garlic", "garlic powder", "dehydrated garlic", "garlic flakes", "garlic extract", "minced garlic",
+      "shallot", "shallots", "leek", "leeks", "chive", "chives", "scallion", "scallions", "spring onion", "green onion", "allium",
+      "potato", "potatoes", "potato starch", "potato flour", "potato solids", "potato flakes", "dehydrated potato",
+      "carrot", "carrots", "radish", "mooli", "ginger", "ginger powder", "ginger extract",
+      "beetroot", "beet", "turnip", "sweet potato", "tapioca", "cassava", "yam", "yams", "arrowroot", "colocasia", "taro", "arbi", "lotus stem",
+      "honey", "mushroom", "mushrooms", "yeast", "yeast extract", "vinegar", "figs"
     ],
     exclusions: [
-      "ginger grass", "potato starch (distinguished)", "milk", "ghee", "butter"
+      "milk", "ghee", "butter", "cheese", "paneer", "curd", "yogurt", "whey", "cream", "buttermilk",
+      "eggplant", "egg plant", "brinjal", "aubergine"
     ],
-    declaredAllergenTriggers: ["fish", "egg"],
-    precautionaryTriggers: ["fish", "egg"]
+    declaredAllergenTriggers: ["fish", "egg", "crustacean", "shellfish"],
+    precautionaryTriggers: ["fish", "egg", "crustacean", "shellfish"],
+    disclaimer: "Strict Jain screening flags onion, garlic, root/underground vegetables (potato, carrot, ginger, radish, beetroot, yam, tapioca), honey, mushrooms, yeast, vinegar, eggs, animal-derived additives, and alcohol. Swaminarayan permits non-allium root vegetables such as potato and carrot."
+  },
+  {
+    id: "swaminarayan",
+    label: "Swaminarayan Diet",
+    category: "diet",
+    description: "Swaminarayan dietary observance (Shikshapatri): excludes onion, garlic, asafoetida (hing), meat, poultry, seafood, eggs, gelatin, non-veg additives, and alcohol. Root vegetables like potato, carrot, ginger, and beetroot are allowed.",
+    aliases: ["swaminarayan", "swaminarayan diet", "baps", "shikshapatri", "no onion no garlic", "sattvic"],
+    searchTerms: [
+      "meat", "meats", "beef", "chicken", "pork", "lamb", "mutton", "fish", "prawn", "prawns", "shrimp", "crab", "crabs", "seafood",
+      "gelatin", "lard", "tallow", "suet", "carmine", "cochineal", "e120", "ins 120", "e631", "ins 631", "e627", "ins 627",
+      "animal rennet", "isinglass", "shellac", "e904", "egg", "eggs", "egg white", "egg yolk", "albumin", "albumen", "lysozyme",
+      "alcohol", "ethanol", "ethyl alcohol", "wine", "rum", "beer", "whisky", "brandy",
+      "onion", "onion powder", "dehydrated onion", "onion flakes", "onion extract", "fried onion",
+      "garlic", "garlic powder", "dehydrated garlic", "garlic flakes", "garlic extract", "minced garlic",
+      "shallot", "shallots", "leek", "leeks", "chive", "chives", "scallion", "scallions", "spring onion", "green onion", "allium",
+      "hing", "asafoetida", "asafetida", "masoor", "red lentil"
+    ],
+    exclusions: [
+      "milk", "ghee", "butter", "cheese", "paneer", "curd", "yogurt", "whey", "cream", "buttermilk",
+      "potato", "potatoes", "potato starch", "potato flour", "potato solids", "potato flakes",
+      "carrot", "carrots", "radish", "ginger", "beetroot", "beet", "sweet potato", "yam", "yams", "tapioca", "turmeric",
+      "eggplant", "egg plant", "brinjal", "aubergine"
+    ],
+    declaredAllergenTriggers: ["fish", "egg", "crustacean", "shellfish"],
+    precautionaryTriggers: ["fish", "egg", "crustacean", "shellfish"],
+    disclaimer: "Swaminarayan screening excludes onion, garlic, asafoetida (hing), animal-derived ingredients, eggs, and alcohol while allowing non-allium roots like potato, carrot, ginger, and beetroot (unlike strict Jain diets)."
   },
   {
     id: "diabetic",
@@ -448,7 +483,8 @@ export function evaluateDietaryCompatibility(
   ingredients: Array<{ name: string; status?: string; reason?: string }>,
   declaredAllergens: string[],
   userPreferences: string[],
-  nutritionFacts?: any
+  nutritionFacts?: any,
+  additives?: Array<{ name: string; code?: string | null; description?: string }>
 ): DietaryCompatibility {
   if (!userPreferences || userPreferences.length === 0) {
     return {
@@ -504,8 +540,21 @@ export function evaluateDietaryCompatibility(
     }
   }
 
+  // Combine explicit ingredients + any additives not already named in ingredients
+  const combinedItems: Array<{ name: string; status?: string; reason?: string }> = [
+    ...(Array.isArray(ingredients) ? ingredients : [])
+  ];
+  if (Array.isArray(additives)) {
+    for (const add of additives) {
+      const label = [add.name, add.code].filter(Boolean).join(" ").trim();
+      if (label && !combinedItems.some(i => i.name.toLowerCase() === label.toLowerCase() || (add.name && i.name.toLowerCase() === add.name.toLowerCase()))) {
+        combinedItems.push({ name: label });
+      }
+    }
+  }
+
   // Step 2: Check for completely empty packaging evidence
-  const hasIngredients = ingredients && ingredients.length > 0;
+  const hasIngredients = combinedItems.length > 0;
   const hasDeclaredAllergens = declaredAllergens && declaredAllergens.length > 0;
 
   if (!hasIngredients && !hasDeclaredAllergens) {
@@ -533,9 +582,9 @@ export function evaluateDietaryCompatibility(
     };
   }
 
-  // Step 3: Evaluate Discrete Ingredient Tokens
+  // Step 3: Evaluate Discrete Ingredient & Additive Tokens
   if (hasIngredients) {
-    for (const ing of ingredients) {
+    for (const ing of combinedItems) {
       const rawName = ing.name;
       const tokens = splitCompoundIngredients(rawName);
 
@@ -547,8 +596,12 @@ export function evaluateDietaryCompatibility(
           for (const term of def.searchTerms) {
             const termLower = term.toLowerCase().trim();
             const regex = new RegExp(`\\b${escapeRegex(termLower)}\\b`, "i");
-            
-            if (regex.test(tokenLower) || tokenLower.includes(termLower)) {
+            const matchesTerm =
+              termLower.length <= 4
+                ? regex.test(tokenLower)
+                : regex.test(tokenLower) || tokenLower.includes(termLower);
+
+            if (matchesTerm) {
               // Check if this specific token is explicitly and legitimately excluded
               // Guard: exclusions (e.g. "pasteurized milk") CANNOT suppress negation/hazard prefixes (e.g. "unpasteurized", "non-pasteurized", "raw")
               let isExcluded = def.exclusions.some(ex => {
