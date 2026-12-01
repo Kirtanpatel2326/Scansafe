@@ -31,14 +31,19 @@ export default function Header() {
   const t = useTranslation(lang)
 
   useEffect(() => {
-    // Restore persistent session (cookies -> refresh -> localStorage backup)
-    ensurePersistentSession().then((session) => {
-      const currentUser = session?.user ?? null
-      setUser(currentUser)
-      if (currentUser) {
-        fetchUserProfile(currentUser.id)
-      }
-    })
+    const syncSession = () => {
+      // Restore persistent session (cookies -> refresh -> localStorage backup)
+      ensurePersistentSession().then((session) => {
+        const currentUser = session?.user ?? null
+        setUser(currentUser)
+        if (currentUser) {
+          fetchUserProfile(currentUser.id)
+        }
+      })
+    }
+
+    syncSession()
+    window.addEventListener('focus', syncSession)
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -53,6 +58,7 @@ export default function Header() {
     })
 
     return () => {
+      window.removeEventListener('focus', syncSession)
       subscription.unsubscribe()
     }
   }, [])

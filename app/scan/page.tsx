@@ -9,6 +9,7 @@ import ResultCard, { IngredientAnalysisResult } from '@/components/ResultCard'
 import { supabase, ensurePersistentSession } from '@/lib/supabase'
 import { evaluateFreeTrial } from '@/lib/plans'
 import { User } from '@supabase/supabase-js'
+import { motion, AnimatePresence } from 'framer-motion'
 import { 
   Sparkles, 
   ArrowLeft, 
@@ -566,9 +567,23 @@ export default function ScanPage() {
 
   if (loadingSession) {
     return (
-      <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center">
-        <RefreshCw className="w-8 h-8 text-emerald-400 animate-spin" />
-        <span className="text-zinc-500 text-sm mt-3 font-semibold">Validating session...</span>
+      <div className="relative min-h-screen bg-[#050608] text-white flex flex-col items-center justify-center overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 opacity-45"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(16,185,129,0.28) 1px, transparent 1px)',
+            backgroundSize: '28px 28px',
+          }}
+        />
+        <div className="relative z-10 flex flex-col items-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 shadow-[0_0_30px_rgba(16,185,129,0.2)]">
+            <RefreshCw className="w-6 h-6 text-emerald-400 animate-spin" />
+          </div>
+          <span className="text-zinc-400 text-xs mt-4 font-bold uppercase tracking-[0.18em]">
+            Validating clinical session...
+          </span>
+        </div>
       </div>
     )
   }
@@ -588,226 +603,291 @@ export default function ScanPage() {
     averageHistoryScore = Math.round(sum / recentScans.length)
   }
 
+  const workspaceTabs = [
+    { id: 'scan' as const, label: 'Scanner', icon: Camera, locked: false },
+    { id: 'compare' as const, label: 'Compare Mode', icon: GitCompare, locked: false, href: '/compare' },
+    { id: 'composer' as const, label: 'Meal Composer', icon: ChefHat, locked: !user, lockAlert: 'Please sign in to use the Meal Composer.' },
+    { id: 'family' as const, label: 'Family Mode', icon: Users, locked: !user, lockAlert: 'Please sign in to manage family profiles.' },
+    { id: 'trends' as const, label: 'Trends', icon: TrendingUp, locked: !user, lockAlert: 'Please sign in to view trends.' },
+  ]
+
   return (
-    <div className="min-h-screen bg-black text-white selection:bg-emerald-500 selection:text-black">
-      <Header />
+    <div className="relative min-h-screen bg-[#050608] text-white selection:bg-emerald-500 selection:text-black overflow-x-clip">
+      {/* Tech dot-grid backdrop & ambient floating orbs matching /auth */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 opacity-45"
+        style={{
+          backgroundImage: 'radial-gradient(rgba(16,185,129,0.24) 1px, transparent 1px)',
+          backgroundSize: '28px 28px',
+        }}
+      />
+      <motion.div
+        aria-hidden="true"
+        animate={{ scale: [1, 1.08, 1], opacity: [0.16, 0.24, 0.16] }}
+        transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+        className="pointer-events-none fixed -top-36 -left-32 h-[420px] w-[420px] rounded-full bg-emerald-500/20 blur-[130px]"
+      />
+      <motion.div
+        aria-hidden="true"
+        animate={{ scale: [1, 1.1, 1], opacity: [0.12, 0.2, 0.12] }}
+        transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut', delay: 1.5 }}
+        className="pointer-events-none fixed -bottom-40 -right-32 h-[440px] w-[440px] rounded-full bg-cyan-500/15 blur-[140px]"
+      />
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Banner Details */}
-        <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between mb-8 pb-6 border-b border-zinc-900">
-          <div>
-            <h1 className="text-3xl font-black text-white flex items-center gap-2">
-              ScanSafe <span className="text-emerald-400">ULTRA</span> <Sparkles className="w-6 h-6 text-emerald-400" />
-            </h1>
-            <p className="text-zinc-400 text-sm mt-1">
-              Food Toxicology Audit, Personalized Analytics, & Deep Marketplace Alternative Sourcing.
-            </p>
-          </div>
-          
-          {user && profile ? (() => {
-            const freeTrial = evaluateFreeTrial(profile.plan, user.created_at)
-            const displayedCredits = freeTrial.expired ? 0 : (profile.scan_credits ?? 0)
-            return (
-              <div className="flex flex-wrap items-center gap-3 bg-zinc-900/60 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-zinc-350 self-start md:self-auto">
-                <span>Plan: <strong className="text-white uppercase">{profile.plan === 'pro' ? `PRO (${profile.plan_type || 'Pack'})` : 'Free'}</strong></span>
-                <div className="w-[1px] h-3.5 bg-zinc-850" />
-                <span>
-                  Available Credits:{' '}
-                  <strong className={`font-black text-sm ${freeTrial.expired ? 'text-rose-400' : 'text-emerald-400'}`}>
-                    {displayedCredits}
-                  </strong>
-                  {freeTrial.isFreePlan && (
-                    <span className={`ml-1.5 text-[11px] font-semibold ${freeTrial.expired ? 'text-rose-400' : 'text-zinc-400'}`}>
-                      {freeTrial.expired
-                        ? '(7-day trial expired)'
-                        : `(${freeTrial.daysRemaining}d left)`}
-                    </span>
-                  )}
+      <div className="relative z-10">
+        <Header />
+
+        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          {/* Banner Details */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between mb-7 pb-6 border-b border-zinc-800/80"
+          >
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300 mb-3">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Clinical Toxicology Workspace
+              </div>
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white flex items-center gap-2.5">
+                ScanSafe{' '}
+                <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 bg-clip-text text-transparent">
+                  ULTRA
                 </span>
-                <div className="w-[1px] h-3.5 bg-zinc-850" />
-                <Link href="/pricing" className="text-emerald-400 font-bold hover:underline">
-                  {freeTrial.expired ? 'Upgrade Plan' : '+ Refill Pack'}
-                </Link>
-              </div>
-            )
-          })() : !user ? (
-            <div className="flex items-center gap-3 bg-zinc-900/60 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-zinc-350 self-start md:self-auto">
-              <span>Plan: <strong className="text-white uppercase">Guest</strong></span>
-              <div className="w-[1px] h-3.5 bg-zinc-850" />
-              <Link href="/auth" className="text-emerald-400 font-bold hover:underline">
-                Sign In to Scan
-              </Link>
+                <Sparkles className="w-6 h-6 text-emerald-400" />
+              </h1>
+              <p className="text-zinc-400 text-xs sm:text-sm mt-1.5 max-w-xl leading-relaxed">
+                Food Toxicology Audit, Personalized Allergen Analytics, &amp; Deep Marketplace Alternative Sourcing.
+              </p>
             </div>
-          ) : null}
-        </div>
 
-        {/* Navigation Tabs */}
-        <div className="flex border-b border-zinc-850 mb-8 overflow-x-auto">
-          <button
-            onClick={() => setActiveTab('scan')}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
-              activeTab === 'scan'
-                ? 'border-emerald-500 text-emerald-400'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Camera className="w-4 h-4" /> Scanner
-          </button>
-          <button
-            onClick={() => router.push('/compare')}
-            className="flex items-center gap-2 px-4 py-3 text-sm font-bold border-b-2 border-transparent text-zinc-450 hover:text-white transition whitespace-nowrap cursor-pointer"
-          >
-            <GitCompare className="w-4 h-4 text-emerald-400 fill-emerald-500/10" /> Compare Mode
-          </button>
-          <button
-            onClick={() => {
-              if (!user) {
-                alert('Please sign in to use the Meal Composer.')
-                return
-              }
-              setActiveTab('composer')
-            }}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
-              activeTab === 'composer'
-                ? 'border-emerald-500 text-emerald-400'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
-            } ${!user ? 'opacity-50' : ''}`}
-          >
-            <ChefHat className="w-4 h-4" /> Meal Composer
-          </button>
-          <button
-            onClick={() => {
-              if (!user) {
-                alert('Please sign in to manage family profiles.')
-                return
-              }
-              setActiveTab('family')
-            }}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
-              activeTab === 'family'
-                ? 'border-emerald-500 text-emerald-400'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
-            } ${!user ? 'opacity-50' : ''}`}
-          >
-            <Users className="w-4 h-4" /> Family Mode
-          </button>
-          <button
-            onClick={() => {
-              if (!user) {
-                alert('Please sign in to view trends.')
-                return
-              }
-              setActiveTab('trends')
-            }}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
-              activeTab === 'trends'
-                ? 'border-emerald-500 text-emerald-400'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
-            } ${!user ? 'opacity-50' : ''}`}
-          >
-            <TrendingUp className="w-4 h-4" /> Trends
-          </button>
-        </div>
-
-        {/* SCANNER PANEL */}
-        {activeTab === 'scan' && (
-          <div className="flex flex-col gap-6">
-            {errorMsg && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 sm:p-5 flex gap-3.5 items-start justify-between">
-                <div className="flex gap-3.5 items-start">
-                  <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-                  <div>
-                    <h4 className="text-sm font-bold text-rose-300">Analysis Notice</h4>
-                    <p className="text-rose-300/90 text-xs sm:text-sm mt-1 leading-relaxed">{errorMsg}</p>
-                    
-                    {/* Contextual CTAs based on error message */}
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setErrorMsg('')
-                          // Find and trigger scan submit if image is present
-                          const analyzeBtn = document.querySelector('button[data-testid="analyze-btn"]') as HTMLButtonElement
-                          if (analyzeBtn) analyzeBtn.click()
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" /> Retry Scan
-                      </button>
-                      {(errorMsg.toLowerCase().includes('sign in') || errorMsg.toLowerCase().includes('auth')) && (
-                        <Link
-                          href="/auth"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-bold text-xs transition"
-                        >
-                          Sign In Now
-                        </Link>
-                      )}
-                      {(errorMsg.toLowerCase().includes('credit') || errorMsg.toLowerCase().includes('pack')) && (
-                        <Link
-                          href="/pricing"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs transition"
-                        >
-                          Refill Scan Credits
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setErrorMsg('')}
-                  className="p-1 rounded-lg text-rose-400 hover:bg-rose-500/20 transition cursor-pointer shrink-0"
-                  title="Dismiss notice"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
-            {!user ? (
-              <div className="max-w-2xl mx-auto w-full text-center border border-zinc-800 bg-zinc-950/60 rounded-3xl p-8 py-12">
-                <Camera className="w-12 h-12 text-zinc-500 mx-auto mb-4 animate-pulse" />
-                <h3 className="text-xl font-bold text-white mb-2">Scan Food Ingredients</h3>
-                <p className="text-zinc-400 text-sm max-w-md mx-auto mb-6">
-                  Sign in or create a free account to scan packaged food labels and detect hidden toxins, allergens, and harmful additives.
-                </p>
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            {user && profile ? (() => {
+              const freeTrial = evaluateFreeTrial(profile.plan, user.created_at)
+              const displayedCredits = freeTrial.expired ? 0 : (profile.scan_credits ?? 0)
+              return (
+                <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-800/90 bg-[#0B0D10]/85 backdrop-blur-xl px-4 py-3 text-xs text-zinc-300 shadow-[0_12px_36px_rgba(0,0,0,0.45)] self-start md:self-auto">
+                  <span>
+                    Plan:{' '}
+                    <strong className="text-white uppercase tracking-wide">
+                      {profile.plan === 'pro' ? `PRO (${profile.plan_type || 'Pack'})` : 'Free'}
+                    </strong>
+                  </span>
+                  <div className="w-[1px] h-4 bg-zinc-800" />
+                  <span>
+                    Available Credits:{' '}
+                    <strong className={`font-black text-sm ${freeTrial.expired ? 'text-rose-400' : 'text-emerald-400'}`}>
+                      {displayedCredits}
+                    </strong>
+                    {freeTrial.isFreePlan && (
+                      <span className={`ml-1.5 text-[11px] font-semibold ${freeTrial.expired ? 'text-rose-400' : 'text-zinc-400'}`}>
+                        {freeTrial.expired
+                          ? '(7-day trial expired)'
+                          : `(${freeTrial.daysRemaining}d left)`}
+                      </span>
+                    )}
+                  </span>
+                  <div className="w-[1px] h-4 bg-zinc-800" />
                   <Link
-                    href="/auth"
-                    className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-black font-bold px-6 py-2.5 rounded-xl transition cursor-pointer"
+                    href="/pricing"
+                    className="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-emerald-300 font-bold hover:bg-emerald-500/25 transition"
                   >
-                    Sign In to Scan
+                    {freeTrial.expired ? 'Upgrade Plan' : '+ Refill Pack'}
                   </Link>
                 </div>
+              )
+            })() : user ? (
+              <div className="flex items-center gap-3 rounded-2xl border border-zinc-800/90 bg-[#0B0D10]/85 backdrop-blur-xl px-4 py-3 text-xs text-zinc-400 self-start md:self-auto">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Syncing account profile...</span>
               </div>
-            ) : !scanResult ? (
-              <div className="max-w-2xl mx-auto w-full">
-                {/* Barcode Quick Lookup CTA */}
-                <div className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-                      <ScanBarcode className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-sm font-bold text-white">Scan Barcode / Reviewed Catalog</h4>
-                        <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded font-mono font-bold">
-                          0 Credits
-                        </span>
+            ) : (
+              <div className="flex items-center gap-3 rounded-2xl border border-zinc-800/90 bg-[#0B0D10]/85 backdrop-blur-xl px-4 py-3 text-xs text-zinc-300 shadow-[0_12px_36px_rgba(0,0,0,0.45)] self-start md:self-auto">
+                <span>Plan: <strong className="text-white uppercase">Guest</strong></span>
+                <div className="w-[1px] h-4 bg-zinc-800" />
+                <Link
+                  href="/auth"
+                  className="rounded-lg bg-emerald-500 px-3 py-1 text-black font-black hover:bg-emerald-400 transition"
+                >
+                  Sign In to Scan
+                </Link>
+              </div>
+            )}
+          </motion.div>
+
+          {/* Segmented Navigation Dock */}
+          <div className="mb-8 flex justify-start overflow-x-auto pb-1">
+            <div className="inline-flex items-center gap-1 rounded-2xl border border-zinc-800/90 bg-[#0B0D10]/90 p-1.5 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.4)]">
+              {workspaceTabs.map((tab) => {
+                const Icon = tab.icon
+                const isActive = activeTab === tab.id
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      if (tab.href) {
+                        router.push(tab.href)
+                        return
+                      }
+                      if (tab.locked) {
+                        alert(tab.lockAlert)
+                        return
+                      }
+                      if (tab.id !== 'compare') {
+                        setActiveTab(tab.id)
+                      }
+                    }}
+                    className={`relative flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                      isActive
+                        ? 'text-emerald-300'
+                        : 'text-zinc-400 hover:text-zinc-100'
+                    } ${tab.locked ? 'opacity-50' : ''}`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="scanWorkspaceTab"
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                        className="absolute inset-0 rounded-xl bg-emerald-500/15 border border-emerald-500/35 shadow-[0_0_20px_rgba(16,185,129,0.12)]"
+                      />
+                    )}
+                    <Icon
+                      className={`relative z-10 w-4 h-4 ${
+                        tab.id === 'compare' ? 'text-emerald-400' : isActive ? 'text-emerald-400' : ''
+                      }`}
+                    />
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* SCANNER PANEL */}
+          {activeTab === 'scan' && (
+            <div className="flex flex-col gap-6">
+              <AnimatePresence>
+                {errorMsg && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    className="max-w-2xl mx-auto w-full rounded-2xl border border-rose-500/35 bg-rose-950/25 backdrop-blur-xl p-4 sm:p-5 flex gap-3.5 items-start justify-between shadow-[0_12px_36px_rgba(244,63,94,0.1)]"
+                  >
+                    <div className="flex gap-3.5 items-start">
+                      <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                      <div>
+                        <h4 className="text-sm font-bold text-rose-200">Analysis Notice</h4>
+                        <p className="text-rose-200/85 text-xs sm:text-sm mt-1 leading-relaxed">{errorMsg}</p>
+
+                        {/* Contextual CTAs based on error message */}
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setErrorMsg('')
+                              // Find and trigger scan submit if image is present
+                              const analyzeBtn = document.querySelector('button[data-testid="analyze-btn"]') as HTMLButtonElement
+                              if (analyzeBtn) analyzeBtn.click()
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" /> Retry Scan
+                          </button>
+                          {(errorMsg.toLowerCase().includes('sign in') || errorMsg.toLowerCase().includes('auth')) && (
+                            <Link
+                              href="/auth"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-bold text-xs transition"
+                            >
+                              Sign In Now
+                            </Link>
+                          )}
+                          {(errorMsg.toLowerCase().includes('credit') || errorMsg.toLowerCase().includes('pack')) && (
+                            <Link
+                              href="/pricing"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs transition"
+                            >
+                              Refill Scan Credits
+                            </Link>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-xs text-zinc-400 mt-0.5">
-                        Instant lookup of reviewed records, formulations, and version history.
-                      </p>
+                    </div>
+                    <button
+                      onClick={() => setErrorMsg('')}
+                      className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/20 transition cursor-pointer shrink-0"
+                      title="Dismiss notice"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {!user ? (
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="max-w-2xl mx-auto w-full rounded-3xl p-[1px] bg-gradient-to-b from-emerald-500/35 via-zinc-800/70 to-zinc-900/90 shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
+                >
+                  <div className="rounded-[23px] bg-[#0B0D10]/95 backdrop-blur-2xl p-8 py-14 text-center">
+                    <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 shadow-[0_0_30px_rgba(16,185,129,0.18)]">
+                      <Camera className="w-7 h-7" />
+                    </div>
+                    <h3 className="text-2xl font-black tracking-tight text-white mb-2">Scan Food Ingredients</h3>
+                    <p className="text-zinc-400 text-sm max-w-md mx-auto mb-7 leading-relaxed">
+                      Sign in or create a free account to scan packaged food labels and detect hidden toxins, allergens, and harmful additives.
+                    </p>
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                      <Link
+                        href="/auth"
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-7 py-3 text-sm font-black text-black hover:brightness-110 transition shadow-[0_0_24px_rgba(16,185,129,0.3)] cursor-pointer"
+                      >
+                        Sign In to Scan
+                      </Link>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsBarcodeModalOpen(true)}
-                    disabled={isLookingUpBarcode}
-                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-lg shrink-0 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                </motion.div>
+              ) : !scanResult ? (
+                <div className="max-w-2xl mx-auto w-full">
+                  {/* Barcode Quick Lookup CTA */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.35 }}
+                    className="mb-5 rounded-2xl p-[1px] bg-gradient-to-r from-emerald-500/30 via-zinc-800/70 to-zinc-900/80 shadow-[0_12px_36px_rgba(0,0,0,0.4)]"
                   >
-                    <ScanBarcode className="w-4 h-4" /> {isLookingUpBarcode ? "Looking up..." : "Scan Barcode"}
-                  </button>
-                </div>
+                    <div className="rounded-[15px] bg-[#0B0D10]/95 backdrop-blur-xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3.5">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.12)] shrink-0">
+                          <ScanBarcode className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-sm font-bold text-white">Scan Barcode / Reviewed Catalog</h4>
+                            <span className="text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-mono font-bold">
+                              0 Credits
+                            </span>
+                          </div>
+                          <p className="text-xs text-zinc-400 mt-0.5">
+                            Instant lookup of reviewed records, formulations, and version history.
+                          </p>
+                        </div>
+                      </div>
+                      <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        type="button"
+                        onClick={() => setIsBarcodeModalOpen(true)}
+                        disabled={isLookingUpBarcode}
+                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:brightness-110 text-black text-xs font-black transition shadow-[0_0_20px_rgba(16,185,129,0.22)] shrink-0 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                      >
+                        <ScanBarcode className="w-4 h-4 stroke-[2.5]" />
+                        {isLookingUpBarcode ? 'Looking up...' : 'Scan Barcode'}
+                      </motion.button>
+                    </div>
+                  </motion.div>
 
                 <ScanUpload
                   onScanStart={handleScanStart}
@@ -1389,7 +1469,8 @@ export default function ScanPage() {
             </div>
           </div>
         )}
-      </main>
+        </main>
+      </div>
     </div>
   )
 }
