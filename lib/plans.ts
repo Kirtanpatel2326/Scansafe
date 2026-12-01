@@ -566,6 +566,80 @@ export function getAllPacks(): ScanPack[] {
   ];
 }
 
+export interface CurrencyConfig {
+  code: string;
+  symbol: string;
+  rateFromUsd: number;
+  zeroDecimal?: boolean;
+  countryName?: string;
+}
+
+/**
+ * Server-owned currency conversion table for all foreign countries outside India.
+ * Converts canonical USD plan prices into the visitor's local currency.
+ */
+export const COUNTRY_CURRENCY_MAP: Record<string, CurrencyConfig> = {
+  US: { code: "USD", symbol: "$", rateFromUsd: 1.0, countryName: "United States" },
+  CA: { code: "CAD", symbol: "CA$", rateFromUsd: 1.40, countryName: "Canada" },
+  GB: { code: "GBP", symbol: "£", rateFromUsd: 0.79, countryName: "United Kingdom" },
+  AU: { code: "AUD", symbol: "A$", rateFromUsd: 1.54, countryName: "Australia" },
+  NZ: { code: "NZD", symbol: "NZ$", rateFromUsd: 1.68, countryName: "New Zealand" },
+  SG: { code: "SGD", symbol: "S$", rateFromUsd: 1.34, countryName: "Singapore" },
+  AE: { code: "AED", symbol: "AED ", rateFromUsd: 3.67, countryName: "United Arab Emirates" },
+  SA: { code: "SAR", symbol: "SAR ", rateFromUsd: 3.75, countryName: "Saudi Arabia" },
+  CH: { code: "CHF", symbol: "CHF ", rateFromUsd: 0.88, countryName: "Switzerland" },
+  JP: { code: "JPY", symbol: "¥", rateFromUsd: 152, zeroDecimal: true, countryName: "Japan" },
+  MY: { code: "MYR", symbol: "RM ", rateFromUsd: 4.45, countryName: "Malaysia" },
+  BR: { code: "BRL", symbol: "R$", rateFromUsd: 5.80, countryName: "Brazil" },
+  MX: { code: "MXN", symbol: "MX$", rateFromUsd: 20.2, countryName: "Mexico" },
+  ZA: { code: "ZAR", symbol: "R ", rateFromUsd: 18.1, countryName: "South Africa" },
+  // Eurozone countries
+  DE: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "Germany" },
+  FR: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "France" },
+  IT: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "Italy" },
+  ES: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "Spain" },
+  NL: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "Netherlands" },
+  BE: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "Belgium" },
+  AT: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "Austria" },
+  IE: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "Ireland" },
+  PT: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "Portugal" },
+  FI: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "Finland" },
+  GR: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "Greece" },
+  LU: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "Luxembourg" }
+};
+
+export function getCurrencyConfigForCountry(countryCode?: string | null): CurrencyConfig {
+  const code = (countryCode || "US").toUpperCase().trim();
+  if (Object.prototype.hasOwnProperty.call(COUNTRY_CURRENCY_MAP, code)) {
+    return COUNTRY_CURRENCY_MAP[code];
+  }
+  return COUNTRY_CURRENCY_MAP.US;
+}
+
+export function getCurrencyConfigByCode(currencyCode: string): CurrencyConfig {
+  const code = currencyCode.toUpperCase().trim();
+  const match = Object.values(COUNTRY_CURRENCY_MAP).find((c) => c.code === code);
+  return match || COUNTRY_CURRENCY_MAP.US;
+}
+
+/**
+ * Converts a canonical USD price into cleanly rounded local currency & gateway minor units.
+ */
+export function convertUsdToLocalCurrency(
+  priceUsd: number,
+  currencyConfig: CurrencyConfig
+): { displayAmount: number; minorUnits: number; formatted: string; currency: string; symbol: string } {
+  const displayAmount = Math.round(priceUsd * currencyConfig.rateFromUsd);
+  const minorUnits = currencyConfig.zeroDecimal ? displayAmount : displayAmount * 100;
+  return {
+    displayAmount,
+    minorUnits,
+    formatted: `${currencyConfig.symbol}${displayAmount}`,
+    currency: currencyConfig.code,
+    symbol: currencyConfig.symbol
+  };
+}
+
 export function getIndiaPlansByCycle(cycle: 'monthly' | '6m' | 'yearly'): ScanPack[] {
   return [
     INDIA_PLANS[`in_standard_${cycle}`],

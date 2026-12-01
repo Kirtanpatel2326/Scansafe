@@ -1,5 +1,5 @@
 import { fulfillOrderPayment } from "@/lib/credits";
-import { getScanPack } from "@/lib/plans";
+import { getScanPack, getCurrencyConfigByCode, convertUsdToLocalCurrency } from "@/lib/plans";
 import { createAdminClient } from "@/lib/supabase-server";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
@@ -102,17 +102,24 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Missing actual payment amount in webhook event payload" }, { status: 400 });
       }
 
-      const isUsd = serverOrder.currency.toUpperCase() === "USD";
-      const expectedAmountUnits = isUsd 
-        ? (pack.priceCents || (pack.priceUsd ? pack.priceUsd * 100 : 900)) 
-        : (pack.pricePaise || pack.priceInr * 100);
+      const serverCurrency = serverOrder.currency.toUpperCase();
+      let expectedAmountUnits: number;
+      let priceDisplay: string;
 
-      if (actualAmountUnits !== expectedAmountUnits || actualAmountUnits !== serverOrder.amount_paise) {
-        console.error(`Amount mismatch for order '${orderId}'. Expected: ${expectedAmountUnits} (${isUsd ? 'USD cents' : 'INR paise'}), Received: ${actualAmountUnits}.`);
-        return NextResponse.json({ error: "Payment amount mismatch with server catalog" }, { status: 400 });
+      if (serverCurrency === "INR") {
+        expectedAmountUnits = pack.pricePaise || pack.priceInr * 100;
+        priceDisplay = `₹${pack.priceInr}`;
+      } else {
+        const currencyConfig = getCurrencyConfigByCode(serverCurrency);
+        const converted = convertUsdToLocalCurrency(pack.priceUsd || 10, currencyConfig);
+        expectedAmountUnits = converted.minorUnits;
+        priceDisplay = converted.formatted;
       }
 
-      const priceDisplay = isUsd ? `$${pack.priceUsd || (expectedAmountUnits / 100)}` : `₹${pack.priceInr}`;
+      if (actualAmountUnits !== expectedAmountUnits || actualAmountUnits !== serverOrder.amount_paise) {
+        console.error(`Amount mismatch for order '${orderId}'. Expected: ${expectedAmountUnits} (${serverCurrency}), Received: ${actualAmountUnits}.`);
+        return NextResponse.json({ error: "Payment amount mismatch with server catalog" }, { status: 400 });
+      }
 
       // Atomically fulfill order in database via single PostgreSQL transaction
       const fulfillment = await fulfillOrderPayment(

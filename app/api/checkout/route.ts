@@ -1,6 +1,11 @@
 import { createClient, createAdminClient } from "@/lib/supabase-server";
 import { razorpay } from "@/lib/razorpay";
-import { getScanPack, LIVE_PAYMENTS_ENABLED } from "@/lib/plans";
+import {
+  getScanPack,
+  getCurrencyConfigForCountry,
+  convertUsdToLocalCurrency,
+  LIVE_PAYMENTS_ENABLED
+} from "@/lib/plans";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -51,12 +56,27 @@ export async function POST(request: Request) {
       }, { status: 400 });
     }
 
+    // Determine visitor country strictly from trusted edge headers
+    const requestCountry = (
+      request.headers.get("x-vercel-ip-country") ||
+      request.headers.get("cf-ipcountry") ||
+      ""
+    ).toUpperCase().trim();
+
     // Always use canonical server-owned amount & currency from catalog
-    const isUsd = pack.currency === "USD";
-    const amount = isUsd
-      ? (pack.priceCents || (pack.priceUsd ? pack.priceUsd * 100 : 1000))
-      : pack.pricePaise;
-    const currency = isUsd ? "USD" : "INR";
+    const isForeignPlan = pack.currency === "USD";
+    let amount: number;
+    let currency: string;
+
+    if (isForeignPlan) {
+      const currencyConfig = getCurrencyConfigForCountry(requestCountry || "US");
+      const converted = convertUsdToLocalCurrency(pack.priceUsd || 10, currencyConfig);
+      amount = converted.minorUnits;
+      currency = converted.currency;
+    } else {
+      amount = pack.pricePaise;
+      currency = "INR";
+    }
 
     const options = {
       amount,

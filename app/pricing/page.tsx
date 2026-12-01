@@ -5,7 +5,16 @@ import { useRouter } from 'next/navigation'
 import Header from '@/components/Header'
 import { supabase } from '@/lib/supabase'
 import { User } from '@supabase/supabase-js'
-import { getAllPacks, getIndiaPlansByCycle, getInternationalPlansByCycle, getScanPack, SCAN_PACKS, LIVE_PAYMENTS_ENABLED } from '@/lib/plans'
+import {
+  getAllPacks,
+  getIndiaPlansByCycle,
+  getInternationalPlansByCycle,
+  getScanPack,
+  convertUsdToLocalCurrency,
+  CurrencyConfig,
+  SCAN_PACKS,
+  LIVE_PAYMENTS_ENABLED
+} from '@/lib/plans'
 import { Sparkles, Check, CreditCard, RefreshCw, Star, Zap, ShieldCheck, Shield, Smartphone, QrCode, X, AlertTriangle, Globe, Crown } from 'lucide-react'
 import Image from 'next/image'
 
@@ -31,6 +40,12 @@ export default function PricingPage() {
   const [selectedPeriod, setSelectedPeriod] = useState<string>('pack_100')
   const [billingCycle, setBillingCycle] = useState<'monthly' | '6m' | 'yearly'>('monthly')
   const [isIndia, setIsIndia] = useState<boolean>(true)
+  const [regionCurrency, setRegionCurrency] = useState<CurrencyConfig>({
+    code: 'USD',
+    symbol: '$',
+    rateFromUsd: 1.0,
+    countryName: 'Global'
+  })
   const [showManualModal, setShowManualModal] = useState(false)
   const [utr, setUtr] = useState('')
   const [submittingUtr, setSubmittingUtr] = useState(false)
@@ -40,32 +55,52 @@ export default function PricingPage() {
   const activePlans = isIndia ? getIndiaPlansByCycle(billingCycle) : getInternationalPlansByCycle(billingCycle)
 
   useEffect(() => {
-    // Detect region: GeoIP headers via /api/region, fallback to browser timezone
-    fetch('/api/region')
+    let active = true
+    const fallbackTimer = setTimeout(() => {
+      if (active) setLoading(false)
+    }, 2000)
+
+    const detectRegion = fetch('/api/region', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
+        if (!active) return
         if (typeof data?.isIndia === 'boolean') {
           setIsIndia(data.isIndia)
+          if (!data.isIndia && data.currency && data.symbol && typeof data.rateFromUsd === 'number') {
+            setRegionCurrency({
+              code: data.currency,
+              symbol: data.symbol,
+              rateFromUsd: data.rateFromUsd,
+              zeroDecimal: Boolean(data.zeroDecimal),
+              countryName: data.countryName || 'International'
+            })
+          }
         } else {
           const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''
-          setIsIndia(tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta')
+          const tzIsIndia = tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta'
+          setIsIndia(tzIsIndia)
         }
       })
       .catch(() => {
+        if (!active) return
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''
         setIsIndia(tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta')
       })
 
-    // 1. Check active session
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+    // 1. Check active session in parallel with server region detection
+    const checkSession = supabase.auth.getSession().then(async ({ data: { session } }) => {
       const currentUser = session?.user ?? null
+      if (!active) return
       setUser(currentUser)
       if (currentUser) {
-        await fetch('/api/profile/ensure', { method: 'POST' })
-        fetchUserProfile(currentUser.id)
-      } else {
-        setLoading(false)
+        await fetch('/api/profile/ensure', { method: 'POST' }).catch(() => {})
+        await fetchUserProfile(currentUser.id)
       }
+    }).catch(() => {})
+
+    Promise.allSettled([detectRegion, checkSession]).finally(() => {
+      clearTimeout(fallbackTimer)
+      if (active) setLoading(false)
     })
 
     // 2. Listen for auth changes
@@ -78,6 +113,8 @@ export default function PricingPage() {
     })
 
     return () => {
+      active = false
+      clearTimeout(fallbackTimer)
       subscription.unsubscribe()
     }
   }, [])
@@ -268,31 +305,18 @@ export default function PricingPage() {
               </h1>
               <p className="text-zinc-400 text-sm mt-3 max-w-lg mx-auto leading-relaxed">
                 {!isIndia
-                  ? 'Clinical food safety & AI toxicology screening for individuals and families worldwide.'
-                  : 'Student-friendly Indian pricing — 90% cheaper than global plans, built for every Indian family.'}
+                  ? `Clinical food safety & AI toxicology screening — localized pricing for ${regionCurrency.countryName || 'your region'} (${regionCurrency.code}).`
+                  : 'Student-friendly Indian pricing — built for every Indian student and family.'}
               </p>
 
-              {/* Region Switcher */}
-              <div className="mt-5 inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-900/60 p-1 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setIsIndia(false)}
-                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-bold transition cursor-pointer ${
-                    !isIndia ? 'bg-emerald-500 text-black' : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  <Globe className="w-3.5 h-3.5" />
-                  Global (USD)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsIndia(true)}
-                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-bold transition cursor-pointer ${
-                    isIndia ? 'bg-emerald-500 text-black' : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  🇮🇳 India (INR)
-                </button>
+              {/* Server-Detected Region Indicator (No Manual Switch) */}
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/60 px-4 py-1.5 text-xs font-semibold text-zinc-300">
+                <Globe className="w-3.5 h-3.5 text-emerald-400" />
+                <span>
+                  {isIndia
+                    ? 'India Pricing (INR ₹)'
+                    : `${regionCurrency.countryName || 'International'} Pricing (${regionCurrency.code})`}
+                </span>
               </div>
             </div>
 
@@ -360,7 +384,18 @@ export default function PricingPage() {
                   const isSuper = tier.tier === 'super'
                   const periodSuffix =
                     billingCycle === 'monthly' ? '/mo' : billingCycle === '6m' ? '/6 mos' : '/yr'
-                  const priceLabel = isIndia ? `₹${tier.priceInr}` : `$${tier.priceUsd}`
+                  const localConverted = !isIndia
+                    ? convertUsdToLocalCurrency(tier.priceUsd || 10, regionCurrency)
+                    : null
+                  const priceLabel = isIndia ? `₹${tier.priceInr}` : localConverted!.formatted
+
+                  const badgeText = (() => {
+                    if (isIndia) return tier.tag
+                    if (tier.tier === 'standard' && billingCycle === 'monthly') return `${localConverted!.currency}`
+                    if (tier.tier === 'pro') return billingCycle === 'yearly' ? '1 Month Free ⭐' : 'Most Popular ⭐'
+                    if (tier.tier === 'super') return billingCycle === 'yearly' ? '2 Months Free 👑' : 'Unlimited 👑'
+                    return billingCycle === '6m' ? 'Save ~8%' : '1 Month Free'
+                  })()
 
                   return (
                     <div
@@ -373,7 +408,7 @@ export default function PricingPage() {
                           : 'border border-zinc-800 bg-zinc-900/20'
                       }`}
                     >
-                      {tier.tag && (
+                      {badgeText && (
                         <div
                           className={`absolute top-4 right-4 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
                             isPro
@@ -383,7 +418,7 @@ export default function PricingPage() {
                               : 'bg-zinc-800 text-zinc-300'
                           }`}
                         >
-                          {tier.tag}
+                          {badgeText}
                         </div>
                       )}
 
