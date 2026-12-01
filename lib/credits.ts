@@ -1,5 +1,5 @@
 import { createAdminClient } from "./supabase-server";
-import { getScanPack, CREDIT_COSTS } from "./plans";
+import { getScanPack, CREDIT_COSTS, evaluateFreeTrial } from "./plans";
 
 export type CreditAction = 
   | "purchase"
@@ -74,6 +74,45 @@ export interface OperationSaveResult {
   alreadyFinalized?: boolean;
   error?: string;
   message?: string;
+}
+
+export async function enforceFreeTrialExpiry(
+  userId: string,
+  userCreatedAt?: string | null
+): Promise<{ expired: boolean; expiresAt: string | null; daysRemaining: number }> {
+  if (!userId || !userCreatedAt) {
+    return { expired: false, expiresAt: null, daysRemaining: 0 };
+  }
+
+  const adminClient = createAdminClient();
+  const { data: profile } = await adminClient
+    .from("profiles")
+    .select("plan, scan_credits")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (!profile) {
+    const evalNoProfile = evaluateFreeTrial("free", userCreatedAt);
+    return {
+      expired: evalNoProfile.expired,
+      expiresAt: evalNoProfile.expiresAt,
+      daysRemaining: evalNoProfile.daysRemaining
+    };
+  }
+
+  const trial = evaluateFreeTrial(profile.plan, userCreatedAt);
+  if (trial.expired && (profile.scan_credits ?? 0) > 0) {
+    await adminClient
+      .from("profiles")
+      .update({ scan_credits: 0 })
+      .eq("id", userId);
+  }
+
+  return {
+    expired: trial.expired,
+    expiresAt: trial.expiresAt,
+    daysRemaining: trial.daysRemaining
+  };
 }
 
 /**

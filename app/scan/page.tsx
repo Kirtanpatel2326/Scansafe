@@ -7,6 +7,7 @@ import Header from '@/components/Header'
 import ScanUpload from '@/components/ScanUpload'
 import ResultCard, { IngredientAnalysisResult } from '@/components/ResultCard'
 import { supabase, ensurePersistentSession } from '@/lib/supabase'
+import { evaluateFreeTrial } from '@/lib/plans'
 import { User } from '@supabase/supabase-js'
 import { 
   Sparkles, 
@@ -603,17 +604,33 @@ export default function ScanPage() {
             </p>
           </div>
           
-          {user && profile ? (
-            <div className="flex items-center gap-3 bg-zinc-900/60 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-zinc-350 self-start md:self-auto">
-              <span>Plan: <strong className="text-white uppercase">{profile.plan === 'pro' ? `PRO (${profile.plan_type || 'Pack'})` : 'Free'}</strong></span>
-              <div className="w-[1px] h-3.5 bg-zinc-850" />
-              <span>Available Credits: <strong className="text-emerald-400 font-black text-sm">{profile.scan_credits ?? 0}</strong></span>
-              <div className="w-[1px] h-3.5 bg-zinc-850" />
-              <Link href="/pricing" className="text-emerald-400 font-bold hover:underline">
-                + Refill Pack
-              </Link>
-            </div>
-          ) : !user ? (
+          {user && profile ? (() => {
+            const freeTrial = evaluateFreeTrial(profile.plan, user.created_at)
+            const displayedCredits = freeTrial.expired ? 0 : (profile.scan_credits ?? 0)
+            return (
+              <div className="flex flex-wrap items-center gap-3 bg-zinc-900/60 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-zinc-350 self-start md:self-auto">
+                <span>Plan: <strong className="text-white uppercase">{profile.plan === 'pro' ? `PRO (${profile.plan_type || 'Pack'})` : 'Free'}</strong></span>
+                <div className="w-[1px] h-3.5 bg-zinc-850" />
+                <span>
+                  Available Credits:{' '}
+                  <strong className={`font-black text-sm ${freeTrial.expired ? 'text-rose-400' : 'text-emerald-400'}`}>
+                    {displayedCredits}
+                  </strong>
+                  {freeTrial.isFreePlan && (
+                    <span className={`ml-1.5 text-[11px] font-semibold ${freeTrial.expired ? 'text-rose-400' : 'text-zinc-400'}`}>
+                      {freeTrial.expired
+                        ? '(7-day trial expired)'
+                        : `(${freeTrial.daysRemaining}d left)`}
+                    </span>
+                  )}
+                </span>
+                <div className="w-[1px] h-3.5 bg-zinc-850" />
+                <Link href="/pricing" className="text-emerald-400 font-bold hover:underline">
+                  {freeTrial.expired ? 'Upgrade Plan' : '+ Refill Pack'}
+                </Link>
+              </div>
+            )
+          })() : !user ? (
             <div className="flex items-center gap-3 bg-zinc-900/60 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-zinc-350 self-start md:self-auto">
               <span>Plan: <strong className="text-white uppercase">Guest</strong></span>
               <div className="w-[1px] h-3.5 bg-zinc-850" />

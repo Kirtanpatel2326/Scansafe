@@ -306,7 +306,8 @@ export default function PricingPage() {
               <p className="text-zinc-400 text-sm mt-3 max-w-lg mx-auto leading-relaxed">
                 {!isIndia
                   ? `Clinical food safety & AI toxicology screening — localized pricing for ${regionCurrency.countryName || 'your region'} (${regionCurrency.code}).`
-                  : 'Student-friendly Indian pricing — built for every Indian student and family.'}
+                  : 'Student-friendly Indian pricing — built for every Indian student and family.'}{' '}
+                <span className="text-zinc-300 font-semibold">New accounts get 5 free scans valid for 7 days.</span>
               </p>
 
               {/* Server-Detected Region Indicator (No Manual Switch) */}

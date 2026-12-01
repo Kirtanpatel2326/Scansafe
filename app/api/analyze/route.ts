@@ -7,7 +7,8 @@ import {
   claimOperation,
   saveOperationResultAndFinalize,
   releaseOperationOnFailure,
-  recoverOperationAccounting
+  recoverOperationAccounting,
+  enforceFreeTrialExpiry
 } from "@/lib/credits";
 import { CREDIT_COSTS } from "@/lib/plans";
 import { NextResponse } from "next/server";
@@ -203,6 +204,15 @@ export async function POST(request: Request) {
 
     const workerId = `w_${process.pid || 1}_${crypto.randomBytes(4).toString("hex")}`;
     activeWorkerId = workerId;
+
+    const trialStatus = await enforceFreeTrialExpiry(user.id, user.created_at);
+    if (trialStatus.expired) {
+      return NextResponse.json({
+        error: "FREE_TRIAL_EXPIRED",
+        message: "Your 7-day free trial (5 starter scans) has expired. Please upgrade to continue scanning.",
+        availableCredits: 0
+      }, { status: 403 });
+    }
 
     // Atomically claim operation
     const claim = await claimOperation(

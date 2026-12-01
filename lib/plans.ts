@@ -516,6 +516,34 @@ const LEGACY_PACK_ALIASES: Record<string, string> = {
 };
 
 export const INITIAL_FREE_SCANS = 5;
+export const FREE_TRIAL_DAYS = 7;
+
+export function evaluateFreeTrial(
+  plan?: string | null,
+  userCreatedAt?: string | Date | null
+): { isFreePlan: boolean; expired: boolean; expiresAt: string | null; daysRemaining: number } {
+  const isFreePlan = !plan || plan === "free";
+  if (!isFreePlan || !userCreatedAt) {
+    return { isFreePlan, expired: false, expiresAt: null, daysRemaining: 0 };
+  }
+
+  const createdMs = new Date(userCreatedAt).getTime();
+  if (!Number.isFinite(createdMs)) {
+    return { isFreePlan: true, expired: false, expiresAt: null, daysRemaining: FREE_TRIAL_DAYS };
+  }
+
+  const expiresMs = createdMs + FREE_TRIAL_DAYS * 24 * 60 * 60 * 1000;
+  const remainingMs = expiresMs - Date.now();
+  const expired = remainingMs <= 0;
+  const daysRemaining = expired ? 0 : Math.max(1, Math.ceil(remainingMs / (24 * 60 * 60 * 1000)));
+
+  return {
+    isFreePlan: true,
+    expired,
+    expiresAt: new Date(expiresMs).toISOString(),
+    daysRemaining
+  };
+}
 export const CREDIT_COSTS = {
   SCAN: 1,
   COMPARE: 2,
