@@ -514,51 +514,89 @@ export default function GuardianAgentPage() {
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300 border border-emerald-500/25">
-              <Bot className="w-3.5 h-3.5 text-emerald-400" />
-              ScanSafe Guardian AI • Phase 2
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 border border-amber-500/25">
-              <Sparkles className="w-3 h-3" /> Pro &amp; Super Feature
-            </span>
-            <span className="text-[11px] text-zinc-500 uppercase tracking-widest font-mono">
-              Deterministic State Machine
-            </span>
-          </div>
+          <div className="mt-5 rounded-[28px] p-[1px] bg-gradient-to-br from-emerald-400/50 via-cyan-400/25 to-zinc-900 shadow-[0_30px_90px_rgba(16,185,129,0.14)]">
+            <div className="relative rounded-[27px] bg-[#070A0E]/95 p-6 sm:p-8 backdrop-blur-2xl overflow-hidden">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.12),transparent_65%)]" />
+              <div className="relative z-10">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300 border border-emerald-500/30">
+                      <Bot className="w-3.5 h-3.5 text-emerald-400" />
+                      ScanSafe Guardian AI · Phase 2
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 border border-amber-500/30">
+                      <Sparkles className="w-3 h-3" /> Pro &amp; Super Cockpit
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-zinc-400 uppercase tracking-widest font-mono">
+                    Deterministic Rules · Fail-Closed
+                  </span>
+                </div>
 
-          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white mt-3">
-            Autonomous Food Research &amp; Safety Agent
-          </h1>
-          <p className="text-zinc-400 text-sm max-w-3xl mt-2 leading-relaxed">
-            Unlike single-label scanning, Guardian Agent takes your shopping goal and budget, searches authorized catalogs, runs deterministic checks against up to 17 restrictions (including Jain, Swaminarayan, and allergens), and builds a safe verified shortlist with zero fabricated products.
-          </p>
+                <h1 className="text-3xl sm:text-4xl font-black tracking-[-0.03em] text-white mt-4">
+                  Autonomous Food Research &amp;{' '}
+                  <span className="bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent">
+                    Safety Agent
+                  </span>
+                </h1>
+                <p className="text-zinc-400 text-sm max-w-3xl mt-2.5 leading-relaxed">
+                  Give Guardian a shopping goal and budget. It researches authorized food catalogs, enforces deterministic checks against up to 15 simultaneous restrictions (including Jain roots, Swaminarayan onion/garlic/hing, and 15 clinical allergens), and shortlists only evidence-backed products.
+                </p>
 
-          {/* What Guardian Agent Does & Why Users Upgrade */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-5">
-            <div className="rounded-2xl border border-zinc-800/80 bg-[#0B0D10]/85 p-4">
-              <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
-                <Search className="w-4 h-4" /> 1. Multi-Product Discovery
+                {/* Live Telemetry Bar */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-5 border-t border-white/10">
+                  <div className="rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5">
+                    <div className="text-[10px] font-mono uppercase text-zinc-500">Active Rules</div>
+                    <div className="text-base font-black text-emerald-400 mt-0.5">{constraints.length} Selected</div>
+                  </div>
+                  <div className="rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5">
+                    <div className="text-[10px] font-mono uppercase text-zinc-500">Catalog Feeds</div>
+                    <div className="text-base font-black text-white mt-0.5">
+                      {[allowInternalCatalog, allowPublicOffCatalog, allowPartnerCatalog].filter(Boolean).length} Enabled
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5">
+                    <div className="text-[10px] font-mono uppercase text-zinc-500">Budget Ceiling</div>
+                    <div className="text-base font-black text-cyan-300 mt-0.5">
+                      {budget ? `${budget} ${currency}` : 'Unlimited'}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5">
+                    <div className="text-[10px] font-mono uppercase text-zinc-500">Evidence Deck</div>
+                    <div className="text-base font-black text-white mt-0.5">
+                      {showManualEvidence ? `${products.length} Custom` : 'Catalog Auto'}
+                    </div>
+                  </div>
+                </div>
+
+                {/* What Guardian Agent Does & Why Users Upgrade */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+                  <div className="rounded-2xl border border-white/10 bg-black/45 p-4">
+                    <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
+                      <Search className="w-4 h-4" /> 1. Multi-Product Discovery
+                    </div>
+                    <p className="text-[11px] text-zinc-400 leading-relaxed">
+                      Researches entire food categories and price caps in one run instead of checking labels manually one by one.
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-black/45 p-4">
+                    <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
+                      <Ban className="w-4 h-4" /> 2. Cultural &amp; Allergen Firewall
+                    </div>
+                    <p className="text-[11px] text-zinc-400 leading-relaxed">
+                      Separates Jain (no onion, garlic, potato/roots) vs. Swaminarayan (no onion, garlic, hing) plus 15 allergen &amp; cross-contact rules.
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-black/45 p-4">
+                    <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
+                      <ShieldCheck className="w-4 h-4" /> 3. Verified Shortlists &amp; Buy Links
+                    </div>
+                    <p className="text-[11px] text-zinc-400 leading-relaxed">
+                      Outputs an auditable report showing exactly which items you can or cannot eat, why, and direct links within budget.
+                    </p>
+                  </div>
+                </div>
               </div>
-              <p className="text-[11px] text-zinc-400 leading-relaxed">
-                Researches an entire food category and price limit in one run instead of checking labels manually one by one.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-zinc-800/80 bg-[#0B0D10]/85 p-4">
-              <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
-                <Ban className="w-4 h-4" /> 2. Strict Cultural &amp; Allergen Firewall
-              </div>
-              <p className="text-[11px] text-zinc-400 leading-relaxed">
-                Separates Jain (no onion, garlic, potato/roots) vs. Swaminarayan (no onion, garlic, hing) plus 15 allergen &amp; facility cross-contact rules.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-zinc-800/80 bg-[#0B0D10]/85 p-4">
-              <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
-                <ShieldCheck className="w-4 h-4" /> 3. Verified Shortlists &amp; Buy Links
-              </div>
-              <p className="text-[11px] text-zinc-400 leading-relaxed">
-                Produces an auditable report showing exactly which items you can or cannot eat, why, and direct links within budget.
-              </p>
             </div>
           </div>
         </div>
@@ -598,172 +636,175 @@ export default function GuardianAgentPage() {
         )}
 
         {/* Step 1: Goal & Objectives */}
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-5">
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-400">
-              1
-            </span>
-            <h2 className="text-lg font-bold text-white">Define Research Objective</h2>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-zinc-300 uppercase tracking-wider block">
-              Natural Language Goal
-            </label>
-            <textarea
-              aria-label="Natural Language Goal"
-              rows={2}
-              maxLength={500}
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-sm text-zinc-100 placeholder-zinc-500 focus:border-emerald-500 focus:outline-none transition"
-              value={goal}
-              onChange={e => setGoal(e.target.value)}
-              placeholder="e.g. Find peanut-free oat breakfast options under 300 INR"
-            />
-            <div className="flex flex-wrap gap-2 pt-1">
-              <span className="text-[11px] text-zinc-500 self-center">Presets:</span>
-              {GOAL_PRESETS.map((preset, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setGoal(preset)}
-                  className="rounded-md bg-zinc-800/60 px-2.5 py-1 text-[11px] text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition"
-                >
-                  {preset.slice(0, 36)}...
-                </button>
-              ))}
+        <section className="rounded-3xl p-[1px] bg-gradient-to-b from-white/15 to-zinc-900/90 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+          <div className="rounded-[23px] bg-[#080B0F]/95 p-6 sm:p-7 backdrop-blur-xl space-y-5">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-black text-emerald-400">
+                1
+              </span>
+              <h2 className="text-lg font-bold text-white">Define Research Objective</h2>
             </div>
-          </div>
 
-          {/* Constraints Selector */}
-          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-            <label className="text-xs font-semibold text-zinc-300 uppercase tracking-wider block">
-              Active Restricted Dietary Criteria ({constraints.length} Selected)
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {ALLERGEN_OPTIONS.map(c => {
-                const active = constraints.includes(c.id)
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => toggleConstraint(c.id)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition border ${
-                      active
-                        ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500 shadow-sm'
-                        : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-700'
-                    }`}
-                  >
-                    {active && '✓ '}
-                    {c.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Budget & Currency */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-zinc-800/80">
-            <div>
-              <label className="text-xs font-semibold text-zinc-300 uppercase tracking-wider block mb-1">
-                Budget Ceiling (Per Item)
+            <div className="space-y-2">
+              <label className="text-xs font-mono font-semibold text-zinc-400 uppercase tracking-wider block">
+                Natural Language Goal
               </label>
-              <input
-                type="number"
-                min="1"
-                aria-label="Budget Ceiling"
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-2.5 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none"
-                value={budget}
-                onChange={e => setBudget(e.target.value)}
+              <textarea
+                aria-label="Natural Language Goal"
+                rows={2}
+                maxLength={500}
+                className="w-full rounded-xl border border-white/10 bg-black/70 p-3.5 text-sm text-zinc-100 placeholder-zinc-500 focus:border-emerald-400 focus:outline-none transition"
+                value={goal}
+                onChange={e => setGoal(e.target.value)}
+                placeholder="e.g. Find peanut-free oat breakfast options under 300 INR"
               />
+              <div className="flex flex-wrap gap-2 pt-1">
+                <span className="text-[11px] text-zinc-500 self-center font-mono">Presets:</span>
+                {GOAL_PRESETS.map((preset, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setGoal(preset)}
+                    className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-1.5 text-[11px] text-zinc-300 hover:text-white hover:border-emerald-500/40 transition cursor-pointer"
+                  >
+                    {preset.slice(0, 38)}...
+                  </button>
+                ))}
+              </div>
             </div>
-            <div>
-              <label className="text-xs font-semibold text-zinc-300 uppercase tracking-wider block mb-1">
-                Currency
+
+            {/* Constraints Selector */}
+            <div className="space-y-2.5 pt-4 border-t border-white/10">
+              <label className="text-xs font-mono font-semibold text-zinc-400 uppercase tracking-wider block">
+                Active Restricted Dietary Criteria ({constraints.length} Selected)
               </label>
-              <select
-                aria-label="Currency"
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-2.5 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none"
-                value={currency}
-                onChange={e => setCurrency(e.target.value as typeof currency)}
-              >
-                <option value="INR">INR (₹ - Indian Rupee)</option>
-                <option value="AED">AED (د.إ - UAE Dirham)</option>
-                <option value="USD">USD ($ - US Dollar)</option>
-              </select>
+              <div className="flex flex-wrap gap-2">
+                {ALLERGEN_OPTIONS.map(c => {
+                  const active = constraints.includes(c.id)
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => toggleConstraint(c.id)}
+                      className={`rounded-xl px-3.5 py-2 text-xs font-bold transition border cursor-pointer ${
+                        active
+                          ? 'bg-emerald-500/15 text-emerald-200 border-emerald-400 shadow-[0_0_18px_rgba(16,185,129,0.2)]'
+                          : 'bg-black/60 text-zinc-400 border-white/10 hover:border-white/25 hover:text-zinc-200'
+                      }`}
+                    >
+                      {active && '✓ '}
+                      {c.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Budget & Currency */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-white/10">
+              <div>
+                <label className="text-xs font-mono font-semibold text-zinc-400 uppercase tracking-wider block mb-1.5">
+                  Budget Ceiling (Per Item)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  aria-label="Budget Ceiling"
+                  className="w-full rounded-xl border border-white/10 bg-black/70 p-3 text-sm text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                  value={budget}
+                  onChange={e => setBudget(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-mono font-semibold text-zinc-400 uppercase tracking-wider block mb-1.5">
+                  Currency
+                </label>
+                <select
+                  aria-label="Currency"
+                  className="w-full rounded-xl border border-white/10 bg-black/70 p-3 text-sm text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                  value={currency}
+                  onChange={e => setCurrency(e.target.value as typeof currency)}
+                >
+                  <option value="INR">INR (₹ - Indian Rupee)</option>
+                  <option value="AED">AED (د.إ - UAE Dirham)</option>
+                  <option value="USD">USD ($ - US Dollar)</option>
+                </select>
+              </div>
             </div>
           </div>
         </section>
 
         {/* Step 2: Research Tools & Authorized Catalogs */}
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-400">
-              2
-            </span>
-            <h2 className="text-lg font-bold text-white">Authorized Research Sources</h2>
-          </div>
-          <p className="text-xs text-zinc-400">
-            Select permitted information sources. If no verified evidence is returned by a tool, the agent reports that fact rather than hallucinating products.
-          </p>
+        <section className="rounded-3xl p-[1px] bg-gradient-to-b from-white/15 to-zinc-900/90 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+          <div className="rounded-[23px] bg-[#080B0F]/95 p-6 sm:p-7 backdrop-blur-xl space-y-5">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-black text-emerald-400">
+                2
+              </span>
+              <h2 className="text-lg font-bold text-white">Authorized Research Sources &amp; Evidence</h2>
+            </div>
+            <p className="text-xs text-zinc-400">
+              Select permitted information sources. If no verified evidence is returned by a tool, the agent reports that fact rather than hallucinating products.
+            </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
-            {/* Tool 1 */}
-            <label className={`cursor-pointer rounded-xl border p-4 transition flex flex-col justify-between ${
-              allowInternalCatalog ? 'border-emerald-600/70 bg-emerald-950/20' : 'border-zinc-800 bg-zinc-950/60'
-            }`}>
-              <div className="flex items-start justify-between">
-                <Database className={`w-5 h-5 ${allowInternalCatalog ? 'text-emerald-400' : 'text-zinc-500'}`} />
-                <input
-                  type="checkbox"
-                  className="rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
-                  checked={allowInternalCatalog}
-                  onChange={e => setAllowInternalCatalog(e.target.checked)}
-                />
-              </div>
-              <div className="mt-3">
-                <h3 className="text-xs font-bold text-zinc-200">ScanSafe Reviewed Catalog</h3>
-                <p className="text-[11px] text-zinc-400 mt-0.5">Curated internal database with verified package panels.</p>
-              </div>
-            </label>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+              {/* Tool 1 */}
+              <label className={`cursor-pointer rounded-2xl border p-4 transition flex flex-col justify-between ${
+                allowInternalCatalog ? 'border-emerald-500/60 bg-emerald-950/25 shadow-[0_0_20px_rgba(16,185,129,0.12)]' : 'border-white/10 bg-black/50'
+              }`}>
+                <div className="flex items-start justify-between">
+                  <Database className={`w-5 h-5 ${allowInternalCatalog ? 'text-emerald-400' : 'text-zinc-500'}`} />
+                  <input
+                    type="checkbox"
+                    className="rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
+                    checked={allowInternalCatalog}
+                    onChange={e => setAllowInternalCatalog(e.target.checked)}
+                  />
+                </div>
+                <div className="mt-3">
+                  <h3 className="text-xs font-bold text-white">ScanSafe Reviewed Catalog</h3>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">Curated internal database with verified package panels.</p>
+                </div>
+              </label>
 
-            {/* Tool 2 */}
-            <label className={`cursor-pointer rounded-xl border p-4 transition flex flex-col justify-between ${
-              allowPublicOffCatalog ? 'border-emerald-600/70 bg-emerald-950/20' : 'border-zinc-800 bg-zinc-950/60'
-            }`}>
-              <div className="flex items-start justify-between">
-                <Globe className={`w-5 h-5 ${allowPublicOffCatalog ? 'text-emerald-400' : 'text-zinc-500'}`} />
-                <input
-                  type="checkbox"
-                  className="rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
-                  checked={allowPublicOffCatalog}
-                  onChange={e => setAllowPublicOffCatalog(e.target.checked)}
-                />
-              </div>
-              <div className="mt-3">
-                <h3 className="text-xs font-bold text-zinc-200">Open Food Facts API</h3>
-                <p className="text-[11px] text-zinc-400 mt-0.5">Crowdsourced public food knowledgebase (read-only).</p>
-              </div>
-            </label>
+              {/* Tool 2 */}
+              <label className={`cursor-pointer rounded-2xl border p-4 transition flex flex-col justify-between ${
+                allowPublicOffCatalog ? 'border-emerald-500/60 bg-emerald-950/25 shadow-[0_0_20px_rgba(16,185,129,0.12)]' : 'border-white/10 bg-black/50'
+              }`}>
+                <div className="flex items-start justify-between">
+                  <Globe className={`w-5 h-5 ${allowPublicOffCatalog ? 'text-emerald-400' : 'text-zinc-500'}`} />
+                  <input
+                    type="checkbox"
+                    className="rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
+                    checked={allowPublicOffCatalog}
+                    onChange={e => setAllowPublicOffCatalog(e.target.checked)}
+                  />
+                </div>
+                <div className="mt-3">
+                  <h3 className="text-xs font-bold text-white">Open Food Facts API</h3>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">Crowdsourced public food knowledgebase (read-only).</p>
+                </div>
+              </label>
 
-            {/* Tool 3 */}
-            <label className={`cursor-pointer rounded-xl border p-4 transition flex flex-col justify-between ${
-              allowPartnerCatalog ? 'border-emerald-600/70 bg-emerald-950/20' : 'border-zinc-800 bg-zinc-950/60'
-            }`}>
-              <div className="flex items-start justify-between">
-                <Lock className={`w-5 h-5 ${allowPartnerCatalog ? 'text-emerald-400' : 'text-zinc-500'}`} />
-                <input
-                  type="checkbox"
-                  className="rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
-                  checked={allowPartnerCatalog}
-                  onChange={e => setAllowPartnerCatalog(e.target.checked)}
-                />
-              </div>
-              <div className="mt-3">
-                <h3 className="text-xs font-bold text-zinc-200">Partner Manufacturer Feed</h3>
-                <p className="text-[11px] text-zinc-400 mt-0.5">Signed partner integration via HTTPS connector.</p>
-              </div>
-            </label>
-          </div>
+              {/* Tool 3 */}
+              <label className={`cursor-pointer rounded-2xl border p-4 transition flex flex-col justify-between ${
+                allowPartnerCatalog ? 'border-emerald-500/60 bg-emerald-950/25 shadow-[0_0_20px_rgba(16,185,129,0.12)]' : 'border-white/10 bg-black/50'
+              }`}>
+                <div className="flex items-start justify-between">
+                  <Lock className={`w-5 h-5 ${allowPartnerCatalog ? 'text-emerald-400' : 'text-zinc-500'}`} />
+                  <input
+                    type="checkbox"
+                    className="rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
+                    checked={allowPartnerCatalog}
+                    onChange={e => setAllowPartnerCatalog(e.target.checked)}
+                  />
+                </div>
+                <div className="mt-3">
+                  <h3 className="text-xs font-bold text-white">Partner Manufacturer Feed</h3>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">Signed partner integration via HTTPS connector.</p>
+                </div>
+              </label>
+            </div>
 
           {/* User Provided Evidence Accordion */}
           <div className="pt-2 space-y-2.5">
@@ -918,101 +959,140 @@ export default function GuardianAgentPage() {
                 <button
                   type="button"
                   onClick={() => setProducts(curr => [...curr, blankProduct()])}
-                  className="rounded border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:text-white"
+                  className="rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-bold text-zinc-200 hover:border-white/30 transition cursor-pointer"
                 >
                   + Add Another Evidence Record
                 </button>
               </div>
             )}
           </div>
+          </div>
         </section>
 
         {/* Step 3: Affirmative Consent & Execution Control */}
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-400">
-              3
-            </span>
-            <h2 className="text-lg font-bold text-white">Execution Authorization & Persistence Gate</h2>
-          </div>
-
-          <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-4 space-y-3">
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={approveSave}
-                onChange={e => setApproveSave(e.target.checked)}
-                className="mt-1 rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
-              />
-              <div className="text-xs">
-                <span className="font-semibold text-zinc-200 block">
-                  Affirmative Consent: Authorize persisting shortlisted tasks to account vault
-                </span>
-                <span className="text-zinc-400 block mt-0.5">
-                  Guardian will only record execution tasks in Supabase when this box is affirmatively checked. Unauthenticated runs never write to the database.
-                </span>
-              </div>
-            </label>
-          </div>
-
-          <div className="pt-2 flex items-center justify-between flex-wrap gap-4">
-            <button
-              type="button"
-              onClick={handleRunAgent}
-              disabled={busy || !constraints.length}
-              className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold px-7 py-3 text-sm transition shadow-lg shadow-emerald-950/50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
-            >
-              {busy ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  Executing Autonomous Tools...
-                </>
-              ) : (
-                <>
-                  <Sliders className="w-4 h-4" />
-                  Run Autonomous Guardian Agent
-                </>
-              )}
-            </button>
-
-            <span className="text-xs text-zinc-500 font-mono">
-              Deterministic Rules Engine • Fail-Closed
-            </span>
-          </div>
-
-          {error && (
-            <div className="rounded-lg border border-rose-900/60 bg-rose-950/40 p-3 text-xs text-rose-300 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-              <span>{error}</span>
+        <section className="rounded-3xl p-[1px] bg-gradient-to-b from-emerald-500/35 via-white/10 to-zinc-900/90 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+          <div className="rounded-[23px] bg-[#080B0F]/95 p-6 sm:p-7 backdrop-blur-xl space-y-5">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-black text-emerald-400">
+                3
+              </span>
+              <h2 className="text-lg font-bold text-white">Execution Authorization &amp; Launch</h2>
             </div>
-          )}
+
+            <div className="rounded-2xl border border-white/10 bg-black/60 p-4 space-y-3">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={approveSave}
+                  onChange={e => setApproveSave(e.target.checked)}
+                  className="mt-1 rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
+                />
+                <div className="text-xs">
+                  <span className="font-semibold text-zinc-200 block">
+                    Affirmative Consent: Authorize persisting shortlisted tasks to account vault
+                  </span>
+                  <span className="text-zinc-400 block mt-0.5">
+                    Guardian will only record execution tasks in Supabase when this box is affirmatively checked. Unauthenticated runs never write to the database.
+                  </span>
+                </div>
+              </label>
+            </div>
+
+            <div className="pt-1 flex items-center justify-between flex-wrap gap-4">
+              <button
+                type="button"
+                onClick={handleRunAgent}
+                disabled={busy || !constraints.length}
+                className="rounded-2xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-cyan-400 hover:brightness-110 text-black font-black px-8 py-3.5 text-sm transition shadow-[0_0_32px_rgba(16,185,129,0.35)] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2.5 cursor-pointer"
+              >
+                {busy ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    Executing Autonomous Tools...
+                  </>
+                ) : (
+                  <>
+                    <Sliders className="w-4 h-4" />
+                    Run Autonomous Guardian Agent
+                  </>
+                )}
+              </button>
+
+              <span className="text-xs text-zinc-400 font-mono">
+                Deterministic Rules Engine · Fail-Closed
+              </span>
+            </div>
+
+            {error && (
+              <div className="rounded-2xl border border-rose-500/40 bg-rose-950/35 p-4 text-xs text-rose-200 flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                  <span>{error}</span>
+                </div>
+                {error.toLowerCase().includes('sign in') && (
+                  <Link
+                    href="/auth"
+                    className="rounded-lg bg-rose-500 hover:bg-rose-400 px-3 py-1.5 text-xs font-black text-white transition"
+                  >
+                    Sign In Now
+                  </Link>
+                )}
+              </div>
+            )}
+          </div>
         </section>
 
         {/* Step 4: Results & Trace Output */}
         {result && (
-          <section aria-live="polite" className="space-y-6 pt-4 border-t border-zinc-800">
-            <div className="flex items-center justify-between flex-wrap gap-2">
+          <section aria-live="polite" className="space-y-6 pt-4 border-t border-white/10">
+            <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
                 <span className="text-xs font-mono text-emerald-400 uppercase tracking-widest">
                   Autonomous Plan Completed
                 </span>
-                <h2 className="text-2xl font-extrabold text-white">Agent Audit Report</h2>
+                <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1">
+                  Agent Audit Report
+                </h2>
               </div>
-              <div className="text-right text-xs font-mono text-zinc-500">
-                <p>Run: {result.runId.slice(0, 8)}</p>
-                <p>Source Mode: {result.sourceMode}</p>
+              <div className="text-right text-xs font-mono text-zinc-400 bg-black/60 border border-white/10 rounded-xl px-3.5 py-2">
+                <p>Run: <strong className="text-white">{result.runId.slice(0, 8)}</strong></p>
+                <p>Source: <strong className="text-emerald-300">{result.sourceMode}</strong></p>
+              </div>
+            </div>
+
+            {/* Result Telemetry KPI Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-2xl border border-white/10 bg-[#080B0F]/90 p-4">
+                <div className="text-[10px] font-mono uppercase text-zinc-500">Screened</div>
+                <div className="text-2xl font-black text-white mt-0.5">{result.products.length}</div>
+              </div>
+              <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/20 p-4">
+                <div className="text-[10px] font-mono uppercase text-emerald-300">Safe Candidates</div>
+                <div className="text-2xl font-black text-emerald-400 mt-0.5">{result.shortlist.length}</div>
+              </div>
+              <div className="rounded-2xl border border-rose-500/35 bg-rose-950/20 p-4">
+                <div className="text-[10px] font-mono uppercase text-rose-300">Cannot Eat</div>
+                <div className="text-2xl font-black text-rose-400 mt-0.5">
+                  {result.products.filter(p => p.status === 'excluded').length}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-amber-500/35 bg-amber-950/20 p-4">
+                <div className="text-[10px] font-mono uppercase text-amber-300">Needs Review</div>
+                <div className="text-2xl font-black text-amber-400 mt-0.5">
+                  {result.products.filter(p => p.status === 'needs_review').length}
+                </div>
               </div>
             </div>
 
             {/* Structured Execution Plan Stages */}
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
-              <h3 className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
+            <div className="rounded-2xl border border-white/10 bg-[#080B0F]/90 p-5 space-y-3">
+              <h3 className="text-xs font-mono font-bold text-zinc-300 uppercase tracking-wider">
                 Autonomous State Machine Plan
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
                 {result.plan.map((stepDesc, sIdx) => (
-                  <div key={sIdx} className="flex items-start gap-2 text-zinc-400 bg-zinc-950/60 p-2.5 rounded-lg border border-zinc-800/60">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 mt-0.5 flex-shrink-0" />
+                  <div key={sIdx} className="flex items-start gap-2.5 text-zinc-300 bg-black/55 p-3 rounded-xl border border-white/10">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
                     <span>{stepDesc}</span>
                   </div>
                 ))}
