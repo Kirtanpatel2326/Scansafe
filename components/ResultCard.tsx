@@ -9,7 +9,7 @@ import NutritionTable from "./NutritionTable"
 import ScanFeedback from "./ScanFeedback"
 import { DietaryAlert } from "@/lib/preferences"
 import type { ChemicalSynergy, GreenwashingFlag, SmartSwapItem } from "@/lib/claude"
-import { createSpeechController, startSpeechPlayback, stopSpeechPlayback } from "@/lib/tts-player"
+import { createSpeechController, prefetchSpeechAudio, startSpeechPlayback, stopSpeechPlayback } from "@/lib/tts-player"
 import { 
   Sparkles, 
   ShieldCheck, 
@@ -37,7 +37,8 @@ import {
   ArrowRight,
   ExternalLink,
   Flame,
-  Search
+  Search,
+  Loader2
 } from "lucide-react"
 
 export interface IngredientAnalysisResult {
@@ -170,6 +171,7 @@ interface ResultCardProps {
 export default function ResultCard({ result, scanId, imageUrl, onScanAnother }: ResultCardProps) {
   const [activeTab, setActiveTab] = useState<"ingredients" | "additives" | "nutrition" | "alternatives">("ingredients")
   const [isSpeaking, setIsSpeaking] = useState(false)
+  const [isLoadingAudio, setIsLoadingAudio] = useState(false)
   const [isGeneratingPoster, setIsGeneratingPoster] = useState(false)
   const [pregeneratedFile, setPregeneratedFile] = useState<File | null>(null)
   const speechControllerRef = useRef(createSpeechController())
@@ -306,23 +308,57 @@ export default function ResultCard({ result, scanId, imageUrl, onScanAnother }: 
   const circumference = 2 * Math.PI * radius
   const strokeDashoffset = hasScore ? circumference - ((health_score as number) / 100) * circumference : circumference
 
+  const getPreferredLang = () => {
+    if (typeof document === "undefined") return "en"
+    const match = document.cookie.match(/(?:^|;\s*)preferred_lang=([^;]+)/)
+    return match ? decodeURIComponent(match[1]) : "en"
+  }
+
+  const buildScanSpeechText = () => {
+    const cleanBrand = brand?.trim()
+    const cleanProduct = product_name?.trim() || "This scanned product"
+    const productTitle =
+      cleanBrand && !cleanProduct.toLowerCase().includes(cleanBrand.toLowerCase())
+        ? `${cleanProduct} by ${cleanBrand}`
+        : cleanProduct
+    const scoreSpeech = hasScore
+      ? `scored ${health_score} out of 100 (${currentSafety.text})`
+      : "is unrated due to insufficient evidence"
+    const alertCount = dietary_compatibility?.violations?.length || 0
+    const alertNote = alertCount > 0 ? `${alertCount} personal dietary alert detected. ` : ""
+    const reason = health_score_reason || description || ""
+    return `${productTitle} ${scoreSpeech}. ${alertNote}${reason}`
+  }
+
+  useEffect(() => {
+    const textToSpeak = buildScanSpeechText()
+    prefetchSpeechAudio(textToSpeak, getPreferredLang(), "Aoede")
+  }, [reportId, product_name, brand, health_score, health_score_reason, description])
+
   const handleListen = () => {
     if (isSpeaking) {
       stopSpeechPlayback(speechControllerRef.current)
       setIsSpeaking(false)
+      setIsLoadingAudio(false)
       return
     }
 
-    const scoreSpeech = hasScore ? `scored ${health_score} out of 100` : "is unrated due to insufficient evidence"
-    const textToSpeak = `${product_name || "This product"} ${scoreSpeech}. ${health_score_reason || description || ""}`
+    const textToSpeak = buildScanSpeechText()
     setIsSpeaking(true)
     startSpeechPlayback({
       controller: speechControllerRef.current,
       text: textToSpeak,
-      lang: "en",
+      lang: getPreferredLang(),
       voice: "Aoede",
-      onEnd: () => setIsSpeaking(false),
-      onError: () => setIsSpeaking(false),
+      onLoadingChange: setIsLoadingAudio,
+      onEnd: () => {
+        setIsSpeaking(false)
+        setIsLoadingAudio(false)
+      },
+      onError: () => {
+        setIsSpeaking(false)
+        setIsLoadingAudio(false)
+      },
     })
   }
 
@@ -700,9 +736,15 @@ export default function ResultCard({ result, scanId, imageUrl, onScanAnother }: 
               }`}
             >
               {isSpeaking ? (
-                <>
-                  <Square className="w-4 h-4 fill-current" /> Stop
-                </>
+                isLoadingAudio ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> Preparing Voice...
+                  </>
+                ) : (
+                  <>
+                    <Square className="w-4 h-4 fill-current" /> Stop
+                  </>
+                )
               ) : (
                 <>
                   <Volume2 className="w-4 h-4 text-emerald-400" /> Listen

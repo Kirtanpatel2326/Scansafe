@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { UniversalEdgeTTS } from 'edge-tts-universal'
 import axios from 'axios'
 
-export const maxDuration = 30 // Prevent API gateway timeouts
+export const maxDuration = 60 // Allow sufficient budget for long studio TTS generations
 
 function pcmToWav(pcmBuffer: Buffer, sampleRate = 24000, channels = 1, bitDepth = 16): Buffer {
   const byteRate = (sampleRate * channels * bitDepth) / 8
@@ -29,40 +29,34 @@ const ALLOWED_GEMINI_VOICES = new Set(['Aoede', 'Kore', 'Leda', 'Zephyr'])
 
 // Native female voice fallbacks across all 18 languages if Gemini TTS is unavailable
 const VOICE_MAPPINGS: Record<string, string> = {
-  hi: 'hi-IN-SwaraNeural', // Hindi (Female)
-  gu: 'gu-IN-DhwaniNeural', // Gujarati (Female)
-  ta: 'ta-IN-PallaviNeural', // Tamil (Female)
-  te: 'te-IN-ShrutiNeural', // Telugu (Female)
-  kn: 'kn-IN-SapnaNeural', // Kannada (Female)
-  mr: 'mr-IN-AarohiNeural', // Marathi (Female)
-  bn: 'bn-IN-TanishaNeural', // Bengali (Female)
-  es: 'es-ES-ElviraNeural', // Spanish (Female)
-  fr: 'fr-FR-DeniseNeural', // French (Female)
-  ar: 'ar-AE-FatimaNeural', // Arabic (Female)
-  de: 'de-DE-KatjaNeural', // German (Female)
-  it: 'it-IT-ElsaNeural', // Italian (Female)
-  pt: 'pt-BR-FranciscaNeural', // Portuguese (Female)
-  ru: 'ru-RU-SvetlanaNeural', // Russian (Female)
-  ja: 'ja-JP-NanamiNeural', // Japanese (Female)
-  ko: 'ko-KR-SunHiNeural', // Korean (Female)
-  zh: 'zh-CN-XiaoxiaoNeural', // Chinese (Female)
-  en: 'en-US-AvaMultilingualNeural' // English (Top Studio Female - Multilingual)
+  hi: 'hi-IN-SwaraNeural',
+  gu: 'gu-IN-DhwaniNeural',
+  ta: 'ta-IN-PallaviNeural',
+  te: 'te-IN-ShrutiNeural',
+  kn: 'kn-IN-SapnaNeural',
+  mr: 'mr-IN-AarohiNeural',
+  bn: 'bn-IN-TanishaNeural',
+  es: 'es-ES-ElviraNeural',
+  fr: 'fr-FR-DeniseNeural',
+  ar: 'ar-AE-FatimaNeural',
+  de: 'de-DE-KatjaNeural',
+  it: 'it-IT-ElsaNeural',
+  pt: 'pt-BR-FranciscaNeural',
+  ru: 'ru-RU-SvetlanaNeural',
+  ja: 'ja-JP-NanamiNeural',
+  ko: 'ko-KR-SunHiNeural',
+  zh: 'zh-CN-XiaoxiaoNeural',
+  en: 'en-US-AvaMultilingualNeural',
 }
 
-export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const text = searchParams.get('text')
-  const rawLang = searchParams.get('lang') || 'en'
-  const rawVoice = searchParams.get('voice') || 'Aoede'
-  const langKey = rawLang.startsWith('zh') ? 'zh' : rawLang
-  const geminiVoice = ALLOWED_GEMINI_VOICES.has(rawVoice) ? rawVoice : 'Aoede'
-
-  if (!text) {
+async function synthesizeTtsResponse(text: string, rawLang: string, rawVoice: string): Promise<NextResponse> {
+  const cleanText = text.replace(/\s+/g, ' ').trim().slice(0, 1000)
+  if (!cleanText) {
     return new NextResponse('Missing text parameter', { status: 400 })
   }
 
-  // Cap text length to avoid voice engine errors
-  const cleanText = text.slice(0, 1000)
+  const langKey = rawLang.startsWith('zh') ? 'zh' : rawLang
+  const geminiVoice = ALLOWED_GEMINI_VOICES.has(rawVoice) ? rawVoice : 'Aoede'
 
   // 1. Primary Engine: Gemini Studio AI Female Voice (Aoede by default)
   const geminiApiKey = process.env.GEMINI_API_KEY
@@ -79,17 +73,22 @@ export async function GET(request: NextRequest) {
         },
         {
           headers: { 'x-goog-api-key': geminiApiKey },
-          timeout: 15000,
+          timeout: 30000,
         }
       )
-      const b64Audio = geminiRes.data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data
+      const parts = geminiRes.data?.candidates?.[0]?.content?.parts
+      const audioPart = Array.isArray(parts)
+        ? parts.find((part: any) => part?.inlineData?.data)
+        : null
+      const b64Audio = audioPart?.inlineData?.data
       if (b64Audio) {
         const wavBuffer = pcmToWav(Buffer.from(b64Audio, 'base64'), 24000, 1, 16)
         return new NextResponse(new Uint8Array(wavBuffer), {
           headers: {
             'Content-Type': 'audio/wav',
             'Cache-Control': 'public, max-age=31536000, immutable',
-          }
+            'X-ScanSafe-Voice': geminiVoice,
+          },
         })
       }
     } catch (geminiTtsErr: any) {
@@ -114,7 +113,8 @@ export async function GET(request: NextRequest) {
       headers: {
         'Content-Type': 'audio/mpeg',
         'Cache-Control': 'public, max-age=31536000, immutable',
-      }
+        'X-ScanSafe-Voice': voice,
+      },
     })
   } catch (error: any) {
     console.warn('Edge TTS failed, falling back to legacy gTTS:', error?.message || error)
@@ -130,18 +130,39 @@ export async function GET(request: NextRequest) {
           nodeStream.on('data', (chunk) => controller.enqueue(chunk))
           nodeStream.on('end', () => controller.close())
           nodeStream.on('error', (err) => controller.error(err))
-        }
+        },
       })
 
       return new NextResponse(webStream, {
         headers: {
           'Content-Type': 'audio/mpeg',
           'Cache-Control': 'public, max-age=31536000, immutable',
-        }
+          'X-ScanSafe-Voice': 'gTTS',
+        },
       })
     } catch (fallbackError) {
       console.error('All TTS paths failed:', fallbackError)
       return new NextResponse('Text-to-speech generation failed', { status: 500 })
     }
+  }
+}
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url)
+  const text = searchParams.get('text') || ''
+  const rawLang = searchParams.get('lang') || 'en'
+  const rawVoice = searchParams.get('voice') || 'Aoede'
+  return synthesizeTtsResponse(text, rawLang, rawVoice)
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json().catch(() => ({}))
+    const text = typeof body?.text === 'string' ? body.text : ''
+    const rawLang = typeof body?.lang === 'string' ? body.lang : 'en'
+    const rawVoice = typeof body?.voice === 'string' ? body.voice : 'Aoede'
+    return synthesizeTtsResponse(text, rawLang, rawVoice)
+  } catch {
+    return new NextResponse('Invalid TTS payload', { status: 400 })
   }
 }

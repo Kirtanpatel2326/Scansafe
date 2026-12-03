@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
-import { createSpeechController, startSpeechPlayback, stopSpeechPlayback } from '@/lib/tts-player'
+import { createSpeechController, prefetchSpeechAudio, startSpeechPlayback, stopSpeechPlayback } from '@/lib/tts-player'
 import { 
   Camera, 
   ScanBarcode, 
@@ -702,6 +702,7 @@ export default function ScanSafeMasterExperience() {
 
   // Voice Readout State
   const [isSpeaking, setIsSpeaking] = useState(false)
+  const [isLoadingAudio, setIsLoadingAudio] = useState(false)
   const speechControllerRef = useRef(createSpeechController())
 
   useEffect(() => {
@@ -864,9 +865,19 @@ export default function ScanSafeMasterExperience() {
     )
   }, [searchQuery])
 
+  const getProductSpeechText = (product: ProductRecord) =>
+    `${product.name} by ${product.brand}. Health Score is ${product.score} out of 100. Clinical rating: ${product.statusTitle}. ${product.summary}`
+
+  useEffect(() => {
+    if (isDetailSheetOpen && selectedProduct) {
+      prefetchSpeechAudio(getProductSpeechText(selectedProduct), 'en', 'Aoede')
+    }
+  }, [isDetailSheetOpen, selectedProduct])
+
   const stopSpeech = () => {
     stopSpeechPlayback(speechControllerRef.current)
     setIsSpeaking(false)
+    setIsLoadingAudio(false)
     setIslandState('idle')
   }
 
@@ -878,7 +889,7 @@ export default function ScanSafeMasterExperience() {
       return
     }
 
-    const speechText = `${selectedProduct.name} by ${selectedProduct.brand}. Health Score is ${selectedProduct.score} out of 100. Clinical rating: ${selectedProduct.statusTitle}. ${selectedProduct.summary}`
+    const speechText = getProductSpeechText(selectedProduct)
     setIsSpeaking(true)
     setIslandState('speaking')
     startSpeechPlayback({
@@ -886,12 +897,15 @@ export default function ScanSafeMasterExperience() {
       text: speechText,
       lang: 'en',
       voice: 'Aoede',
+      onLoadingChange: setIsLoadingAudio,
       onEnd: () => {
         setIsSpeaking(false)
+        setIsLoadingAudio(false)
         setIslandState('idle')
       },
       onError: () => {
         setIsSpeaking(false)
+        setIsLoadingAudio(false)
         setIslandState('idle')
       },
     })
@@ -1875,7 +1889,7 @@ export default function ScanSafeMasterExperience() {
                     }`}
                   >
                     {isSpeaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-[#30D158]" />}
-                    <span>{isSpeaking ? 'Stop Audio' : 'Audio Briefing'}</span>
+                    <span>{isSpeaking ? (isLoadingAudio ? 'Preparing Voice...' : 'Stop Audio') : 'Audio Briefing'}</span>
                   </motion.button>
 
                   <motion.button
