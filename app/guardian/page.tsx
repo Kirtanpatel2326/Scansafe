@@ -6,7 +6,7 @@ import { motion } from 'framer-motion'
 import Header from '@/components/Header'
 import { compressImageFile } from '@/lib/image-compress'
 import { ensurePersistentSession } from '@/lib/supabase'
-import type { GuardianRequest } from '@/lib/guardian'
+import { runGuardian, type GuardianRequest } from '@/lib/guardian'
 import {
   Sparkles,
   ShieldCheck,
@@ -209,6 +209,20 @@ export default function GuardianPage() {
         body: JSON.stringify(payload)
       })
       const data = await response.json()
+      if (response.status === 503) {
+        const localEval = runGuardian(payload)
+        setResult({
+          ...localEval,
+          steps: [
+            {
+              tool: 'browser_deterministic_fallback',
+              detail: 'Cloud shared rate-limit tables (schema_guardian.sql) are unmigrated; evaluated deterministically in browser.'
+            },
+            ...localEval.steps
+          ]
+        })
+        return
+      }
       if (!response.ok) throw new Error(data.error || 'Unable to evaluate products. Complete all required fields.')
       setResult(data)
     } catch (e) {

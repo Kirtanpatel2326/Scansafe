@@ -6,6 +6,8 @@ import { motion } from 'framer-motion'
 import Header from '@/components/Header'
 import { compressImageFile } from '@/lib/image-compress'
 import { ensurePersistentSession, supabase } from '@/lib/supabase'
+import { evaluateDeterministicSafety } from '@/lib/guardian-agent/orchestrator/verifier'
+import type { Constraint, ProductEvidence } from '@/lib/guardian-agent/orchestrator/types'
 import type { User } from '@supabase/supabase-js'
 import {
   ShieldAlert,
@@ -440,6 +442,142 @@ export default function GuardianAgentPage() {
       } catch {
         throw new Error(`Server returned status ${response.status}. Please try again.`)
       }
+
+      if (response.status === 503) {
+        // Server shared coordination tables (schema_guardian.sql) not yet migrated in Supabase:
+        // execute deterministic safety screening transparently in browser (zero cloud vault writes).
+        const runStarted = Date.now()
+        const typedConstraints = constraints as Constraint[]
+        const budgetNum = budget && Number.isFinite(Number(budget)) && Number(budget) > 0 ? Number(budget) : undefined
+        const extractedQuery =
+          goal
+            .replace(/\b(find|safe|compare|options|under|less than|below|budget|for|with|from|and|or|free|zero|jain|swaminarayan|inr|usd|aed|\d+)\b/gi, '')
+            .trim()
+            .replace(/\s+/g, ' ') || 'snacks'
+
+        let sourceItems: ProductEvidence[] = []
+        let sourceLabel = 'USER_SUPPLIED_EVIDENCE_ONLY'
+
+        if (manualPayload && manualPayload.length > 0) {
+          sourceItems = manualPayload.map(p => ({
+            ...p,
+            currency,
+            sourceType: 'USER_UPLOADED_LABEL' as const,
+            verificationStatus: 'MANUALLY_PROVIDED' as const,
+            evidenceLimitations: ['Evaluated locally in browser from user-supplied packaging text.']
+          }))
+        } else {
+          sourceLabel = 'CLIENT_FALLBACK_REFERENCE_CATALOG'
+          if (allowPublicOffCatalog) {
+            try {
+              const q = extractedQuery
+              const offCtrl = new AbortController()
+              const offTimer = setTimeout(() => offCtrl.abort(), 4500)
+              const offRes = await fetch(
+                `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=6`,
+                { signal: offCtrl.signal }
+              )
+              clearTimeout(offTimer)
+              if (offRes.ok) {
+                const offJson = await offRes.json()
+                const offProducts = Array.isArray(offJson?.products) ? offJson.products : []
+                sourceItems = offProducts
+                  .filter((op: any) => Boolean(op?.product_name))
+                  .slice(0, 6)
+                  .map((op: any) => ({
+                    id: `off_${op.code || Math.random().toString(36).slice(2, 8)}`,
+                    name: op.product_name || 'OpenFoodFacts Product',
+                    brand: op.brands || undefined,
+                    ingredients: op.ingredients_text || '',
+                    allergenStatement: op.allergens || (Array.isArray(op.allergens_tags) ? op.allergens_tags.join(', ') : ''),
+                    labelComplete: Boolean(op.ingredients_text),
+                    evidenceSource: `Open Food Facts Public Search (${op.code || 'N/A'})`,
+                    sourceType: 'OPEN_FOOD_FACTS_CROWDSOURCED' as const,
+                    verificationStatus: 'CROWDSOURCED_COMMUNITY' as const,
+                    evidenceLimitations: ['Crowdsourced public record evaluated locally in browser.'],
+                    sourceUrl: op.code ? `https://world.openfoodfacts.org/product/${op.code}` : undefined,
+                    price: undefined,
+                    currency
+                  }))
+              }
+            } catch {
+              // Fallback to reference sample deck below if Open Food Facts is unreachable/blocked
+            }
+          }
+
+          if (sourceItems.length === 0) {
+            sourceItems = SAMPLE_EVIDENCE_PACK.map(item => ({
+              ...item,
+              currency,
+              sourceType: 'INTERNAL_VERIFIED_CATALOG' as const,
+              verificationStatus: 'MANUALLY_PROVIDED' as const,
+              evidenceLimitations: ['Built-in reference pantry dataset (apply schema_guardian.sql in Supabase for full cloud catalog & persistence).']
+            }))
+          }
+        }
+
+        const evaluated = sourceItems.map(item =>
+          evaluateDeterministicSafety(item, typedConstraints, budgetNum)
+        )
+        const shortlistIds = evaluated.filter(e => e.status === 'candidate').map(e => e.id).slice(0, 5)
+        const nowIso = new Date().toISOString()
+
+        setResult({
+          runId: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `local_${Date.now()}`,
+          mode: 'CLIENT_DETERMINISTIC_FALLBACK',
+          sourceMode: sourceLabel,
+          plan: [
+            `Decompose goal "${goal}" and ${typedConstraints.length} restriction(s)`,
+            'Cloud coordination unavailable (HTTP 503): execute deterministic verification locally in browser',
+            'Filter excluded ingredients, cross-contact warnings, and budget ceiling',
+            'Rank safe shortlist without fabricating unverified products'
+          ],
+          products: evaluated.map(ev => ({
+            id: ev.id,
+            name: ev.name,
+            brand: ev.brand,
+            price: ev.price,
+            currency: ev.currency,
+            evidenceSource: ev.evidenceSource,
+            sourceType: ev.sourceType,
+            status: ev.status,
+            reasons: ev.reasons,
+            allergenHits: ev.allergenHits,
+            precautionaryNotice: ev.precautionaryNotice,
+            conflictingClaims: ev.conflictingClaims,
+            uncertaintyScore: ev.uncertaintyScore,
+            sourceUrl: ev.sourceUrl
+          })),
+          shortlist: shortlistIds,
+          steps: [
+            {
+              id: 1,
+              tool: 'goal_decomposer',
+              status: 'completed',
+              description: `Parsed query "${extractedQuery}" with ${typedConstraints.length} strict rule(s).`,
+              at: nowIso,
+              durationMs: 2
+            },
+            {
+              id: 2,
+              tool: 'deterministic_verifier',
+              status: 'completed',
+              description: `Evaluated ${evaluated.length} product(s) locally after server returned 503 (${data.error || 'coordination offline'}).`,
+              at: nowIso,
+              durationMs: Math.max(1, Date.now() - runStarted)
+            }
+          ],
+          saved: false,
+          retrievalError: 'Cloud rate-limit/vault tables (schema_guardian.sql) are not installed in Supabase yet — verification ran deterministically in your browser (cloud vault saving disabled).',
+          safety: 'Deterministic rules verified in browser. Inspect physical product packaging before consumption.',
+          limitations: [
+            'Executed locally in browser because Supabase Guardian SQL migration has not been applied yet.',
+            'Absence of detected tokens in readable evidence never certifies zero cross-contact.'
+          ]
+        })
+        return
+      }
+
       if (!response.ok) {
         throw new Error(data.error || 'Guardian autonomous execution failed.')
       }
