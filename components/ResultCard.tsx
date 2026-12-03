@@ -9,6 +9,7 @@ import NutritionTable from "./NutritionTable"
 import ScanFeedback from "./ScanFeedback"
 import { DietaryAlert } from "@/lib/preferences"
 import type { ChemicalSynergy, GreenwashingFlag, SmartSwapItem } from "@/lib/claude"
+import { createSpeechController, startSpeechPlayback, stopSpeechPlayback } from "@/lib/tts-player"
 import { 
   Sparkles, 
   ShieldCheck, 
@@ -171,7 +172,7 @@ export default function ResultCard({ result, scanId, imageUrl, onScanAnother }: 
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [isGeneratingPoster, setIsGeneratingPoster] = useState(false)
   const [pregeneratedFile, setPregeneratedFile] = useState<File | null>(null)
-  const [audio, setAudio] = useState<HTMLAudioElement | null>(null)
+  const speechControllerRef = useRef(createSpeechController())
   
   // Provenance & Evidence state
   const [lightboxImage, setLightboxImage] = useState<string | null>(null)
@@ -182,15 +183,11 @@ export default function ResultCard({ result, scanId, imageUrl, onScanAnother }: 
   const posterRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    const controller = speechControllerRef.current
     return () => {
-      if (audio) {
-        audio.pause()
-      }
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel()
-      }
+      stopSpeechPlayback(controller)
     }
-  }, [audio])
+  }, [])
 
   const {
     product_name,
@@ -311,24 +308,22 @@ export default function ResultCard({ result, scanId, imageUrl, onScanAnother }: 
 
   const handleListen = () => {
     if (isSpeaking) {
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel()
-      }
+      stopSpeechPlayback(speechControllerRef.current)
       setIsSpeaking(false)
       return
     }
 
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel()
-      const scoreSpeech = hasScore ? `scored ${health_score} out of 100` : "is unrated due to insufficient evidence"
-      const textToSpeak = `${product_name || "This product"} ${scoreSpeech}. ${health_score_reason || description || ""}`
-      const utterance = new SpeechSynthesisUtterance(textToSpeak)
-      utterance.rate = 1.0
-      utterance.onend = () => setIsSpeaking(false)
-      utterance.onerror = () => setIsSpeaking(false)
-      setIsSpeaking(true)
-      window.speechSynthesis.speak(utterance)
-    }
+    const scoreSpeech = hasScore ? `scored ${health_score} out of 100` : "is unrated due to insufficient evidence"
+    const textToSpeak = `${product_name || "This product"} ${scoreSpeech}. ${health_score_reason || description || ""}`
+    setIsSpeaking(true)
+    startSpeechPlayback({
+      controller: speechControllerRef.current,
+      text: textToSpeak,
+      lang: "en",
+      voice: "Aoede",
+      onEnd: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    })
   }
 
   const generatePosterFile = async (): Promise<File | null> => {

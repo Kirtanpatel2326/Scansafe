@@ -24,7 +24,10 @@ function pcmToWav(pcmBuffer: Buffer, sampleRate = 24000, channels = 1, bitDepth 
   return Buffer.concat([wavHeader, pcmBuffer])
 }
 
-// Premium native female voice models for all 18 languages
+// Allowed Gemini Studio female voice presets (defaults to Aoede)
+const ALLOWED_GEMINI_VOICES = new Set(['Aoede', 'Kore', 'Leda', 'Zephyr'])
+
+// Native female voice fallbacks across all 18 languages if Gemini TTS is unavailable
 const VOICE_MAPPINGS: Record<string, string> = {
   hi: 'hi-IN-SwaraNeural', // Hindi (Female)
   gu: 'gu-IN-DhwaniNeural', // Gujarati (Female)
@@ -50,7 +53,9 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const text = searchParams.get('text')
   const rawLang = searchParams.get('lang') || 'en'
+  const rawVoice = searchParams.get('voice') || 'Aoede'
   const langKey = rawLang.startsWith('zh') ? 'zh' : rawLang
+  const geminiVoice = ALLOWED_GEMINI_VOICES.has(rawVoice) ? rawVoice : 'Aoede'
 
   if (!text) {
     return new NextResponse('Missing text parameter', { status: 400 })
@@ -58,16 +63,47 @@ export async function GET(request: NextRequest) {
 
   // Cap text length to avoid voice engine errors
   const cleanText = text.slice(0, 1000)
-  
-  // Choose voice model
-  const voice = VOICE_MAPPINGS[langKey] || VOICE_MAPPINGS.en
 
+  // 1. Primary Engine: Gemini Studio AI Female Voice (Aoede by default)
+  const geminiApiKey = process.env.GEMINI_API_KEY
+  if (geminiApiKey) {
+    try {
+      const geminiRes = await axios.post(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',
+        {
+          contents: [{ parts: [{ text: cleanText }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiVoice } } },
+          },
+        },
+        {
+          headers: { 'x-goog-api-key': geminiApiKey },
+          timeout: 15000,
+        }
+      )
+      const b64Audio = geminiRes.data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data
+      if (b64Audio) {
+        const wavBuffer = pcmToWav(Buffer.from(b64Audio, 'base64'), 24000, 1, 16)
+        return new NextResponse(new Uint8Array(wavBuffer), {
+          headers: {
+            'Content-Type': 'audio/wav',
+            'Cache-Control': 'public, max-age=31536000, immutable',
+          }
+        })
+      }
+    } catch (geminiTtsErr: any) {
+      console.warn('Gemini Studio TTS failed, falling back to Edge TTS:', geminiTtsErr?.message || geminiTtsErr)
+    }
+  }
+
+  // 2. Fallback Engine: Edge Neural Female Voice
+  const voice = VOICE_MAPPINGS[langKey] || VOICE_MAPPINGS.en
   try {
     const tts = new UniversalEdgeTTS(cleanText)
     tts.voice = voice
     const result = await tts.synthesize()
-    
-    // Convert Web Response stream or Blob back to arrayBuffer/buffer
+
     const arrayBuffer = await result.audio.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
     if (buffer.byteLength < 100) {
@@ -81,44 +117,14 @@ export async function GET(request: NextRequest) {
       }
     })
   } catch (error: any) {
-    console.warn('Edge TTS failed, attempting Gemini Studio Female fallback:', error?.message || error)
+    console.warn('Edge TTS failed, falling back to legacy gTTS:', error?.message || error)
 
-    // High-quality Gemini Studio AI Female Voice (Aoede) fallback before legacy gTTS
-    const geminiApiKey = process.env.GEMINI_API_KEY
-    if (geminiApiKey) {
-      try {
-        const geminiRes = await axios.post(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${geminiApiKey}`,
-          {
-            contents: [{ parts: [{ text: cleanText }] }],
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } } },
-            },
-          },
-          { timeout: 15000 }
-        )
-        const b64Audio = geminiRes.data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data
-        if (b64Audio) {
-          const wavBuffer = pcmToWav(Buffer.from(b64Audio, 'base64'), 24000, 1, 16)
-          return new NextResponse(new Uint8Array(wavBuffer), {
-            headers: {
-              'Content-Type': 'audio/wav',
-              'Cache-Control': 'public, max-age=31536000, immutable',
-            }
-          })
-        }
-      } catch (geminiTtsErr: any) {
-        console.warn('Gemini Studio TTS fallback failed:', geminiTtsErr?.message || geminiTtsErr)
-      }
-    }
-
-    // Legacy fallback using public translate wrapper if both Edge TTS and Gemini TTS fail
+    // 3. Last-resort fallback using gTTS stream
     try {
       const { default: gTTS } = await import('gtts')
       const legacyGtts = new gTTS(cleanText, langKey.startsWith('zh') ? 'zh' : langKey)
       const nodeStream = legacyGtts.stream()
-      
+
       const webStream = new ReadableStream({
         start(controller) {
           nodeStream.on('data', (chunk) => controller.enqueue(chunk))
@@ -126,7 +132,7 @@ export async function GET(request: NextRequest) {
           nodeStream.on('error', (err) => controller.error(err))
         }
       })
-      
+
       return new NextResponse(webStream, {
         headers: {
           'Content-Type': 'audio/mpeg',

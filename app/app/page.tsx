@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
+import { createSpeechController, startSpeechPlayback, stopSpeechPlayback } from '@/lib/tts-player'
 import { 
   Camera, 
   ScanBarcode, 
@@ -701,6 +702,14 @@ export default function ScanSafeMasterExperience() {
 
   // Voice Readout State
   const [isSpeaking, setIsSpeaking] = useState(false)
+  const speechControllerRef = useRef(createSpeechController())
+
+  useEffect(() => {
+    const controller = speechControllerRef.current
+    return () => {
+      stopSpeechPlayback(controller)
+    }
+  }, [])
 
   // Social Expose Poster State
   const [isPosterOpen, setIsPosterOpen] = useState(false)
@@ -855,29 +864,37 @@ export default function ScanSafeMasterExperience() {
     )
   }, [searchQuery])
 
-  // Speech Synthesizer with Dynamic Island Audio Visualizer Wave
+  const stopSpeech = () => {
+    stopSpeechPlayback(speechControllerRef.current)
+    setIsSpeaking(false)
+    setIslandState('idle')
+  }
+
+  // Speech Synthesizer with Dynamic Island Audio Visualizer Wave (Gemini Studio Aoede Voice)
   const toggleSpeech = () => {
     acoustics.tap()
     if (isSpeaking) {
-      window.speechSynthesis.cancel()
-      setIsSpeaking(false)
-      setIslandState('idle')
-    } else {
-      const speechText = `${selectedProduct.name} by ${selectedProduct.brand}. Health Score is ${selectedProduct.score} out of 100. Clinical rating: ${selectedProduct.statusTitle}. ${selectedProduct.summary}`
-      const utterance = new SpeechSynthesisUtterance(speechText)
-      utterance.rate = 1.0
-      utterance.onend = () => {
-        setIsSpeaking(false)
-        setIslandState('idle')
-      }
-      utterance.onerror = () => {
-        setIsSpeaking(false)
-        setIslandState('idle')
-      }
-      setIsSpeaking(true)
-      setIslandState('speaking')
-      window.speechSynthesis.speak(utterance)
+      stopSpeech()
+      return
     }
+
+    const speechText = `${selectedProduct.name} by ${selectedProduct.brand}. Health Score is ${selectedProduct.score} out of 100. Clinical rating: ${selectedProduct.statusTitle}. ${selectedProduct.summary}`
+    setIsSpeaking(true)
+    setIslandState('speaking')
+    startSpeechPlayback({
+      controller: speechControllerRef.current,
+      text: speechText,
+      lang: 'en',
+      voice: 'Aoede',
+      onEnd: () => {
+        setIsSpeaking(false)
+        setIslandState('idle')
+      },
+      onError: () => {
+        setIsSpeaking(false)
+        setIslandState('idle')
+      },
+    })
   }
 
   // Handle Add Blacklist
@@ -1779,6 +1796,7 @@ export default function ScanSafeMasterExperience() {
               onClick={() => {
                 acoustics.tap()
                 setIsDetailSheetOpen(false)
+                if (isSpeaking) stopSpeech()
               }}
               className="absolute inset-0 bg-black/60 backdrop-blur-sm z-40"
             />
@@ -1792,10 +1810,7 @@ export default function ScanSafeMasterExperience() {
                 if (info.offset.y > 110 || info.velocity.y > 350) {
                   acoustics.tap()
                   setIsDetailSheetOpen(false)
-                  if (isSpeaking) {
-                    window.speechSynthesis.cancel()
-                    setIsSpeaking(false)
-                  }
+                  if (isSpeaking) stopSpeech()
                 }
               }}
               initial={{ y: '100%' }}
@@ -1811,10 +1826,7 @@ export default function ScanSafeMasterExperience() {
                   onClick={() => {
                     acoustics.tap()
                     setIsDetailSheetOpen(false)
-                    if (isSpeaking) {
-                      window.speechSynthesis.cancel()
-                      setIsSpeaking(false)
-                    }
+                    if (isSpeaking) stopSpeech()
                   }}
                   className="w-7 h-7 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white"
                 >
