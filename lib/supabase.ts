@@ -99,8 +99,11 @@ export async function ensurePersistentSession(): Promise<Session | null> {
               saveSessionBackup(restored.session)
               return restored.session
             }
-            // Backup refresh token was revoked/invalid -> clear stale entry
-            clearSessionBackup()
+            // Clear backup only when the refresh token is definitively invalid/revoked (not on transient network errors)
+            const errMsg = (error?.message || '').toLowerCase()
+            if (errMsg.includes('invalid') || errMsg.includes('revoked') || errMsg.includes('not found') || errMsg.includes('expired')) {
+              clearSessionBackup()
+            }
           }
         }
       }

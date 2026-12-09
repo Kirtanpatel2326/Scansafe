@@ -756,6 +756,37 @@ async function main() {
     assert(evaluation.status === 'excluded', 'Item with arachis hypogaea must be strictly flagged excluded')
     assert(evaluation.allergenStatus === 'CONTAINS', 'Allergen status must be CONTAINS')
     assert(evaluation.reasons.some(r => r.includes('arachis')), 'Reason must cite specific ingredient')
+
+    const nonHalalItem = {
+      id: 'non_halal_test_item',
+      name: 'Fruit Gummies',
+      ingredients: 'sugar, glucose syrup, pork gelatin, carmine (e120)',
+      allergenStatement: 'No common allergens declared.',
+      labelComplete: true,
+      evidenceSource: 'Test',
+      sourceType: 'INTERNAL_VERIFIED_CATALOG' as const,
+      verificationStatus: 'MANUFACTURER_AUTHORIZED' as const,
+      evidenceLimitations: [],
+      currency: 'AED' as const
+    }
+    const halalEval = evaluateDeterministicSafety(nonHalalItem, ['halal'])
+    assert(halalEval.status === 'excluded', 'Item containing pork gelatin and E120 must be excluded under halal')
+    assert(halalEval.allergenStatus === 'CONTAINS', 'Halal non-compliant item must have CONTAINS allergenStatus')
+
+    const cleanHalalItem = {
+      id: 'clean_halal_test_item',
+      name: 'Roasted Dates & Oats',
+      ingredients: 'rolled oats, dates, olive oil, sea salt',
+      allergenStatement: 'No declared allergens.',
+      labelComplete: true,
+      evidenceSource: 'Test',
+      sourceType: 'INTERNAL_VERIFIED_CATALOG' as const,
+      verificationStatus: 'MANUFACTURER_AUTHORIZED' as const,
+      evidenceLimitations: [],
+      currency: 'AED' as const
+    }
+    const cleanHalalEval = evaluateDeterministicSafety(cleanHalalItem, ['halal'])
+    assert(cleanHalalEval.status === 'candidate', 'Clean dates and oats item should pass halal deterministic filter')
   })
 
   await runTest('POST /api/guardian/agent handles client abort signal and returns clean timeout/cancellation', async () => {

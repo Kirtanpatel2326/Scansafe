@@ -58,6 +58,14 @@ export const COMPREHENSIVE_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
     'garlic', 'garlic powder', 'dehydrated garlic', 'garlic flakes', 'garlic extract', 'minced garlic',
     'shallot', 'shallots', 'leek', 'leeks', 'chive', 'chives', 'scallion', 'scallions', 'spring onion', 'green onion', 'allium',
     'hing', 'asafoetida', 'asafetida', 'masoor', 'red lentil'
+  ],
+  halal: [
+    'pork', 'bacon', 'ham', 'lard', 'porcine', 'swine', 'boar',
+    'gelatin', 'gelatine', 'pork gelatin', 'animal shortening', 'tallow', 'suet',
+    'alcohol', 'ethanol', 'ethyl alcohol', 'wine', 'beer', 'rum', 'whisky', 'whiskey',
+    'brandy', 'vodka', 'gin', 'tequila', 'champagne', 'mirin', 'sake', 'cooking wine',
+    'carmine', 'cochineal', 'e120', 'e441', 'e542', 'e904', 'shellac', 'e920', 'l-cysteine',
+    'animal rennet', 'pepsin', 'isinglass', 'blood plasma'
   ]
 }
 

@@ -340,7 +340,7 @@ export default function ComparePage() {
   // Start Comparison API Call
   const handleCompare = async () => {
     if (!user) {
-      router.push('/auth')
+      setErrorMsg('Please sign in first to analyze and compare products.')
       return
     }
 
@@ -357,6 +357,20 @@ export default function ComparePage() {
     setResult(null)
 
     try {
+      const fastSession = await Promise.race([
+        supabase.auth.getSession(),
+        new Promise<{ data: { session: null } }>(resolve => setTimeout(() => resolve({ data: { session: null } }), 1500))
+      ]).catch(() => ({ data: { session: null } }))
+      const activeSession = fastSession.data?.session || await Promise.race([
+        ensurePersistentSession(),
+        new Promise<null>(resolve => setTimeout(() => resolve(null), 2500))
+      ]).catch(() => null)
+
+      const authHeader: Record<string, string> = {}
+      if (activeSession?.access_token) {
+        authHeader['Authorization'] = `Bearer ${activeSession.access_token}`
+      }
+
       const mappedPrefs = selectedPrefs.map(
         p => PREFERENCE_OPTIONS.find(o => o.id === p)?.label || p
       )
@@ -378,9 +392,11 @@ export default function ComparePage() {
 
       const res = await fetch('/api/compare', {
         method: 'POST',
+        credentials: 'include',
         headers: { 
           'Content-Type': 'application/json',
-          'X-Idempotency-Key': idempotencyKey
+          'X-Idempotency-Key': idempotencyKey,
+          ...authHeader
         },
         body: JSON.stringify(payload)
       })

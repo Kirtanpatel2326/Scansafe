@@ -906,6 +906,7 @@ export default function ScanPage() {
                   </motion.div>
 
                 <ScanUpload
+                  isSignedIn={Boolean(user)}
                   onScanStart={handleScanStart}
                   onScanSuccess={handleScanComplete}
                   onScanError={handleScanError}

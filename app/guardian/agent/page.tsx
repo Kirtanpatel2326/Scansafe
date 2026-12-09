@@ -38,6 +38,7 @@ import {
 } from 'lucide-react'
 
 const ALLERGEN_OPTIONS = [
+  { id: 'halal', label: 'Halal (No Pork/Gelatin/Alcohol)' },
   { id: 'jain', label: 'Jain Diet (No Onion/Garlic/Roots)' },
   { id: 'swaminarayan', label: 'Swaminarayan (No Onion/Garlic/Hing)' },
   { id: 'peanut', label: 'Peanuts' },
@@ -58,6 +59,7 @@ const ALLERGEN_OPTIONS = [
 ] as const
 
 const GOAL_PRESETS = [
+  'Find Halal-safe, peanut-free snacks under 25 AED',
   'Find Swaminarayan-safe snacks (no onion, garlic, or hing) under 250 INR',
   'Find strict Jain snacks (no onion, garlic, potato, or roots) under 250 INR',
   'Compare dairy-free protein bars with clean ingredient declarations',
@@ -409,7 +411,7 @@ export default function GuardianAgentPage() {
     const budgetNum = budget && Number.isFinite(Number(budget)) && Number(budget) > 0 ? Number(budget) : undefined
     const extractedQuery =
       goal
-        .replace(/\b(find|safe|compare|options|under|less than|below|budget|for|with|from|and|or|free|zero|jain|swaminarayan|inr|usd|aed|\d+)\b/gi, '')
+        .replace(/\b(find|safe|compare|options|under|less than|below|budget|for|with|from|and|or|free|zero|halal|jain|swaminarayan|inr|usd|aed|\d+)\b/gi, '')
         .trim()
         .replace(/\s+/g, ' ') || 'snacks'
 
@@ -842,7 +844,22 @@ export default function GuardianAgentPage() {
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => setGoal(preset)}
+                    onClick={() => {
+                      setGoal(preset)
+                      if (preset.includes('AED')) {
+                        setCurrency('AED')
+                        setBudget('25')
+                        setConstraints(['halal', 'peanut'])
+                      } else if (preset.includes('Jain')) {
+                        setCurrency('INR')
+                        setBudget('250')
+                        setConstraints(['jain'])
+                      } else if (preset.includes('Swaminarayan')) {
+                        setCurrency('INR')
+                        setBudget('250')
+                        setConstraints(['swaminarayan'])
+                      }
+                    }}
                     className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-1.5 text-[11px] text-zinc-300 hover:text-white hover:border-emerald-500/40 transition cursor-pointer"
                   >
                     {preset.slice(0, 38)}...

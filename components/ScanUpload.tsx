@@ -21,6 +21,7 @@ import {
 import { supabase, ensurePersistentSession } from '@/lib/supabase'
 
 interface ScanUploadProps {
+  isSignedIn?: boolean
   onScanStart: () => void
   onScanSuccess: (result: any, scanId?: string, imageUrl?: string) => void
   onScanError: (error: string) => void
@@ -61,7 +62,7 @@ function generateClientOpKey(prefix = 'scan'): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 }
 
-export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: ScanUploadProps) {
+export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSuccess, onScanError }: ScanUploadProps) {
   const [activeSubTab, setActiveSubTab] = useState<'vision' | 'barcode' | 'batch'>('vision')
   const [dragActive, setDragActive] = useState(false)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
@@ -489,21 +490,22 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
     setInlineError(null)
     setVerifyingSession(true)
 
-    // Pre-flight session check (bounded timeout so slow/offline auth never stalls the button)
+    // Pre-flight session check: try fast local getSession first, then bounded ensurePersistentSession
     let activeSession = null
     try {
-      activeSession = await Promise.race([
-        ensurePersistentSession(),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 4500))
+      const fastRes = await Promise.race([
+        supabase.auth.getSession(),
+        new Promise<{ data: { session: null } }>((resolve) =>
+          setTimeout(() => resolve({ data: { session: null } }), 1500)
+        )
       ])
-      if (!activeSession?.user) {
-        const refreshRes = await Promise.race([
-          supabase.auth.refreshSession(),
-          new Promise<{ data: { session: null } }>((resolve) =>
-            setTimeout(() => resolve({ data: { session: null } }), 3500)
-          )
+      activeSession = fastRes.data?.session || null
+
+      if (!activeSession?.access_token) {
+        activeSession = await Promise.race([
+          ensurePersistentSession(),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500))
         ])
-        activeSession = refreshRes.data?.session || activeSession
       }
     } catch {
       activeSession = null
@@ -511,7 +513,9 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
       setVerifyingSession(false)
     }
 
-    if (!isDemoScan && !activeSession?.user) {
+    // If the parent page already verified the user (cookie session), allow the request through
+    // with credentials: 'include' so server cookie auth handles it instead of falsely blocking client-side.
+    if (!isDemoScan && !activeSession?.user && !isSignedIn) {
       reportError('Please sign in to scan food products. You can also try Sample Cereal without signing in.')
       return
     }
@@ -534,6 +538,7 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
       try {
         const response = await fetch('/api/analyze', {
           method: 'POST',
+          credentials: 'include',
           headers: { 
             'Content-Type': 'application/json',
             'X-Idempotency-Key': idempotencyKey,
