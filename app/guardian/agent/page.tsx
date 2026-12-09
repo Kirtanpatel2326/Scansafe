@@ -411,7 +411,8 @@ export default function GuardianAgentPage() {
     const budgetNum = budget && Number.isFinite(Number(budget)) && Number(budget) > 0 ? Number(budget) : undefined
     const extractedQuery =
       goal
-        .replace(/\b(find|safe|compare|options|under|less than|below|budget|for|with|from|and|or|free|zero|halal|jain|swaminarayan|inr|usd|aed|\d+)\b/gi, '')
+        .replace(/[-,]+/g, ' ')
+        .replace(/\b(find|safe|compare|options|under|less than|below|budget|for|with|from|and|or|free|zero|halal|jain|swaminarayan|peanut|dairy|gluten|egg|soy|wheat|sesame|inr|usd|aed|\d+)\b/gi, '')
         .trim()
         .replace(/\s+/g, ' ') || 'snacks'
 
@@ -468,6 +469,11 @@ export default function GuardianAgentPage() {
       if (sourceItems.length === 0) {
         sourceItems = SAMPLE_EVIDENCE_PACK.map(item => ({
           ...item,
+          price: currency === 'AED'
+            ? Math.max(2, Math.round(item.price / 10))
+            : currency === 'USD'
+            ? Math.max(1, Math.round(item.price / 40))
+            : item.price,
           currency,
           sourceType: 'INTERNAL_VERIFIED_CATALOG' as const,
           verificationStatus: 'MANUALLY_PROVIDED' as const,
