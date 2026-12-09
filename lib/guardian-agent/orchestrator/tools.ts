@@ -1,5 +1,6 @@
 import { ProductEvidence } from './types'
 import { createClient } from '@/lib/supabase-server'
+import { stripDietaryQueryModifiers } from './planner'
 
 /**
  * Real research tool adapters for permitted information sources.
@@ -25,11 +26,57 @@ export async function searchInternalReviewedCatalog(
       supabase = createBaseClient(url, key)
     }
 
-    const { data, error } = await supabase
-      .from('products_cache')
-      .select('*')
-      .or(`product_name.ilike.%${query}%,brand.ilike.%${query}%`)
-      .limit(10)
+    const sanitizedQuery = stripDietaryQueryModifiers(query).replace(/[(),%*_]/g, ' ').replace(/\s+/g, ' ').trim()
+    const rawSanitized = query.replace(/[(),%*_]/g, ' ').replace(/\s+/g, ' ').trim()
+    const primaryTerm = sanitizedQuery || rawSanitized
+
+    let data: any[] | null = null
+    let error: any = null
+
+    if (primaryTerm) {
+      const res = await supabase
+        .from('products_cache')
+        .select('*')
+        .or(`product_name.ilike.%${primaryTerm}%,brand.ilike.%${primaryTerm}%`)
+        .limit(10)
+      data = res.data
+      error = res.error
+    }
+
+    // If multi-word phrase returned 0 rows, match any significant individual keyword token cleanly
+    if (!error && (!data || data.length === 0) && primaryTerm) {
+      const tokens = primaryTerm
+        .split(/\s+/)
+        .map(t => t.replace(/[^a-zA-Z0-9-]/g, ''))
+        .filter(t => t.length >= 3)
+        .slice(0, 4)
+
+      if (tokens.length > 0) {
+        const filters = tokens.flatMap(tok => [
+          `product_name.ilike.%${tok}%`,
+          `brand.ilike.%${tok}%`
+        ])
+        const tokenRes = await supabase
+          .from('products_cache')
+          .select('*')
+          .or(filters.join(','))
+          .limit(10)
+        if (!tokenRes.error && tokenRes.data && tokenRes.data.length > 0) {
+          data = tokenRes.data
+        }
+      }
+    }
+
+    // For broad food/snack discovery queries, return latest cached products if specific keywords matched 0
+    if (!error && (!data || data.length === 0) && /^(?:food|snack|snacks|packaged food|general)$/i.test(primaryTerm)) {
+      const baseQuery = supabase.from('products_cache').select('*')
+      if (typeof baseQuery.limit === 'function') {
+        const fallbackRes = await baseQuery.limit(10)
+        if (!fallbackRes.error && fallbackRes.data) {
+          data = fallbackRes.data
+        }
+      }
+    }
 
     if (error || !data || data.length === 0) return []
 
@@ -47,6 +94,12 @@ export async function searchInternalReviewedCatalog(
       const verificationStatus = isExplicitlyVerified
         ? 'MANUFACTURER_AUTHORIZED'
         : 'UNVERIFIED_COMMUNITY_OCR'
+
+      const storedCurrency = (raw.currency || item.currency || 'INR') as string
+      const rawPrice = typeof item.price === 'number'
+        ? item.price
+        : (typeof raw.price === 'number' ? raw.price : undefined)
+      const verifiedPrice = (rawPrice !== undefined && storedCurrency === currency) ? rawPrice : undefined
 
       const limitations = isExplicitlyVerified
         ? ['Dietitian/curator reviewed internal entry. Check packaging batch for formulation revisions.']
@@ -69,7 +122,7 @@ export async function searchInternalReviewedCatalog(
         verificationStatus,
         evidenceLimitations: limitations,
         sourceUrl: item.barcode ? `https://scansafe.co.in/scan?barcode=${item.barcode}` : undefined,
-        price: undefined,
+        price: verifiedPrice,
         currency,
         gtin: item.barcode,
         retrievedAt: new Date().toISOString(),
@@ -129,18 +182,19 @@ export async function searchPublicOpenFoodFacts(
 
     let products = await fetchOff(query)
     if (products.length === 0) {
-      // Smart fallback: remove generic noise words but preserve key category nouns
-      const stripped = query.replace(/\b(organic|natural|low[ -]?sugar|sugar[ -]?free|healthy|best|premium)\b/gi, '').trim().replace(/\s+/g, ' ')
-      if (stripped && stripped !== query) {
+      // Smart fallback: strip dietary/cultural adjectives while preserving core food category nouns
+      const stripped = stripDietaryQueryModifiers(query)
+      if (stripped && stripped.toLowerCase() !== query.toLowerCase()) {
         products = await fetchOff(stripped)
       }
       if (products.length === 0) {
-        const words = query.trim().split(/\s+/)
+        const baseTerm = stripped || query
+        const words = baseTerm.trim().split(/\s+/)
         // Avoid stripping to single words that invert category (e.g., "seed butter" -> "butter")
-        if (words.length > 2 && !/seed\s+butter/i.test(query)) {
+        if (words.length > 2 && !/seed\s+butter/i.test(baseTerm)) {
           const fallbackQuery = words.slice(-2).join(' ')
           products = await fetchOff(fallbackQuery)
-        } else if (/seed\s+butter/i.test(query)) {
+        } else if (/seed\s+butter/i.test(baseTerm)) {
           products = await fetchOff('seed butter')
         }
       }

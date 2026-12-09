@@ -94,7 +94,7 @@ Respond strictly in valid JSON matching this schema:
   "selectedTools": ["${availableTools.join('", "')}"],
   "searchQueries": ["core product keyword (1-3 words)", "broader category fallback"]
 }
-IMPORTANT: searchQueries MUST identify the target food category. For instance, if seeking seed butter, search "seed butter" or "sunflower butter", NEVER ordinary "butter". Do NOT include allergen or dietary adjectives like gluten-free or vegan in searchQueries because dietary safety is checked deterministically afterwards.`
+IMPORTANT: searchQueries MUST identify the target food category. For instance, if seeking seed butter, search "seed butter" or "sunflower butter", NEVER ordinary "butter". Do NOT include allergen, dietary, or cultural tags like Swaminarayan, Jain, Halal, gluten-free, peanut-free, or vegan in searchQueries because dietary safety is checked deterministically afterwards.`
 
       const geminiModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${process.env.GEMINI_API_KEY}`
@@ -166,18 +166,30 @@ IMPORTANT: searchQueries MUST identify the target food category. For instance, i
   return makeDeterministicPlan(input, availableTools)
 }
 
-function cleanProductSearchQuery(goal: string, constraints: string[] = []): string {
-  let q = goal
-    .replace(/^(find|search for|search|look for|check|get|buy|locate)\s+(me\s+)?(a\s+|an\s+|some\s+)?/i, '')
+/**
+ * Removes dietary restrictions, budgets, and parenthetical modifiers while preserving core food keywords.
+ */
+export function stripDietaryQueryModifiers(raw: string, constraints: string[] = []): string {
+  let q = raw
+    .replace(/^(?:find|search for|search|look for|check|get|buy|locate|compare|recommend)\s+(?:me\s+)?(?:a\s+|an\s+|some\s+)?/i, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\b(?:under|below|less\s+than|within|max)\s+\d+(?:\.\d+)?\s*(?:inr|aed|usd|rs\.?|rupees?|dirhams?|dollars?)?\b/gi, ' ')
     .trim()
   for (const c of constraints) {
-    q = q.replace(new RegExp(`\\b${c}[-\\s]?free\\b`, 'gi'), '')
+    const safeC = c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    q = q.replace(new RegExp(`\\b${safeC}(?:[-\\s]?free|[-\\s]?safe)?\\b`, 'gi'), ' ')
   }
   q = q
-    .replace(/\b(low[- ]sugar|vegan|organic|healthy|allergy[- ]safe|safe|and|with|without)\b/gi, ' ')
+    .replace(/\b(?:strict|halal|jain|swaminarayan|low[- ]sugar|sugar[- ]free|vegan|organic|natural|healthy|best|premium|allergy[- ]safe|safe|options|items|products|and|with|without|no|for)\b/gi, ' ')
+    .replace(/\b[a-z]+[- ]free\b/gi, ' ')
     .replace(/[^a-zA-Z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+  return q
+}
+
+function cleanProductSearchQuery(goal: string, constraints: string[] = []): string {
+  const q = stripDietaryQueryModifiers(goal, constraints)
   return q.length >= 3 ? q : goal.replace(/[^a-zA-Z0-9\s]/g, ' ').trim().slice(0, 100)
 }
 

@@ -7,6 +7,7 @@ import Header from '@/components/Header'
 import { compressImageFile } from '@/lib/image-compress'
 import { ensurePersistentSession, supabase } from '@/lib/supabase'
 import { evaluateDeterministicSafety } from '@/lib/guardian-agent/orchestrator/verifier'
+import { stripDietaryQueryModifiers } from '@/lib/guardian-agent/orchestrator/planner'
 import type { Constraint, ProductEvidence } from '@/lib/guardian-agent/orchestrator/types'
 import type { User } from '@supabase/supabase-js'
 import {
@@ -409,12 +410,7 @@ export default function GuardianAgentPage() {
     const runStarted = Date.now()
     const typedConstraints = constraints as Constraint[]
     const budgetNum = budget && Number.isFinite(Number(budget)) && Number(budget) > 0 ? Number(budget) : undefined
-    const extractedQuery =
-      goal
-        .replace(/[-,]+/g, ' ')
-        .replace(/\b(find|safe|compare|options|under|less than|below|budget|for|with|from|and|or|free|zero|halal|jain|swaminarayan|peanut|dairy|gluten|egg|soy|wheat|sesame|inr|usd|aed|\d+)\b/gi, '')
-        .trim()
-        .replace(/\s+/g, ' ') || 'snacks'
+    const extractedQuery = stripDietaryQueryModifiers(goal, typedConstraints) || 'snacks'
 
     let sourceItems: ProductEvidence[] = []
     let sourceLabel = 'USER_SUPPLIED_EVIDENCE_ONLY'

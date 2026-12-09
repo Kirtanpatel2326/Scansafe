@@ -9,7 +9,7 @@ import { evaluateDeterministicSafety, detectEvidenceConflicts } from './verifier
 import { decomposeUserGoal, evaluateProductGoalRelevanceAsync } from './goal-verifier'
 import { searchInternalReviewedCatalog, searchPublicOpenFoodFacts } from './tools'
 import { searchApprovedCatalog } from '../catalog'
-import { createAutonomousExecutionPlan, dynamicReplanAfterToolExecution } from './planner'
+import { createAutonomousExecutionPlan, dynamicReplanAfterToolExecution, stripDietaryQueryModifiers } from './planner'
 
 export interface AgentContext {
   userId?: string
@@ -251,7 +251,10 @@ export async function runGuardianAutonomousAgent(
           // Dynamic replan on EMPTY_RESULTS: refine query and shift to remaining permitted tools
           const remainingPermitted = permittedTools.filter(item => !executedTools.has(item))
           if (remainingPermitted.length > 0 && currentPlan.replanCount < MAX_REPLANS) {
-            const refinedQuery = currentQuery.split(/\s+/).slice(0, 3).join(' ')
+            const stripped = stripDietaryQueryModifiers(currentQuery, request.constraints)
+            const refinedQuery =
+              (currentPlan.searchQueries[1] && stripDietaryQueryModifiers(currentPlan.searchQueries[1], request.constraints)) ||
+              (stripped && stripped.length >= 2 ? stripped : currentQuery.split(/\s+/).slice(0, 3).join(' '))
             currentPlan = dynamicReplanAfterToolExecution(currentPlan, {
               reason: 'EMPTY_RESULTS',
               exhaustedTool: 'internal_catalog',
