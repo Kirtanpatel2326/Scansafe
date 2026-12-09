@@ -419,10 +419,21 @@ export default function ScanPage() {
 
   const handleComposeMeal = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (selectedScanIds.length === 0) return
+    if (selectedScanIds.length === 0 || compositing) return
     setCompositing(true)
     setComposedMeal(null)
+    setErrorMsg(null)
     try {
+      const activeSession = await Promise.race([
+        ensurePersistentSession(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000))
+      ]).catch(() => null)
+
+      const authHeader: Record<string, string> = {}
+      if (activeSession?.access_token) {
+        authHeader['Authorization'] = `Bearer ${activeSession.access_token}`
+      }
+
       const items = selectedScanIds.map((id) => ({
         scanId: id,
         quantity: itemQuantities[id]?.quantity ?? 100,
@@ -434,7 +445,8 @@ export default function ScanPage() {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
-          'X-Idempotency-Key': idempotencyKey
+          'X-Idempotency-Key': idempotencyKey,
+          ...authHeader
         },
         body: JSON.stringify({
           items,
@@ -448,10 +460,11 @@ export default function ScanPage() {
         setMealOpKey(typeof crypto !== 'undefined' && crypto.randomUUID ? `meal_${crypto.randomUUID()}` : `meal_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`)
         if (user) fetchComposerHistory(user.id)
       } else {
-        alert(data.error || 'Failed to compose meal analysis.')
+        setErrorMsg(data.message || data.error || 'Failed to compose meal analysis.')
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err)
+      setErrorMsg(err?.message || 'Network error while analyzing combined items.')
     } finally {
       setCompositing(false)
     }

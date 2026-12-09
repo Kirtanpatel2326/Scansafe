@@ -104,6 +104,7 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
   // Camera state
   const [isCameraActive, setIsCameraActive] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [verifyingSession, setVerifyingSession] = useState(false)
   const [loadingStep, setLoadingStep] = useState(0)
 
   // Voice Recognition
@@ -274,12 +275,26 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
   }
 
   const handleScanBatch = async () => {
-    if (batchQueue.length === 0) return
+    if (batchQueue.length === 0 || loading || verifyingSession) return
     setLoading(true)
     onScanStart()
     
     const updatedQueue = [...batchQueue]
     try {
+      let activeSession = null
+      try {
+        activeSession = await Promise.race([
+          ensurePersistentSession(),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 4500))
+        ])
+      } catch {
+        activeSession = null
+      }
+      const authHeader: Record<string, string> = {}
+      if (activeSession?.access_token) {
+        authHeader['Authorization'] = `Bearer ${activeSession.access_token}`
+      }
+
       for (let i = 0; i < updatedQueue.length; i++) {
         if (updatedQueue[i].status === 'success') continue
         updatedQueue[i].status = 'scanning'
@@ -293,7 +308,8 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
           method: 'POST',
           headers: { 
             'Content-Type': 'application/json',
-            'X-Idempotency-Key': batchIdempotencyKey
+            'X-Idempotency-Key': batchIdempotencyKey,
+            ...authHeader
           },
           body: JSON.stringify({
             image: base64,
@@ -468,18 +484,31 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
       return
     }
 
-    setInlineError(null)
+    if (loading || verifyingSession) return
 
-    // Pre-flight session check: restore & verify persistent user session before starting upload
+    setInlineError(null)
+    setVerifyingSession(true)
+
+    // Pre-flight session check (bounded timeout so slow/offline auth never stalls the button)
     let activeSession = null
     try {
-      activeSession = await ensurePersistentSession()
+      activeSession = await Promise.race([
+        ensurePersistentSession(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 4500))
+      ])
       if (!activeSession?.user) {
-        const { data: refreshRes } = await supabase.auth.refreshSession()
-        activeSession = refreshRes.session || activeSession
+        const refreshRes = await Promise.race([
+          supabase.auth.refreshSession(),
+          new Promise<{ data: { session: null } }>((resolve) =>
+            setTimeout(() => resolve({ data: { session: null } }), 3500)
+          )
+        ])
+        activeSession = refreshRes.data?.session || activeSession
       }
     } catch {
       activeSession = null
+    } finally {
+      setVerifyingSession(false)
     }
 
     if (!isDemoScan && !activeSession?.user) {
@@ -894,15 +923,16 @@ export default function ScanUpload({ onScanStart, onScanSuccess, onScanError }: 
             {/* Action Trigger Button */}
             {imagePreview && (
               <motion.button
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.99 }}
+                whileHover={{ scale: verifyingSession || loading ? 1 : 1.01 }}
+                whileTap={{ scale: verifyingSession || loading ? 1 : 0.99 }}
                 type="button"
                 data-testid="analyze-btn"
+                disabled={verifyingSession || loading}
                 onClick={() => handleScanSubmit()}
-                className="mt-2 w-full flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 py-4 text-base font-black tracking-wide text-black hover:brightness-110 transition duration-200 shadow-[0_0_30px_rgba(16,185,129,0.35)] cursor-pointer"
+                className="mt-2 w-full flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 py-4 text-base font-black tracking-wide text-black hover:brightness-110 transition duration-200 shadow-[0_0_30px_rgba(16,185,129,0.35)] cursor-pointer disabled:opacity-70 disabled:cursor-wait"
               >
-                <Sparkles className="w-5 h-5" />
-                ANALYZE INGREDIENTS
+                <Sparkles className={`w-5 h-5 ${verifyingSession ? 'animate-spin' : ''}`} />
+                {verifyingSession ? 'STARTING ANALYSIS...' : 'ANALYZE INGREDIENTS'}
               </motion.button>
             )}
           </div>
