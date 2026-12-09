@@ -196,11 +196,13 @@ export function decomposeUserGoal(
       'meat'
     ]
   } else {
-    // Fallback: extract primary noun phrase
+    // Fallback: extract primary noun phrase (stripping dietary labels, budgets, and "(no ...)" clauses)
     const cleaned = rawGoal
       .replace(/^(?:find|search for|search|look for|check|get|buy|locate|compare|rank|sort|order|filter|list|show|recommend|suggest|give me|find me)\s+(?:me\s+)?(?:a\s+|an\s+|some\s+|the\s+)?(?:top\s+\d+\s+)?(?:best\s+)?(?:cheapest\s+)?(?:budget\s+)?/i, '')
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/\b(?:under|below|less\s+than|within|max)\s+\d+(?:\.\d+)?\s*(?:inr|aed|usd|rs\.?|rupees?|dirhams?|dollars?)?\b/gi, ' ')
       .replace(/\b(for\s+[a-z\s_-]+allergy|allergy|allergies|allergic)\b/gi, '')
-      .replace(/\b(organic|vegan|low[- ]sugar|healthy|safe|allergy[- ]safe|nut[- ]free|peanut[- ]free|gluten[- ]free|budget)\b/gi, '')
+      .replace(/\b(strict|organic|vegan|halal|jain|swaminarayan|low[- ]sugar|healthy|safe|allergy[- ]safe|nut[- ]free|peanut[- ]free|gluten[- ]free|dairy[- ]free|soy[- ]free|egg[- ]free|wheat[- ]free|budget)\b/gi, '')
       .replace(/[^a-zA-Z0-9\s]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
