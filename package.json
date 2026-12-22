@@ -1,6 +1,6 @@
 {
   "name": "scansafe",
-  "version": "0.1.0",
+  "version": "2.2.2",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
@@ -8,7 +8,11 @@
     "start": "next start",
     "lint": "eslint",
     "security-audit": "node scripts/security-audit.js",
-    "test": "npx tsx scripts/test-regression-failures.ts && npx tsx scripts/test-all-gates.ts && npx tsx scripts/test-db-integration.ts && npx tsx scripts/verify-submission-flows.ts && npx tsx scripts/test-trustworthy-assistant.ts && npx tsx scripts/test-unbeatable-features.ts",
+    "test:security": "npx tsx scripts/test-security-findings.ts",
+    "test": "npx tsx scripts/test-regression-failures.ts && npx tsx scripts/test-phase1-critical-fixes.ts && npx tsx scripts/test-web-mobile-parity.ts && npx tsx scripts/test-security-findings.ts && npx tsx scripts/test-scansafe2-e2e.ts && npx tsx scripts/test-all-gates.ts && npx tsx scripts/test-db-integration.ts && npx tsx scripts/verify-submission-flows.ts && npx tsx scripts/test-trustworthy-assistant.ts && npx tsx scripts/test-unbeatable-features.ts",
+    "test:parity": "npx tsx scripts/test-web-mobile-parity.ts",
+    "test:phase1": "npx tsx scripts/test-phase1-critical-fixes.ts",
+    "test:scansafe2": "npx tsx scripts/test-scansafe2-e2e.ts",
     "test:unbeatable": "npx tsx scripts/test-unbeatable-features.ts",
     "test:assistant": "npx tsx scripts/test-trustworthy-assistant.ts",
     "test:regression": "npx tsx scripts/test-regression-failures.ts",
@@ -19,6 +23,9 @@
     "test:guardian": "node scripts/test-guardian-prototype.cjs",
     "test:guardian:agent": "node scripts/test-guardian-agent.cjs",
     "test:guardian:benchmarks": "npx tsx scripts/test-guardian-benchmarks.ts",
+    "test:dubai": "npx tsx scripts/test-dubai-v22-championship.ts",
+    "test:v221": "npx tsx scripts/test-v221-release-candidate.ts",
+    "test:v222": "npx tsx scripts/test-v222-final.ts",
     "test:guardian:rls": "npx tsx scripts/test-guardian-rls.ts",
     "test:guardian:integration": "npx tsx scripts/test-guardian-integration.ts"
   },

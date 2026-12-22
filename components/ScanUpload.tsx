@@ -643,13 +643,13 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                   key={product.id}
                   type="button"
                   onClick={() => handleScanSubmit(undefined, false, undefined, product.name)}
-                  className="flex items-center gap-3.5 rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-3.5 text-left hover:border-emerald-500/40 hover:bg-zinc-900/60 transition group cursor-pointer"
+                  className="flex items-center gap-3.5 rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-3.5 text-left hover:border-[#10B981]/45 hover:bg-zinc-900/60 transition group cursor-pointer"
                 >
                   <div className="text-2xl bg-zinc-900/90 p-2 rounded-xl border border-zinc-800 group-hover:scale-110 transition duration-200">
                     {product.emoji}
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-white group-hover:text-emerald-400 transition">
+                    <h4 className="text-xs font-bold text-white group-hover:text-[#10B981] transition">
                       {product.name}
                     </h4>
                     <p className="text-[10px] text-zinc-500 mt-0.5">{product.brand}</p>
@@ -685,11 +685,11 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                 transition={{ duration: 3.4, repeat: Infinity, ease: 'linear' }}
                 className="absolute inset-2 rounded-full border border-cyan-500/20 border-b-cyan-400/70"
               />
-              <div className="absolute inset-4 flex items-center justify-center rounded-full bg-zinc-950 border border-emerald-500/30 shadow-[0_0_25px_rgba(16,185,129,0.2)]">
-                <ScanLine className="h-6 w-6 text-emerald-400 animate-pulse" />
+              <div className="absolute inset-4 flex items-center justify-center rounded-full bg-zinc-950 border border-[#10B981]/35 shadow-[0_0_25px_rgba(16,185,129,0.2)]">
+                <ScanLine className="h-6 w-6 text-[#10B981] animate-pulse" />
               </div>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-emerald-300 mb-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#059669]/15 border border-emerald-500/25 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#D1FAE5] mb-3">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
               Live Toxicology Pipeline
             </span>
@@ -715,12 +715,12 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
           <div className="relative z-10 flex flex-col gap-6">
             {/* Header */}
             <div className="text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300 mb-3">
-                <ScanLine className="w-3.5 h-3.5 text-emerald-400" />
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-[#059669]/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#D1FAE5] mb-3">
+                <ScanLine className="w-3.5 h-3.5 text-[#10B981]" />
                 Optical Label Intelligence
               </div>
               <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center justify-center gap-2.5">
-                <Sparkles className="w-6 h-6 text-emerald-400" />
+                <Sparkles className="w-6 h-6 text-[#10B981]" />
                 <span>SCAN PRODUCT LABEL</span>
               </h2>
               <p className="text-zinc-400 text-xs sm:text-sm mt-2 max-w-md mx-auto leading-relaxed">
@@ -728,7 +728,7 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                 <button
                   type="button"
                   onClick={() => handleScanSubmit(undefined, true)}
-                  className="text-emerald-400 hover:text-emerald-300 underline decoration-emerald-500/40 underline-offset-4 font-semibold cursor-pointer transition"
+                  className="text-[#10B981] hover:text-[#D1FAE5] underline decoration-emerald-500/40 underline-offset-4 font-semibold cursor-pointer transition"
                 >
                   try with a Sample Cereal
                 </button>{' '}
@@ -742,8 +742,8 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                 <div className="relative overflow-hidden rounded-2xl border border-emerald-500/60 bg-black aspect-[4/3] max-h-[380px] flex items-center justify-center shadow-[0_0_40px_rgba(16,185,129,0.18)]">
                   <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
                   <canvas ref={canvasRef} className="hidden" />
-                  <div className="absolute inset-6 border border-dashed border-emerald-400/50 pointer-events-none rounded-xl flex items-center justify-center">
-                    <span className="text-[11px] font-bold text-emerald-300 uppercase tracking-widest bg-black/75 border border-emerald-500/30 px-4 py-1.5 rounded-full backdrop-blur-md">
+                  <div className="absolute inset-6 border border-dashed border-[#10B981]/50 pointer-events-none rounded-xl flex items-center justify-center">
+                    <span className="text-[11px] font-bold text-[#D1FAE5] uppercase tracking-widest bg-black/75 border border-[#10B981]/35 px-4 py-1.5 rounded-full backdrop-blur-md">
                       Align ingredients label inside frame
                     </span>
                   </div>
@@ -772,12 +772,12 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                   </div>
                 </div>
               ) : imagePreview ? (
-                <div className="relative overflow-hidden rounded-2xl border border-emerald-500/30 bg-[#050608] aspect-[4/3] max-h-[380px] flex items-center justify-center shadow-inner">
+                <div className="relative overflow-hidden rounded-2xl border border-[#10B981]/35 bg-[#040B08] aspect-[4/3] max-h-[380px] flex items-center justify-center shadow-inner">
                   {/* Corner viewfinder brackets */}
-                  <span className="pointer-events-none absolute top-3 left-3 h-5 w-5 border-t-2 border-l-2 border-emerald-400/70 rounded-tl-md z-10" />
-                  <span className="pointer-events-none absolute top-3 right-3 h-5 w-5 border-t-2 border-r-2 border-emerald-400/70 rounded-tr-md z-10" />
-                  <span className="pointer-events-none absolute bottom-3 left-3 h-5 w-5 border-b-2 border-l-2 border-emerald-400/70 rounded-bl-md z-10" />
-                  <span className="pointer-events-none absolute bottom-3 right-3 h-5 w-5 border-b-2 border-r-2 border-emerald-400/70 rounded-br-md z-10" />
+                  <span className="pointer-events-none absolute top-3 left-3 h-5 w-5 border-t-2 border-l-2 border-[#10B981]/70 rounded-tl-md z-10" />
+                  <span className="pointer-events-none absolute top-3 right-3 h-5 w-5 border-t-2 border-r-2 border-[#10B981]/70 rounded-tr-md z-10" />
+                  <span className="pointer-events-none absolute bottom-3 left-3 h-5 w-5 border-b-2 border-l-2 border-[#10B981]/70 rounded-bl-md z-10" />
+                  <span className="pointer-events-none absolute bottom-3 right-3 h-5 w-5 border-b-2 border-r-2 border-[#10B981]/70 rounded-br-md z-10" />
 
                   {/* Active laser sweep over preview */}
                   <motion.div
@@ -789,8 +789,8 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
 
                   <img src={imagePreview} alt="Preview" className="w-full h-full object-contain p-3" />
 
-                  <div className="absolute top-3.5 left-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/80 border border-emerald-500/30 px-3 py-1 text-[10px] font-bold text-emerald-300 backdrop-blur-md">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <div className="absolute top-3.5 left-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/80 border border-[#10B981]/35 px-3 py-1 text-[10px] font-bold text-[#D1FAE5] backdrop-blur-md">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
                     Ready for Analysis
                   </div>
 
@@ -814,17 +814,17 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                   onClick={() => fileInputRef.current?.click()}
                   className={`group relative overflow-hidden flex flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-11 sm:py-12 text-center cursor-pointer transition-all duration-300 ${
                     dragActive
-                      ? 'border-emerald-400 bg-emerald-950/25 shadow-[0_0_35px_rgba(16,185,129,0.18)]'
-                      : 'border-emerald-500/30 bg-[#06080A]/90 hover:border-emerald-400/60 hover:bg-[#090D10]'
+                      ? 'border-[#10B981] bg-emerald-950/25 shadow-[0_0_35px_rgba(16,185,129,0.18)]'
+                      : 'border-[#10B981]/35 bg-[#06080A]/90 hover:border-[#10B981]/60 hover:bg-[#090D10]'
                   }`}
                 >
                   <input ref={fileInputRef} type="file" onChange={handleFileChange} accept="image/*" className="hidden" />
 
                   {/* AR Viewfinder Corners */}
-                  <span className="pointer-events-none absolute top-3.5 left-3.5 h-5 w-5 border-t-2 border-l-2 border-emerald-400/60 rounded-tl-md transition-colors group-hover:border-emerald-400" />
-                  <span className="pointer-events-none absolute top-3.5 right-3.5 h-5 w-5 border-t-2 border-r-2 border-emerald-400/60 rounded-tr-md transition-colors group-hover:border-emerald-400" />
-                  <span className="pointer-events-none absolute bottom-3.5 left-3.5 h-5 w-5 border-b-2 border-l-2 border-emerald-400/60 rounded-bl-md transition-colors group-hover:border-emerald-400" />
-                  <span className="pointer-events-none absolute bottom-3.5 right-3.5 h-5 w-5 border-b-2 border-r-2 border-emerald-400/60 rounded-br-md transition-colors group-hover:border-emerald-400" />
+                  <span className="pointer-events-none absolute top-3.5 left-3.5 h-5 w-5 border-t-2 border-l-2 border-[#10B981]/60 rounded-tl-md transition-colors group-hover:border-[#10B981]" />
+                  <span className="pointer-events-none absolute top-3.5 right-3.5 h-5 w-5 border-t-2 border-r-2 border-[#10B981]/60 rounded-tr-md transition-colors group-hover:border-[#10B981]" />
+                  <span className="pointer-events-none absolute bottom-3.5 left-3.5 h-5 w-5 border-b-2 border-l-2 border-[#10B981]/60 rounded-bl-md transition-colors group-hover:border-[#10B981]" />
+                  <span className="pointer-events-none absolute bottom-3.5 right-3.5 h-5 w-5 border-b-2 border-r-2 border-[#10B981]/60 rounded-br-md transition-colors group-hover:border-[#10B981]" />
 
                   {/* Ambient laser scan line */}
                   <motion.div
@@ -834,7 +834,7 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                     className="pointer-events-none absolute inset-x-8 h-[1px] bg-gradient-to-r from-transparent via-emerald-400/60 to-transparent shadow-[0_0_12px_rgba(16,185,129,0.5)]"
                   />
 
-                  <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-b from-emerald-500/20 to-emerald-500/5 border border-emerald-500/30 text-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.15)] group-hover:scale-105 group-hover:shadow-[0_0_32px_rgba(16,185,129,0.28)] transition duration-300">
+                  <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-b from-emerald-500/20 to-emerald-500/5 border border-[#10B981]/35 text-[#10B981] shadow-[0_0_25px_rgba(16,185,129,0.15)] group-hover:scale-105 group-hover:shadow-[0_0_32px_rgba(16,185,129,0.28)] transition duration-300">
                     <Upload className="w-7 h-7" />
                   </div>
                   <h3 className="text-white font-bold text-lg tracking-tight mb-1">Upload Label Photo</h3>
@@ -850,7 +850,7 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                         e.stopPropagation()
                         startCamera()
                       }}
-                      className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-6 py-3 text-sm font-black text-black hover:brightness-110 transition shadow-[0_0_24px_rgba(16,185,129,0.28)] cursor-pointer"
+                      className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#059669] via-[#10B981] to-[#10B981] px-6 py-3 text-sm font-black text-black hover:brightness-110 transition shadow-[0_0_24px_rgba(16,185,129,0.28)] cursor-pointer"
                     >
                       <Camera className="w-4 h-4 stroke-[2.5]" /> Take Photo
                     </motion.button>
@@ -871,7 +871,7 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                   </p>
                 </div>
                 {selectedPrefs.length > 0 && (
-                  <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 shrink-0">
+                  <span className="rounded-full bg-[#059669]/20 border border-[#10B981]/35 px-2.5 py-0.5 text-[10px] font-bold text-[#D1FAE5] shrink-0">
                     {selectedPrefs.length} active
                   </span>
                 )}
@@ -887,14 +887,14 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                       onClick={() => togglePreference(pref.id)}
                       className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer ${
                         selected
-                          ? 'border-emerald-500/55 bg-emerald-500/12 text-emerald-300 shadow-[0_0_18px_rgba(16,185,129,0.12)]'
+                          ? 'border-emerald-500/55 bg-emerald-500/12 text-[#D1FAE5] shadow-[0_0_18px_rgba(16,185,129,0.12)]'
                           : 'border-zinc-800/90 bg-zinc-900/45 text-zinc-400 hover:border-zinc-700 hover:bg-zinc-900/80 hover:text-zinc-200'
                       }`}
                     >
                       <div
                         className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border text-black transition ${
                           selected
-                            ? 'border-emerald-400 bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
+                            ? 'border-[#10B981] bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
                             : 'border-zinc-700 bg-zinc-950/60'
                         }`}
                       >
@@ -934,7 +934,7 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                 data-testid="analyze-btn"
                 disabled={verifyingSession || loading}
                 onClick={() => handleScanSubmit()}
-                className="mt-2 w-full flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 py-4 text-base font-black tracking-wide text-black hover:brightness-110 transition duration-200 shadow-[0_0_30px_rgba(16,185,129,0.35)] cursor-pointer disabled:opacity-70 disabled:cursor-wait"
+                className="mt-2 w-full flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#059669] via-[#10B981] to-[#10B981] py-4 text-base font-black tracking-wide text-black hover:brightness-110 transition duration-200 shadow-[0_0_30px_rgba(16,185,129,0.35)] cursor-pointer disabled:opacity-70 disabled:cursor-wait"
               >
                 <Sparkles className={`w-5 h-5 ${verifyingSession ? 'animate-spin' : ''}`} />
                 {verifyingSession ? 'STARTING ANALYSIS...' : 'ANALYZE INGREDIENTS'}

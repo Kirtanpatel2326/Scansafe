@@ -21,8 +21,17 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://scansafe.co.in"),
   title: "ScanSafe - AI Food & Ingredient Scanner",
   description: "Scan packaged-food labels to understand listed ingredients, nutrition facts, and potential allergens with AI vision.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "ScanSafe Guardian AI 2.2.1 — Food Safety & Label Intelligence",
+    description: "Evidence-first packaged food verification, autonomous Guardian AI shopping assistant, and deterministic allergen & dietary screening.",
+    url: "https://scansafe.co.in",
+    siteName: "ScanSafe",
+    type: "website",
+  },
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -67,23 +76,7 @@ export default function RootLayout({
             overflow: 'hidden' 
           }}
         ></div>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              function googleTranslateElementInit() {
-                new google.translate.TranslateElement({
-                  pageLanguage: 'en',
-                  layout: google.translate.TranslateElement.InlineLayout.SIMPLE
-                }, 'google_translate_element');
-              }
-            `
-          }}
-        />
-        <script
-          src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"
-          async
-          defer
-        />
+        {/* Native localization used on 2.2.1 Championship routes; removed CSP-blocked external Google Translate script */}
         <VercelAnalytics />
       </body>
     </html>

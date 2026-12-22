@@ -47,10 +47,29 @@ export async function POST(request: Request) {
 
     const { utr, planType } = parsed.data;
 
-    // Validate pack from server catalog
+    const requestCountry = (
+      request.headers.get('x-vercel-ip-country') ||
+      request.headers.get('cf-ipcountry') ||
+      ''
+    ).toUpperCase().trim();
+
+    if (requestCountry && requestCountry !== 'IN') {
+      return NextResponse.json({
+        error: 'REGIONAL_SKU_MISMATCH',
+        message: 'Manual INR UPI transfer is strictly limited to India residents.'
+      }, { status: 400 });
+    }
+
+    // Validate pack from server catalog and reject non-INR international SKUs
     const pack = getScanPack(planType);
     if (!pack) {
       return NextResponse.json({ error: `Invalid scan pack selected: ${planType}` }, { status: 400 });
+    }
+    if (pack.currency === 'USD' || pack.priceInr <= 0 || pack.id.startsWith('intl_')) {
+      return NextResponse.json({
+        error: 'REGIONAL_SKU_MISMATCH',
+        message: 'Manual UPI checkout supports INR India packs only.'
+      }, { status: 400 });
     }
 
     // Normalize UTR: uppercase alphanumeric only

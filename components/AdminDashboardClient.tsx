@@ -237,7 +237,7 @@ export default function AdminDashboardClient({
   }
 
   return (
-    <div className="min-h-screen bg-black text-white p-6 md:p-12 font-sans selection:bg-emerald-500 selection:text-black">
+    <div className="min-h-screen bg-black text-white p-6 md:p-12 font-sans selection:bg-[#059669] selection:text-white">
       <div className="max-w-7xl mx-auto">
         <header className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
           <div>
@@ -245,7 +245,7 @@ export default function AdminDashboardClient({
               <ArrowLeft className="w-4 h-4" /> Back to Scanner
             </Link>
             <h1 className="text-4xl font-black text-white flex items-center gap-2.5">
-              ScanSafe Dashboard <span className="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2.5 py-1 rounded-full uppercase tracking-wider font-extrabold">Data Analyst Mode</span>
+              ScanSafe Dashboard <span className="text-xs bg-[#059669]/15 text-[#10B981] border border-emerald-500/20 px-2.5 py-1 rounded-full uppercase tracking-wider font-extrabold">Data Analyst Mode</span>
             </h1>
             <p className="text-zinc-500 mt-2 text-sm leading-relaxed">Platform performance metrics, deep ingredient analytics, and UPI payment audits.</p>
           </div>
@@ -258,7 +258,7 @@ export default function AdminDashboardClient({
                 onClick={() => setDateRange(range)}
                 className={`px-4 py-2 text-xs font-bold rounded-xl transition cursor-pointer ${
                   dateRange === range
-                    ? 'bg-emerald-500 text-black shadow-md'
+                    ? 'bg-[#059669] text-white shadow-md'
                     : 'text-zinc-450 hover:text-white'
                 }`}
               >
@@ -292,12 +292,12 @@ export default function AdminDashboardClient({
 
           {/* Card 2 */}
           <div className="bg-zinc-950/70 border border-zinc-900 rounded-3xl p-6 hover:border-zinc-800 transition">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-4 border border-emerald-500/20">
+            <div className="w-10 h-10 rounded-xl bg-[#059669]/15 text-[#10B981] flex items-center justify-center mb-4 border border-emerald-500/20">
               <Users className="w-5 h-5" />
             </div>
             <p className="text-zinc-500 text-[10px] font-black uppercase tracking-wider mb-1">Sign Ins</p>
             <h2 className="text-3xl font-black text-white">{filteredUsers.length}</h2>
-            <p className="text-zinc-650 text-[10px] mt-2">Today: <strong className="text-emerald-400 font-bold">+{registeredToday}</strong> | Total accounts: {totalUsersCount}</p>
+            <p className="text-zinc-650 text-[10px] mt-2">Today: <strong className="text-[#10B981] font-bold">+{registeredToday}</strong> | Total accounts: {totalUsersCount}</p>
           </div>
 
           {/* Card 3 */}
@@ -348,7 +348,7 @@ export default function AdminDashboardClient({
             <p className="text-zinc-500 text-[10px] font-black uppercase tracking-wider mb-1">Highest Value Customer</p>
             {highestPayer ? (
               <>
-                <h3 className="text-2xl font-black text-emerald-400">₹{highestPayer.totalAmount}</h3>
+                <h3 className="text-2xl font-black text-[#10B981]">₹{highestPayer.totalAmount}</h3>
                 <p className="text-zinc-350 text-xs mt-1.5 truncate" title={highestPayer.email}>
                   Payer: <strong className="text-white select-all font-mono">{highestPayer.email}</strong>
                 </p>
@@ -369,7 +369,7 @@ export default function AdminDashboardClient({
           <div className="lg:col-span-2 bg-zinc-950 border border-zinc-900 rounded-3xl p-6 md:p-8">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-sm font-black uppercase tracking-widest text-zinc-400 flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-emerald-400" /> Daily Web traffic Trend
+                <TrendingUp className="w-4 h-4 text-[#10B981]" /> Daily Web traffic Trend
               </h3>
               <span className="text-[10px] text-zinc-550 italic">Capped values relative to peak</span>
             </div>
@@ -433,7 +433,7 @@ export default function AdminDashboardClient({
                 {/* Legend list */}
                 <div className="flex flex-col gap-2.5 mt-2">
                   <div className="flex justify-between text-xs font-semibold items-center">
-                    <span className="flex items-center gap-2 text-emerald-400"><div className="w-2.5 h-2.5 rounded bg-emerald-500" /> Safe & Clean</span>
+                    <span className="flex items-center gap-2 text-[#10B981]"><div className="w-2.5 h-2.5 rounded bg-emerald-500" /> Safe & Clean</span>
                     <span>{safetyStats.safe} ({((safetyStats.safe / totalScansInPeriod) * 100).toFixed(0)}%)</span>
                   </div>
                   <div className="flex justify-between text-xs font-semibold items-center">
@@ -489,7 +489,7 @@ export default function AdminDashboardClient({
                       <td className="py-4 px-2 text-center">
                         <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
                           payment.status === 'approved'
-                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                            ? 'bg-[#059669]/15 text-[#10B981] border border-emerald-500/20'
                             : payment.status === 'rejected'
                             ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                             : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
@@ -503,7 +503,7 @@ export default function AdminDashboardClient({
                             <button
                               disabled={processingPaymentId !== null}
                               onClick={() => handlePaymentAction(payment.id, 'approve')}
-                              className="bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black px-3 py-1.5 rounded-lg font-bold flex items-center gap-1 cursor-pointer transition text-[10px]"
+                              className="bg-emerald-500 hover:bg-[#10B981] disabled:opacity-50 text-black px-3 py-1.5 rounded-lg font-bold flex items-center gap-1 cursor-pointer transition text-[10px]"
                             >
                               <Check className="w-3 h-3 stroke-[3]" /> Approve
                             </button>
@@ -539,7 +539,7 @@ export default function AdminDashboardClient({
           {/* Top Scanned Products */}
           <div className="bg-zinc-950 border border-zinc-900 rounded-3xl p-6 md:p-8">
             <h3 className="text-sm font-black uppercase tracking-widest text-zinc-400 flex items-center gap-2 mb-6">
-              <Scan className="w-4 h-4 text-emerald-400" /> Top Scanned Foods
+              <Scan className="w-4 h-4 text-[#10B981]" /> Top Scanned Foods
             </h3>
             <div className="flex flex-col gap-3">
               {topProducts.length > 0 ? (
@@ -602,7 +602,7 @@ export default function AdminDashboardClient({
           <div className="lg:col-span-3 bg-zinc-950 border border-zinc-900 rounded-3xl p-6 md:p-8">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
               <h3 className="text-lg font-black text-white flex items-center gap-2">
-                <Users className="w-5 h-5 text-emerald-400" /> Registered Users ({searchedUsersList.length})
+                <Users className="w-5 h-5 text-[#10B981]" /> Registered Users ({searchedUsersList.length})
               </h3>
               {/* User search bar */}
               <div className="relative w-full md:w-64">
@@ -640,7 +640,7 @@ export default function AdminDashboardClient({
                               <Crown className="w-2.5 h-2.5 fill-amber-400" /> PRO
                             </span>
                           ) : (
-                            <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider text-[9px]">
+                            <span className="bg-[#059669]/15 text-[#10B981] border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider text-[9px]">
                               FREE
                             </span>
                           )}
@@ -685,7 +685,7 @@ export default function AdminDashboardClient({
                       </strong>
                       <span className={`shrink-0 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                         scn.safety_level === 'safe'
-                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                          ? 'bg-[#059669]/15 text-[#10B981] border-emerald-500/20'
                           : scn.safety_level === 'moderate'
                           ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                           : 'bg-rose-500/10 text-rose-400 border-rose-500/20'

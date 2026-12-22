@@ -21,6 +21,7 @@ export async function GET(request: Request) {
     symbol: currencyConfig.symbol,
     rateFromUsd: currencyConfig.rateFromUsd,
     zeroDecimal: Boolean(currencyConfig.zeroDecimal),
+    roundTo: currencyConfig.roundTo ?? null,
     countryName: currencyConfig.countryName || (country || 'Global')
   })
 }

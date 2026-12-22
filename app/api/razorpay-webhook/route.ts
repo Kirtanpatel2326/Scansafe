@@ -1,5 +1,5 @@
 import { fulfillOrderPayment } from "@/lib/credits";
-import { getScanPack, getCurrencyConfigByCode, convertUsdToLocalCurrency } from "@/lib/plans";
+import { getScanPack, resolveCanonicalPackPrice } from "@/lib/plans";
 import { createAdminClient } from "@/lib/supabase-server";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
@@ -110,10 +110,9 @@ export async function POST(request: Request) {
         expectedAmountUnits = pack.pricePaise || pack.priceInr * 100;
         priceDisplay = `₹${pack.priceInr}`;
       } else {
-        const currencyConfig = getCurrencyConfigByCode(serverCurrency);
-        const converted = convertUsdToLocalCurrency(pack.priceUsd || 10, currencyConfig);
-        expectedAmountUnits = converted.minorUnits;
-        priceDisplay = converted.formatted;
+        const canonical = resolveCanonicalPackPrice(pack, serverCurrency);
+        expectedAmountUnits = canonical.minorUnits;
+        priceDisplay = canonical.formatted;
       }
 
       if (actualAmountUnits !== expectedAmountUnits || actualAmountUnits !== serverOrder.amount_paise) {

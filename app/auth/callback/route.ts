@@ -1,11 +1,12 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextRequest, NextResponse } from 'next/server'
+import { sanitizeInternalRedirectPath } from '@/lib/network-security'
 
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url)
   const code = requestUrl.searchParams.get('code')
-  const nextPath = requestUrl.searchParams.get('redirect') || requestUrl.searchParams.get('next') || '/'
-  const safeRedirect = nextPath.startsWith('/') ? nextPath : '/'
+  const rawNext = requestUrl.searchParams.get('redirect') || requestUrl.searchParams.get('next')
+  const safeRedirect = sanitizeInternalRedirectPath(rawNext, requestUrl.origin)
 
   const response = NextResponse.redirect(new URL(safeRedirect, requestUrl.origin))
   const isHttps = requestUrl.protocol === 'https:'

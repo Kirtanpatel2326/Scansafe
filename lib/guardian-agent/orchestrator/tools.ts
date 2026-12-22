@@ -10,7 +10,7 @@ import { stripDietaryQueryModifiers } from './planner'
 
 export async function searchInternalReviewedCatalog(
   query: string,
-  currency: 'INR' | 'AED' | 'USD' = 'INR',
+  currency: 'INR' | 'AED' | 'USD' | 'GBP' = 'INR',
   signal?: AbortSignal
 ): Promise<ProductEvidence[]> {
   if (signal?.aborted) return []
@@ -95,11 +95,12 @@ export async function searchInternalReviewedCatalog(
         ? 'MANUFACTURER_AUTHORIZED'
         : 'UNVERIFIED_COMMUNITY_OCR'
 
-      const storedCurrency = (raw.currency || item.currency || 'INR') as string
+      const storedCurrency = String(raw.currency || item.currency || 'INR').toUpperCase()
       const rawPrice = typeof item.price === 'number'
         ? item.price
         : (typeof raw.price === 'number' ? raw.price : undefined)
-      const verifiedPrice = (rawPrice !== undefined && storedCurrency === currency) ? rawPrice : undefined
+      // Preserve actual stored price + currency so verifier explicitly flags CURRENCY_MISMATCH instead of silently masking or converting
+      const verifiedPrice = rawPrice !== undefined && Number.isFinite(rawPrice) ? rawPrice : undefined
 
       const limitations = isExplicitlyVerified
         ? ['Dietitian/curator reviewed internal entry. Check packaging batch for formulation revisions.']
@@ -123,9 +124,10 @@ export async function searchInternalReviewedCatalog(
         evidenceLimitations: limitations,
         sourceUrl: item.barcode ? `https://scansafe.co.in/scan?barcode=${item.barcode}` : undefined,
         price: verifiedPrice,
-        currency,
+        currency: (storedCurrency as 'INR' | 'AED' | 'USD' | 'GBP') || currency,
         gtin: item.barcode,
-        retrievedAt: new Date().toISOString(),
+        // Use actual record timestamp so the 180-day staleness guard fires honestly
+        retrievedAt: item.updated_at || item.created_at || raw.retrieved_at || new Date().toISOString(),
         sugarsPer100g: typeof raw.sugars_100g === 'number' ? raw.sugars_100g : (typeof raw.sugars === 'number' ? raw.sugars : undefined),
         isOrganicDeclared: Boolean(raw.is_organic || raw.organic || (/organic/i.test(item.product_name || '') || /organic/i.test(String(raw.certifications || '')))),
         certificationsDeclared: Array.isArray(raw.certifications) ? raw.certifications : (raw.certifications ? [String(raw.certifications)] : []),
@@ -140,7 +142,7 @@ export async function searchInternalReviewedCatalog(
 
 export async function searchPublicOpenFoodFacts(
   query: string,
-  currency: 'INR' | 'AED' | 'USD' = 'INR',
+  currency: 'INR' | 'AED' | 'USD' | 'GBP' = 'INR',
   signal?: AbortSignal
 ): Promise<ProductEvidence[]> {
   if (signal?.aborted) return []
@@ -237,7 +239,13 @@ export async function searchPublicOpenFoodFacts(
         price: undefined,
         currency,
         gtin: p.code,
-        retrievedAt: new Date().toISOString(),
+        // Preserve Open Food Facts modification timestamp for real staleness verification
+        retrievedAt:
+          typeof p.last_modified_t === 'number' && Number.isFinite(p.last_modified_t)
+            ? new Date(p.last_modified_t * 1000).toISOString()
+            : typeof p.last_modified_datetime === 'string' && p.last_modified_datetime
+            ? p.last_modified_datetime
+            : new Date().toISOString(),
         sugarsPer100g,
         isOrganicDeclared,
         certificationsDeclared: labelsTags,

@@ -1,12 +1,12 @@
 import { z } from 'zod'
 
-export const GUARDIAN_ENGINE_VERSION = '1.1.0'
+export const GUARDIAN_ENGINE_VERSION = '2.2.1'
 const constraintValues = ['peanut', 'tree_nut', 'milk', 'egg', 'soy', 'wheat', 'sesame'] as const
 export const GuardianRequestSchema = z.object({
   goal: z.string().trim().min(8).max(500),
   constraints: z.array(z.enum(constraintValues)).min(1).max(7),
   budget: z.number().finite().positive().max(100000).optional(),
-  currency: z.enum(['INR', 'AED', 'USD']).default('INR'),
+  currency: z.enum(['INR', 'AED', 'USD', 'GBP']).default('INR'),
   products: z.array(z.object({
     id: z.string().trim().min(1).max(50), name: z.string().trim().min(1).max(120),
     ingredients: z.string().trim().max(5000),
@@ -14,6 +14,7 @@ export const GuardianRequestSchema = z.object({
     labelComplete: z.boolean(),
     evidenceSource: z.string().trim().min(4).max(500),
     price: z.number().finite().nonnegative().max(100000).optional(),
+    currency: z.enum(['INR', 'AED', 'USD', 'GBP']).optional(),
   })).min(1).max(20),
 })
 export type GuardianRequest = z.infer<typeof GuardianRequestSchema>
@@ -55,11 +56,19 @@ export function runGuardian(input: GuardianRequest) {
     const statement = product.allergenStatement
     const precautionarySegments = statement.split(/[.;\n]/).filter(segment =>
       /may contain|traces of|shared (equipment|facility)|processed in (a|the) facility|made on (shared|equipment)|cross.contact/i.test(segment))
-    const precautionary = precautionarySegments.some(segment => {
+    let precautionary = false
+    let precautionarySpecific = false
+    for (const segment of precautionarySegments) {
       const allergenMentioned = Object.entries(aliases).filter(([, words]) => words.some(w => termIn(segment, w))).map(([type]) => type)
-      if (!allergenMentioned.length) return true // Unknown source of cross-contact; never infer safety.
-      return allergenMentioned.some(type => input.constraints.includes(type as (typeof constraintValues)[number]))
-    })
+      if (!allergenMentioned.length) {
+        precautionary = true // Unknown source of cross-contact; conservative NEEDS_REVIEW
+        continue
+      }
+      if (allergenMentioned.some(type => input.constraints.includes(type as (typeof constraintValues)[number]))) {
+        precautionary = true
+        precautionarySpecific = true
+      }
+    }
     const combinedText = product.ingredients + ' ' + product.allergenStatement
     const negativeClaims = input.constraints.some(constraint => aliases[constraint].some(term => {
       const safeTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -70,9 +79,21 @@ export function runGuardian(input: GuardianRequest) {
     if (precautionary) reason.push('Relevant or unspecified precautionary cross-contact statement present; manual review required.')
     if (negativeClaims) reason.push('Negative/free-from wording requires independent label verification; not treated as proof of safety.')
     if (!product.labelComplete || !product.ingredients || !product.allergenStatement) reason.push('Missing or incomplete label/allergen information.')
+    const toMinor = (v: number) => Math.round(v * 100)
+    const prodCurrency = product.currency ?? input.currency
+    const priceInvalid = product.price !== undefined && (typeof product.price !== 'number' || !Number.isFinite(product.price) || product.price < 0)
+    const currencyMismatch = input.budget !== undefined && product.price !== undefined && !priceInvalid && prodCurrency !== input.currency
+    const overBudget = input.budget !== undefined && product.price !== undefined && !priceInvalid && !currencyMismatch && toMinor(product.price) > toMinor(input.budget)
+    if (priceInvalid) reason.push('Invalid or negative price rejected.')
+    if (currencyMismatch) reason.push(`Currency mismatch: product is priced in ${prodCurrency}, requested ${input.currency}.`)
     if (input.budget !== undefined && product.price === undefined) reason.push('Price missing, so budget cannot be verified.')
-    if (input.budget !== undefined && product.price !== undefined && product.price > input.budget) reason.push('Over stated budget.')
-    const status: 'excluded' | 'needs_review' | 'candidate' = hits.length ? 'excluded' : precautionary || !product.labelComplete || !product.ingredients || !product.allergenStatement || negativeClaims || (input.budget !== undefined && product.price === undefined) ? 'needs_review' : input.budget !== undefined && product.price !== undefined && product.price > input.budget ? 'excluded' : 'candidate'
+    if (overBudget) reason.push('Over stated budget.')
+    const status: 'excluded' | 'needs_review' | 'candidate' =
+      hits.length || precautionarySpecific || priceInvalid || overBudget
+        ? 'excluded'
+        : precautionary || !product.labelComplete || !product.ingredients || !product.allergenStatement || negativeClaims || currencyMismatch || (input.budget !== undefined && product.price === undefined)
+        ? 'needs_review'
+        : 'candidate'
     if (status === 'candidate') reason.push('No matching terms in supplied text. This is an unverified comparison candidate, NOT a safety or allergen-free conclusion.')
     steps.push({ tool: 'evaluate_product', status: 'completed', detail: `${product.name}: ${status} using only supplied source ${product.evidenceSource}.` })
     return { id: product.id, name: product.name, price: product.price ?? null, evidenceSource: product.evidenceSource, status, reasons: reason }

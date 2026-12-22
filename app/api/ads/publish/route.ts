@@ -5,6 +5,8 @@ import {
   publishViaWebhook,
   PublishResult
 } from '@/lib/social-publisher'
+import { requireAdminUser } from '@/lib/admin-auth'
+import { validateSafeExternalUrl } from '@/lib/network-security'
 import { z } from 'zod'
 
 const PublishPayloadSchema = z.object({
@@ -20,6 +22,11 @@ const PublishPayloadSchema = z.object({
 })
 
 export async function POST(req: Request) {
+  const auth = await requireAdminUser(req)
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status })
+  }
+
   try {
     let body: any = {}
     try {
@@ -37,9 +44,14 @@ export async function POST(req: Request) {
 
     const results: PublishResult[] = []
 
+    if (videoUrl) {
+      await validateSafeExternalUrl(videoUrl)
+    }
+
     // 1. Check for Webhook Bridge (Zapier / Make.com / N8N / Ayrshare)
     const effectiveWebhook = webhookUrl || process.env.SOCIAL_PUBLISH_WEBHOOK_URL
     if (effectiveWebhook) {
+      await validateSafeExternalUrl(effectiveWebhook)
       const webhookRes = await publishViaWebhook(effectiveWebhook, {
         title,
         caption,

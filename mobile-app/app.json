@@ -1,0 +1,98 @@
+{
+  "expo": {
+    "name": "ScanSafe 2.2.2",
+    "slug": "scansafe-mobile",
+    "version": "2.2.2",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "scansafe",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#171918"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "in.co.scansafe.app",
+      "buildNumber": "222",
+      "usesAppleSignIn": true,
+      "associatedDomains": [
+        "applinks:scansafe.co.in",
+        "applinks:www.scansafe.co.in"
+      ],
+      "infoPlist": {
+        "NSCameraUsageDescription": "ScanSafe uses your camera to read food ingredient labels and barcodes.",
+        "NSPhotoLibraryUsageDescription": "ScanSafe accesses your photo library so you can select front and nutrition label photos.",
+        "NSFaceIDUsageDescription": "Use Face ID to lock and unlock your ScanSafe Vault and family dietary profiles.",
+        "NSMicrophoneUsageDescription": "Speak to Guardian AI in English, Hindi, or Gujarati for hands-free ingredient checks."
+      }
+    },
+    "android": {
+      "package": "in.co.scansafe.app",
+      "versionCode": 222,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#040B08"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.VIBRATE",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "scansafe.co.in",
+              "pathPrefix": "/app"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow ScanSafe to scan barcodes and packaged food labels."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow ScanSafe to read label photos from your library."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow ScanSafe to lock your private Family Vault."
+        }
+      ],
+      "expo-apple-authentication",
+      "expo-secure-store"
+    ],
+    "extra": {
+      "apiBaseUrl": "https://scansafe.co.in",
+      "founder": "Kirtan Patel",
+      "eas": {
+        "projectId": "REPLACE_WITH_EAS_PROJECT_ID"
+      }
+    }
+  }
+}

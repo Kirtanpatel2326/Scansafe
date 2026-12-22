@@ -1,2349 +1,1784 @@
 'use client'
 
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { motion, AnimatePresence, type Variants } from 'framer-motion'
-import { createSpeechController, prefetchSpeechAudio, startSpeechPlayback, stopSpeechPlayback } from '@/lib/tts-player'
-import { 
-  Camera, 
-  ScanBarcode, 
-  Sparkles, 
-  ShieldCheck, 
-  ShieldAlert, 
-  Shield, 
-  AlertCircle, 
-  CheckCircle, 
-  Search, 
-  Home, 
-  Heart, 
-  ArrowRight, 
-  Zap, 
-  RefreshCw, 
-  X, 
-  ChevronRight, 
-  Info, 
-  Smartphone, 
-  Maximize2, 
-  Volume2, 
-  VolumeX, 
-  Flame, 
-  SlidersHorizontal,
-  Leaf,
-  BadgeCheck,
-  Layers,
-  Brain,
-  Dna,
-  Activity,
-  Clock,
-  ShoppingCart,
-  Plus,
-  Minus,
-  Trash2,
-  Users,
-  UtensilsCrossed,
-  GitCompare,
-  Ban,
-  ExternalLink,
-  Table,
-  CheckCircle2,
-  FileText,
-  Sliders,
-  Eye,
-  Scan,
-  Compass,
+import Link from 'next/link'
+import { motion, AnimatePresence } from 'framer-motion'
+import type { User } from '@supabase/supabase-js'
+import {
+  AlertTriangle,
+  Bookmark,
+  BookmarkCheck,
+  Bot,
+  Camera,
   Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Edit3,
+  FileText,
+  GitCompare,
+  Globe,
+  Home,
+  LogIn,
+  Maximize2,
+  RefreshCw,
+  ScanBarcode,
+  ScanLine,
+  Share2,
+  ShieldAlert,
+  ShieldCheck,
+  Sliders,
+  Smartphone,
+  Sparkles,
   Upload,
-  Radio,
-  Share2
+  Utensils,
+  Volume2,
+  VolumeX,
+  X,
 } from 'lucide-react'
+import { supabase, ensurePersistentSession } from '@/lib/supabase'
+import { compressImageFile } from '@/lib/image-compress'
+import {
+  createSpeechController,
+  prefetchSpeechAudio,
+  startSpeechPlayback,
+  stopSpeechPlayback,
+} from '@/lib/tts-player'
+import type { Constraint } from '@/lib/guardian-agent/orchestrator/types'
+import {
+  evaluateProductForFamily,
+  hydrateFamilyMemberRow,
+  loadLocalFamilyProfiles,
+  persistFamilyMember,
+  removeFamilyMember,
+  syncFamilyProfilesFromCloud,
+  type FamilyMemberProfile,
+} from '@/lib/family-shield'
+import {
+  assessLabelImageQuality,
+  cropAndNormalizeLabelImage,
+  VISION_PIPELINE_STAGES,
+  type ImageQualityReport,
+} from '@/lib/vision-pipeline'
+import { rankVerifiedSmartSwaps } from '@/lib/smart-swap'
+import {
+  APP_LANGUAGES,
+  DEMO_PRODUCT_REGISTRY,
+  formatNutrientMetric,
+  mapApiAnalysisToAppProduct,
+  SCAN_DIET_PROFILE_OPTIONS,
+  type AppProductRecord,
+} from '@/lib/app-preview-data'
+import { ScanSafeShieldMark } from '@/components/ScanSafeWordmark'
+import { IngredientSheetModal } from '@/components/IngredientSheetModal'
+import {
+  AppComparePanel,
+  AppGuardianPanel,
+  AppHomePanel,
+  AppScoreRing,
+  AppVaultPricingPanel,
+  type NutritionLogEntry,
+  type ShoppingListItem,
+} from '@/components/AppWebsitePanels'
 
-// ============================================================================
-// 1. BESPOKE HAPTIC AUDIO ENGINE (APPLE TACTILE ACOUSTICS)
-// ============================================================================
-class AppleAcousticEngine {
+class TactileAudio {
   private ctx: AudioContext | null = null
-  public enabled: boolean = true
+  public enabled = true
 
-  private init() {
+  private ensure() {
     if (!this.ctx && typeof window !== 'undefined') {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
-      if (AudioCtx) this.ctx = new AudioCtx()
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+      if (AC) this.ctx = new AC()
     }
   }
 
-  // Ultra-subtle 12ms soft mechanical tap
   tap() {
     if (!this.enabled) return
     try {
-      this.init()
+      this.ensure()
       if (!this.ctx) return
       if (this.ctx.state === 'suspended') this.ctx.resume()
-
       const now = this.ctx.currentTime
       const osc = this.ctx.createOscillator()
       const gain = this.ctx.createGain()
       osc.connect(gain)
       gain.connect(this.ctx.destination)
-
       osc.type = 'sine'
-      osc.frequency.setValueAtTime(260, now)
-      osc.frequency.exponentialRampToValueAtTime(110, now + 0.02)
-      gain.gain.setValueAtTime(0.04, now)
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.02)
+      osc.frequency.setValueAtTime(240, now)
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.018)
+      gain.gain.setValueAtTime(0.02, now)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.018)
       osc.start(now)
-      osc.stop(now + 0.02)
-    } catch {}
-  }
-
-  // Harmonic affirmation chime for clean foods
-  chime(isSafe: boolean) {
-    if (!this.enabled) return
-    try {
-      this.init()
-      if (!this.ctx) return
-      if (this.ctx.state === 'suspended') this.ctx.resume()
-
-      const now = this.ctx.currentTime
-      const osc = this.ctx.createOscillator()
-      const gain = this.ctx.createGain()
-      osc.connect(gain)
-      gain.connect(this.ctx.destination)
-
-      osc.type = 'sine'
-      if (isSafe) {
-        osc.frequency.setValueAtTime(523.25, now) // C5
-        osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.12) // E5
-        gain.gain.setValueAtTime(0.05, now)
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22)
-      } else {
-        osc.frequency.setValueAtTime(329.63, now) // E4
-        osc.frequency.exponentialRampToValueAtTime(246.94, now + 0.18) // B3
-        gain.gain.setValueAtTime(0.06, now)
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24)
-      }
-      osc.start(now)
-      osc.stop(now + 0.24)
+      osc.stop(now + 0.018)
     } catch {}
   }
 }
 
-const acoustics = new AppleAcousticEngine()
+const audio = new TactileAudio()
 
-// ============================================================================
-// 2. DOMAIN DATA MODELS & LABORATORY PRODUCT REGISTRY
-// ============================================================================
-export interface FamilyMember {
-  id: string
-  name: string
-  relation: string
-  initials: string
-  allergies: string[]
-  conditions: string[]
-}
+type AppTab = 'home' | 'scan' | 'guardian' | 'compare' | 'vault'
+type ReportDetailTab = 'ingredients' | 'nutrition' | 'additives' | 'swaps'
 
-export interface MacroProfile {
-  calories: number
-  fat: number
-  satFat: number
-  transFat: number
-  cholesterol: number
-  sodium: number
-  carbs: number
-  fiber: number
-  sugar: number
-  addedSugar: number
-  protein: number
-}
-
-export interface ProductRecord {
-  id: string
-  name: string
-  brand: string
-  category: string
-  score: number
-  status: 'safe' | 'caution' | 'danger'
-  statusTitle: string
-  summary: string
-  servingSize: string
-  servingGrams: number
-  novaLevel: 1 | 2 | 3 | 4
-  novaLabel: string
-  allergens: string[]
-  perServing: MacroProfile
-  per100g: MacroProfile
-  ingredients: Array<{
-    name: string
-    grade: 'clean' | 'caution' | 'danger'
-    detail: string
-  }>
-  additives: Array<{
-    name: string
-    code: string
-    risk: 'low' | 'moderate' | 'high'
-    mechanism: string
-  }>
-  organBiomarkers: {
-    cardiovascular: { score: number; status: 'safe' | 'caution' | 'danger'; headline: string; clinicalRationale: string }
-    gastrointestinal: { score: number; status: 'safe' | 'caution' | 'danger'; headline: string; clinicalRationale: string }
-    neurological: { score: number; status: 'safe' | 'caution' | 'danger'; headline: string; clinicalRationale: string }
-    metabolic: { score: number; status: 'safe' | 'caution' | 'danger'; headline: string; clinicalRationale: string }
-  }
-  metabolicTimeline: Array<{
-    phase: string
-    title: string
-    description: string
-  }>
-  quickCommerce?: {
-    blinkitUrl?: string
-    bigBasketUrl?: string
-  }
-  healthierAlternative?: {
-    name: string
-    brand: string
-    score: number
-    deltaScore: number
-    advantage: string
-  }
-}
-
-const REGISTRY: Record<string, ProductRecord> = {
-  'lotte-choco-pie': {
-    id: 'lotte-choco-pie',
-    name: 'Choco Pie Confectionery',
-    brand: 'Lotte',
-    category: 'Packaged Snacks',
-    score: 24,
-    status: 'danger',
-    statusTitle: 'High Glycemic Ultra-Processed Snack',
-    summary: 'Formulated with refined sucrose, hydrogenated palm kernel fat, and industrial leavening agents. Induces steep glucose oscillations.',
-    servingSize: '1 Pie (30g)',
-    servingGrams: 30,
-    novaLevel: 4,
-    novaLabel: 'NOVA 4 Ultra-Processed',
-    allergens: ['Wheat (Gluten)', 'Milk Solids', 'Soy Lecithin'],
-    perServing: {
-      calories: 130,
-      fat: 5.0,
-      satFat: 3.5,
-      transFat: 0.1,
-      cholesterol: 0,
-      sodium: 55,
-      carbs: 20.0,
-      fiber: 0.5,
-      sugar: 12.0,
-      addedSugar: 11.0,
-      protein: 1.0
-    },
-    per100g: {
-      calories: 433,
-      fat: 16.7,
-      satFat: 11.7,
-      transFat: 0.3,
-      cholesterol: 0,
-      sodium: 183,
-      carbs: 66.7,
-      fiber: 1.7,
-      sugar: 40.0,
-      addedSugar: 36.7,
-      protein: 3.3
-    },
-    ingredients: [
-      { name: 'Refined Sucrose (36%)', grade: 'danger', detail: 'Rapidly fermentable disaccharide driving acute insulin release' },
-      { name: 'Hydrogenated Palm Kernel Oil', grade: 'danger', detail: 'Fractionated atherogenic saturated fat with residual trans isomers' },
-      { name: 'Wheat Flour (Maida)', grade: 'caution', detail: 'Refined endosperm starch devoid of aleurone bran layer' },
-      { name: 'High-Fructose Corn Syrup', grade: 'danger', detail: 'Direct hepatic substrate for de novo lipogenesis' },
-      { name: 'Cocoa Solids', grade: 'clean', detail: 'Natural defatted cacao mass' }
-    ],
-    additives: [
-      { name: 'Sorbitan Monostearate', code: 'E491', risk: 'moderate', mechanism: 'Synthetic emulsifier linked to intestinal mucosal permeability degradation' },
-      { name: 'Soy Lecithin', code: 'E322', risk: 'low', mechanism: 'Phospholipid surfactant stabilizing cocoa emulsion' },
-      { name: 'Sodium Bicarbonate', code: 'E500', risk: 'low', mechanism: 'Inorganic mineral leavening agent' }
-    ],
-    organBiomarkers: {
-      cardiovascular: { score: 28, status: 'danger', headline: 'Atherogenic Lipid Load', clinicalRationale: 'Fractionated palm fats elevate small-dense low-density lipoprotein (sdLDL) particles.' },
-      gastrointestinal: { score: 25, status: 'danger', headline: 'Mucosal Barrier Degradation', clinicalRationale: 'Sorbitan monostearate disrupts the hydrophobic protective colonic mucus layer.' },
-      neurological: { score: 38, status: 'caution', headline: 'Glycemic Dopamine Loop', clinicalRationale: 'Fast sucrose absorption creates acute striatal dopamine reward followed by reactive brain fog.' },
-      metabolic: { score: 20, status: 'danger', headline: 'Hepatic Lipogenesis Risk', clinicalRationale: 'Excess liquid fructose and sucrose directly convert into liver triglyceride droplets.' }
-    },
-    metabolicTimeline: [
-      { phase: '0 – 15m', title: 'Serum Glucose Surge', description: 'Simple sucrose enters systemic circulation, raising blood glucose by up to +48 mg/dL.' },
-      { phase: '30 – 60m', title: 'Compensatory Hyperinsulinemia', description: 'Pancreatic beta cells discharge large insulin bolus to force glucose into adipocytes.' },
-      { phase: '90 – 120m', title: 'Reactive Hypoglycemia', description: 'Blood sugar undershoots fasting baseline, triggering neurochemical fatigue and sugar cravings.' }
-    ],
-    quickCommerce: {
-      blinkitUrl: 'https://blinkit.com/s/?q=amul+dark+chocolate+75',
-      bigBasketUrl: 'https://www.bigbasket.com/ps/?q=amul+dark+chocolate'
-    },
-    healthierAlternative: {
-      name: '75% Single Origin Dark Chocolate',
-      brand: 'Amul',
-      score: 86,
-      deltaScore: 62,
-      advantage: 'Pure cocoa butter, zero hydrogenated vegetable fat, and 65% less sugar.'
-    }
-  },
-  'amul-dark-chocolate': {
-    id: 'amul-dark-chocolate',
-    name: '75% Single Origin Dark Chocolate',
-    brand: 'Amul',
-    category: 'Confectionery',
-    score: 86,
-    status: 'safe',
-    statusTitle: 'Clean Polyphenol-Rich Chocolate',
-    summary: 'Made with single-origin cocoa mass and pure cocoa butter. Delivers cardiovascular-supportive epicatechin flavanols with minimal cane sugar.',
-    servingSize: '3 Squares (25g)',
-    servingGrams: 25,
-    novaLevel: 2,
-    novaLabel: 'NOVA 2 Processed Culinary Base',
-    allergens: ['May contain trace milk solids'],
-    perServing: {
-      calories: 145,
-      fat: 9.5,
-      satFat: 5.2,
-      transFat: 0,
-      cholesterol: 0,
-      sodium: 4,
-      carbs: 11.0,
-      fiber: 2.8,
-      sugar: 4.5,
-      addedSugar: 4.0,
-      protein: 2.4
-    },
-    per100g: {
-      calories: 580,
-      fat: 38.0,
-      satFat: 21.0,
-      transFat: 0,
-      cholesterol: 0,
-      sodium: 16,
-      carbs: 44.0,
-      fiber: 11.2,
-      sugar: 18.0,
-      addedSugar: 16.0,
-      protein: 9.6
-    },
-    ingredients: [
-      { name: 'Cocoa Solids & Mass (75%)', grade: 'clean', detail: 'High concentration of antioxidant proanthocyanidins and magnesium' },
-      { name: 'Pure Cocoa Butter', grade: 'clean', detail: 'Unrefined vegetable fat predominantly composed of neutral stearic acid' },
-      { name: 'Raw Cane Sugar', grade: 'caution', detail: 'Controlled dosage used strictly to balance cacao bitterness' }
-    ],
-    additives: [
-      { name: 'Soy Lecithin', code: 'E322', risk: 'low', mechanism: 'Natural plant-derived lipid stabilizer' }
-    ],
-    organBiomarkers: {
-      cardiovascular: { score: 92, status: 'safe', headline: 'Endothelial Nitric Oxide Support', clinicalRationale: 'Cocoa flavanols stimulate endothelial nitric oxide synthase (eNOS), aiding vasodilation.' },
-      gastrointestinal: { score: 84, status: 'safe', headline: 'Prebiotic Polyphenol Fermentation', clinicalRationale: 'High-molecular-weight polyphenols enrich beneficial Bifidobacteria and Akkermansia.' },
-      neurological: { score: 89, status: 'safe', headline: 'Calm Sustained Alertness', clinicalRationale: 'Mild natural theobromine provides gentle adenosine antagonism without adrenergic spikes.' },
-      metabolic: { score: 82, status: 'safe', headline: 'Attenuated Glycemic Curve', clinicalRationale: 'High fat-to-carbohydrate ratio buffers carbohydrate absorption, keeping insulin stable.' }
-    },
-    metabolicTimeline: [
-      { phase: '0 – 20m', title: 'Slow Bioactive Delivery', description: 'Cocoa solids absorb gradually with zero abrupt serum glucose spike.' },
-      { phase: '40 – 80m', title: 'Microvascular Vasodilation', description: 'Peak bioavailability of circulating epicatechins supports arterial elasticity.' },
-      { phase: '2 – 4 hrs', title: 'Sustained Satiety State', description: 'Natural stearic and oleic fatty acids stimulate cholecystokinin (CCK) satiety signaling.' }
-    ]
-  },
-  'quaker-oats': {
-    id: 'quaker-oats',
-    name: 'Whole Grain Rolled Oats',
-    brand: 'Quaker',
-    category: 'Breakfast Cereals',
-    score: 96,
-    status: 'safe',
-    statusTitle: 'Cardiovascular Whole Food',
-    summary: '100% whole grain oat groats rich in soluble beta-glucan fiber. Clinically documented to lower circulating LDL cholesterol and stabilize glycemia.',
-    servingSize: '1/2 Cup Dry (40g)',
-    servingGrams: 40,
-    novaLevel: 1,
-    novaLabel: 'NOVA 1 Unprocessed Whole Food',
-    allergens: ['Naturally Gluten-Safe Whole Oat Groats'],
-    perServing: {
-      calories: 152,
-      fat: 2.8,
-      satFat: 0.5,
-      transFat: 0,
-      cholesterol: 0,
-      sodium: 2,
-      carbs: 27.0,
-      fiber: 4.2,
-      sugar: 0.5,
-      addedSugar: 0,
-      protein: 5.2
-    },
-    per100g: {
-      calories: 380,
-      fat: 7.0,
-      satFat: 1.25,
-      transFat: 0,
-      cholesterol: 0,
-      sodium: 5,
-      carbs: 67.5,
-      fiber: 10.5,
-      sugar: 1.2,
-      addedSugar: 0,
-      protein: 13.0
-    },
-    ingredients: [
-      { name: '100% Whole Rolled Oats', grade: 'clean', detail: 'Intact oat grain containing germ, endosperm, and soluble fiber-dense bran' }
-    ],
-    additives: [],
-    organBiomarkers: {
-      cardiovascular: { score: 98, status: 'safe', headline: 'Bile Acid Sequestration', clinicalRationale: 'Viscous beta-glucan traps bile acids in the small intestine, prompting hepatic LDL clearance.' },
-      gastrointestinal: { score: 96, status: 'safe', headline: 'Short-Chain Fatty Acid Synthesis', clinicalRationale: 'Fermentation produces butyrate and propionate, nourishing colonocytes and calming inflammation.' },
-      neurological: { score: 91, status: 'safe', headline: 'Steady Neuronal Glucose Flux', clinicalRationale: 'Slow-digesting polysaccharides supply consistent glucose without downstream reactive dips.' },
-      metabolic: { score: 97, status: 'safe', headline: 'Insulin Sensitivity Optimization', clinicalRationale: 'Zero added sugar and high viscosity delay gastric emptying and smooth postprandial curves.' }
-    },
-    metabolicTimeline: [
-      { phase: '0 – 30m', title: 'Viscous Gel Matrix Formation', description: 'Soluble beta-glucans hydrate in gastric fluid, slowing enzymatic carbohydrate breakdown.' },
-      { phase: '1 – 3 hrs', title: 'Linear Glucose Uptake', description: 'Gradual systemic delivery maintains stable energy without requiring insulin spikes.' }
-    ]
-  },
-  'maggi-noodles': {
-    id: 'maggi-noodles',
-    name: '2-Minute Masala Noodles',
-    brand: 'Maggi / Nestlé',
-    category: 'Instant Meals',
-    score: 31,
-    status: 'danger',
-    statusTitle: 'Deep-Fried Refined Wheat with High Sodium',
-    summary: 'Flash-fried in refined palm oil with hydrolysed groundnut cake, synthetic flavor enhancers (INS 635), and 820mg sodium per portion (over 40% WHO daily limit).',
-    servingSize: '1 Cake (70g)',
-    servingGrams: 70,
-    novaLevel: 4,
-    novaLabel: 'NOVA 4 Ultra-Processed',
-    allergens: ['Wheat (Gluten)', 'Soy', 'Peanut'],
-    perServing: {
-      calories: 310,
-      fat: 12.5,
-      satFat: 5.8,
-      transFat: 0.1,
-      cholesterol: 0,
-      sodium: 820,
-      carbs: 43.5,
-      fiber: 2.1,
-      sugar: 1.8,
-      addedSugar: 1.2,
-      protein: 6.2
-    },
-    per100g: {
-      calories: 443,
-      fat: 17.9,
-      satFat: 8.3,
-      transFat: 0.14,
-      cholesterol: 0,
-      sodium: 1171,
-      carbs: 62.1,
-      fiber: 3.0,
-      sugar: 2.6,
-      addedSugar: 1.7,
-      protein: 8.9
-    },
-    ingredients: [
-      { name: 'Refined Wheat Flour (Maida)', grade: 'caution', detail: 'Stripped of bran husk and micro-nutrients' },
-      { name: 'Palm Oil Shortening', grade: 'danger', detail: 'High-heat industrial frying fat prone to lipid peroxidation' },
-      { name: 'Hydrolysed Groundnut Cake', grade: 'caution', detail: 'Acid-hydrolysed protein binder with free glutamic acid' },
-      { name: 'Iodised Salt (820mg)', grade: 'danger', detail: 'Acute vascular osmotic load' }
-    ],
-    additives: [
-      { name: 'Disodium 5-Ribonucleotides', code: 'INS 635', risk: 'moderate', mechanism: 'Synergistic purine flavor enhancer sensitizing umami receptors' },
-      { name: 'Potassium Carbonate', code: 'INS 501(i)', risk: 'low', mechanism: 'Alkaline mineral noodles elasticity modifier' }
-    ],
-    organBiomarkers: {
-      cardiovascular: { score: 26, status: 'danger', headline: 'Acute Arteriolar Vasoconstriction', clinicalRationale: '820mg sodium contracts peripheral arterioles, inducing transient blood pressure elevation.' },
-      gastrointestinal: { score: 32, status: 'danger', headline: 'Post-Frying Lipid Irritation', clinicalRationale: 'Thermally stressed frying oils generate lipid peroxides irritating mucosal membranes.' },
-      neurological: { score: 48, status: 'caution', headline: 'Excitatory Receptor Stimulation', clinicalRationale: 'Ribonucleotides artificially stimulate taste receptors to override physiological satiety.' },
-      metabolic: { score: 28, status: 'danger', headline: 'Accelerated Starch Hydrolysis', clinicalRationale: 'Extruded and pre-gelatinized flour digests with an glycemic velocity matching pure maltose.' }
-    },
-    metabolicTimeline: [
-      { phase: '0 – 15m', title: 'Osmotic Fluid Shift', description: 'Intravascular sodium surge extracts intracellular fluid to dilute serum hyperosmolality.' },
-      { phase: '30 – 60m', title: 'Rapid Glycemic Peak', description: 'Starch converts into circulating glucose, prompting an elevated insulin release.' },
-      { phase: '2 – 3 hrs', title: 'Compensatory Thirst Signal', description: 'Hypothalamus triggers strong thirst signals to assist renal sodium clearance.' }
-    ],
-    quickCommerce: {
-      blinkitUrl: 'https://blinkit.com/s/?q=millet+noodles',
-      bigBasketUrl: 'https://www.bigbasket.com/ps/?q=millet+noodles'
-    },
-    healthierAlternative: {
-      name: '100% Foxtail Millet Noodles',
-      brand: 'Slurrp Farm',
-      score: 88,
-      deltaScore: 57,
-      advantage: 'Sun-dried without palm oil; features 3x dietary fiber and non-MSG natural spices.'
-    }
-  },
-  'epigamia-greek-yogurt': {
-    id: 'epigamia-greek-yogurt',
-    name: 'Natural Greek Yogurt',
-    brand: 'Epigamia',
-    category: 'Dairy & Cultured Foods',
-    score: 95,
-    status: 'safe',
-    statusTitle: 'Triple-Strained Clean Bioavailable Protein',
-    summary: 'Crafted from pure double-toned cow milk through mechanical whey straining. Packed with 8.2g complete protein and active probiotic cultures.',
-    servingSize: '1 Cup (85g)',
-    servingGrams: 85,
-    novaLevel: 1,
-    novaLabel: 'NOVA 1 Minimally Processed',
-    allergens: ['Milk Solids'],
-    perServing: {
-      calories: 78,
-      fat: 2.8,
-      satFat: 1.8,
-      transFat: 0,
-      cholesterol: 8,
-      sodium: 32,
-      carbs: 4.5,
-      fiber: 0,
-      sugar: 4.2,
-      addedSugar: 0,
-      protein: 8.2
-    },
-    per100g: {
-      calories: 92,
-      fat: 3.3,
-      satFat: 2.1,
-      transFat: 0,
-      cholesterol: 9.4,
-      sodium: 38,
-      carbs: 5.3,
-      fiber: 0,
-      sugar: 4.9,
-      addedSugar: 0,
-      protein: 9.6
-    },
-    ingredients: [
-      { name: 'Pasteurised Double Toned Cow Milk', grade: 'clean', detail: 'Pure dairy base with intact micronutrient profile' },
-      { name: 'Live Active Probiotic Cultures', grade: 'clean', detail: 'Streptococcus thermophilus and Lactobacillus bulgaricus' }
-    ],
-    additives: [],
-    organBiomarkers: {
-      cardiovascular: { score: 94, status: 'safe', headline: 'Bioactive Dairy Peptides', clinicalRationale: 'Fermentation produces small tripeptides that mildly inhibit angiotensin-converting enzyme.' },
-      gastrointestinal: { score: 99, status: 'safe', headline: 'Microbial Flora Repopulation', clinicalRationale: 'Billions of live CFU strengthen epithelial tight junctions and inhibit pathogenic colonization.' },
-      neurological: { score: 92, status: 'safe', headline: 'Serotonergic Amino Precursor', clinicalRationale: 'Naturally bioavailable L-tryptophan supports baseline serotonin and melatonin synthesis.' },
-      metabolic: { score: 96, status: 'safe', headline: 'Sustained Casein Amino Stream', clinicalRationale: 'High-density protein requires elevated diet-induced thermogenesis while curbing ghrelin.' }
-    },
-    metabolicTimeline: [
-      { phase: '0 – 30m', title: 'Rapid Whey Amino Release', description: 'Soluble whey fraction delivers branched-chain amino acids directly into portal circulation.' },
-      { phase: '1 – 4 hrs', title: 'Protracted Micellar Casein Digestion', description: 'Casein curd breaks down steadily over hours, maintaining stable muscle protein balance.' }
-    ]
-  },
-  'oreo-cookies': {
-    id: 'oreo-cookies',
-    name: 'Original Sandwich Cookies',
-    brand: 'Oreo / Mondelez',
-    category: 'Packaged Snacks',
-    score: 38,
-    status: 'caution',
-    statusTitle: 'High-Sugar Confectionery with Palm Shortening',
-    summary: 'Refined flour biscuit sandwiching a high-sugar fondant made with palm oil shortening. 41% net sugar content.',
-    servingSize: '3 Cookies (34g)',
-    servingGrams: 34,
-    novaLevel: 4,
-    novaLabel: 'NOVA 4 Ultra-Processed',
-    allergens: ['Wheat (Gluten)', 'Soy'],
-    perServing: {
-      calories: 160,
-      fat: 7.0,
-      satFat: 2.5,
-      transFat: 0,
-      cholesterol: 0,
-      sodium: 135,
-      carbs: 25.0,
-      fiber: 0.8,
-      sugar: 14.0,
-      addedSugar: 13.0,
-      protein: 1.0
-    },
-    per100g: {
-      calories: 471,
-      fat: 20.6,
-      satFat: 7.4,
-      transFat: 0,
-      cholesterol: 0,
-      sodium: 397,
-      carbs: 73.5,
-      fiber: 2.4,
-      sugar: 41.2,
-      addedSugar: 38.2,
-      protein: 2.9
-    },
-    ingredients: [
-      { name: 'Refined Cane Sugar', grade: 'danger', detail: 'Constitutes over 40% of net product weight' },
-      { name: 'Bleached Wheat Flour', grade: 'caution', detail: 'Heavily refined starch lacking aleurone fiber' },
-      { name: 'Fractionated Palm Oil', grade: 'danger', detail: 'Semi-solid shortening used in central white fondant' }
-    ],
-    additives: [
-      { name: 'Synthetic Vanillin', code: 'FLAVOR-01', risk: 'moderate', mechanism: 'Guaiacol-derived synthetic aroma compound' }
-    ],
-    organBiomarkers: {
-      cardiovascular: { score: 40, status: 'caution', headline: 'Saturated Shortening Load', clinicalRationale: 'Palm oil fractions provide saturated palmitic acid, elevating atherogenic lipoprotein counts.' },
-      gastrointestinal: { score: 38, status: 'caution', headline: 'Low-Residue Fermentation', clinicalRationale: 'Absence of dietary fiber starves beneficial distal colonic anaerobic species.' },
-      neurological: { score: 44, status: 'caution', headline: 'Sensory-Specific Hyperpalatability', clinicalRationale: 'Formulated to target the fat-sugar bliss point, overriding natural appetite signals.' },
-      metabolic: { score: 32, status: 'danger', headline: 'Pronounced Glycemic Amplitude', clinicalRationale: 'Rapidly absorbed mono- and disaccharides elicit immediate insulin responses.' }
-    },
-    metabolicTimeline: [
-      { phase: '0 – 20m', title: 'Rapid Sucrose Influx', description: 'Dissolved fondant sucrose absorbed via upper duodenal transport.' },
-      { phase: '45 – 90m', title: 'Dopamine Attenuation & Crash', description: 'Rapid clearance of serum glucose prompts feelings of lethargy and desire for more sweets.' }
-    ],
-    healthierAlternative: {
-      name: 'Almond Flour Cocoa Thins',
-      brand: 'Simple Mills',
-      score: 82,
-      deltaScore: 44,
-      advantage: 'Grain-free organic almond flour sweetened with coconut sugar; zero industrial palm shortening.'
-    }
-  }
-}
-
-// ============================================================================
-// 3. MOTION-PERFECT CLINICAL ACTIVITY RING WITH ANIMATED NUMBER COUNTER
-// ============================================================================
-function MotionHealthRing({ 
-  score, 
-  size = 72, 
-  strokeWidth = 7,
-  showLabel = true
-}: { 
-  score: number
-  size?: number
-  strokeWidth?: number
-  showLabel?: boolean
-}) {
-  const [displayedScore, setDisplayedScore] = useState(0)
-  const radius = (size - strokeWidth) / 2
-  const circumference = 2 * Math.PI * radius
-  const offset = circumference - (score / 100) * circumference
-
-  const ringColor = score >= 75 ? '#30D158' : score >= 45 ? '#FF9F0A' : '#FF453A'
-  const ringTrack = score >= 75 ? 'rgba(48, 209, 88, 0.12)' : score >= 45 ? 'rgba(255, 159, 10, 0.12)' : 'rgba(255, 69, 58, 0.12)'
-
-  // Smooth number count-up effect
-  useEffect(() => {
-    let start = 0
-    const duration = 1000
-    const increment = score / (duration / 16)
-    const timer = setInterval(() => {
-      start += increment
-      if (start >= score) {
-        setDisplayedScore(score)
-        clearInterval(timer)
-      } else {
-        setDisplayedScore(Math.floor(start))
-      }
-    }, 16)
-    return () => clearInterval(timer)
-  }, [score])
-
-  return (
-    <div className="relative flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="transform -rotate-90">
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={ringTrack}
-          strokeWidth={strokeWidth}
-          fill="transparent"
-        />
-        <motion.circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={ringColor}
-          strokeWidth={strokeWidth}
-          strokeDasharray={circumference}
-          initial={{ strokeDashoffset: circumference }}
-          animate={{ strokeDashoffset: offset }}
-          transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
-          strokeLinecap="round"
-          fill="transparent"
-        />
-      </svg>
-      {showLabel && (
-        <div className="absolute flex flex-col items-center justify-center pointer-events-none">
-          <motion.span 
-            key={score}
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="text-base font-bold tracking-tight text-white font-mono"
-          >
-            {displayedScore}
-          </motion.span>
-          <span className="text-[8px] font-semibold text-zinc-500 uppercase tracking-widest -mt-0.5">PTS</span>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ============================================================================
-// 4. MAIN APPLICATION ARCHITECTURE WITH ADVANCED MOTION PHYSICS
-// ============================================================================
-export default function ScanSafeMasterExperience() {
-  // Navigation Tabs: Feed (Today) | Plate (Composer) | Lens (Scanner) | Diff (Compare) | Shield (Family)
-  const [activeTab, setActiveTab] = useState<'today' | 'scan' | 'composer' | 'compare' | 'family'>('today')
+export default function ScanSafeAppPage() {
   const [isPhoneFrame, setIsPhoneFrame] = useState(true)
-  
-  // Dynamic Island State Machine: 'idle' | 'scanning' | 'detected' | 'speaking'
-  const [islandState, setIslandState] = useState<'idle' | 'scanning' | 'detected' | 'speaking'>('idle')
+  const [activeTab, setActiveTab] = useState<AppTab>('home')
+  const [isLightTheme, setIsLightTheme] = useState(false)
+  const [reducedMotion, setReducedMotion] = useState(false)
+  const [soundEnabled, setSoundEnabled] = useState(true)
+  const [isDemoMode, setIsDemoMode] = useState(false)
 
-  // Inspection Sheet State with Drag Physics
-  const [selectedProduct, setSelectedProduct] = useState<ProductRecord>(REGISTRY['lotte-choco-pie'])
-  const [isDetailSheetOpen, setIsDetailSheetOpen] = useState(false)
-  const [nutritionBasis, setNutritionBasis] = useState<'serving' | '100g'>('serving')
-  
-  // Search State
-  const [searchQuery, setSearchQuery] = useState('')
-  
-  // Optical Camera & File OCR States
+  // Real Auth & Profile State (zero fake defaults)
+  const [user, setUser] = useState<User | null>(null)
+  const [accessToken, setAccessToken] = useState<string | null>(null)
+  const [profile, setProfile] = useState<{ plan?: string; plan_type?: string; scan_credits?: number } | null>(null)
+
+  // Live Registry & Offline Vault Cache (Clean empty start!)
+  const [liveRegistry, setLiveRegistry] = useState<Record<string, AppProductRecord>>({})
+  const [recentIds, setRecentIds] = useState<string[]>([])
+  const [savedItems, setSavedItems] = useState<Array<{ savedId: string; product: AppProductRecord }>>([])
+  const [familyMembers, setFamilyMembers] = useState<FamilyMemberProfile[]>([])
+  const [nutritionLogs, setNutritionLogs] = useState<NutritionLogEntry[]>([])
+  const [shoppingList, setShoppingList] = useState<ShoppingListItem[]>([])
+  const [shoppingBudget, setShoppingBudget] = useState('1500')
+
+  // Active Language & Feedback Toast
+  const [selectedLang, setSelectedLang] = useState<string>(() => {
+    if (typeof window !== 'undefined') return localStorage.getItem('scansafe_lang') || 'en'
+    return 'en'
+  })
+  const [toastMsg, setToastMsg] = useState<string | null>(null)
+
+  // Vision 2.0 Scanner State
+  const [scanDietPrefs, setScanDietPrefs] = useState<string[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('scansafe_dietary_profile')
+        if (saved) {
+          const parsed = JSON.parse(saved)
+          return Array.from(new Set([...(parsed.allergies || []), ...(parsed.conditions || [])]))
+        }
+      } catch {}
+    }
+    return []
+  })
+  const [showAllDietFilters, setShowAllDietFilters] = useState(false)
+  const [frontPreviewUrl, setFrontPreviewUrl] = useState<string | null>(null)
+  const [backPreviewUrl, setBackPreviewUrl] = useState<string | null>(null)
+  const [frontQuality, setFrontQuality] = useState<ImageQualityReport | null>(null)
+  const [uploadedFileName, setUploadedFileName] = useState('')
+  const [seenHashes, setSeenHashes] = useState<Set<string>>(new Set())
+  const [barcodeInput, setBarcodeInput] = useState('')
+  const [showBarcodeDrawer, setShowBarcodeDrawer] = useState(false)
+  const [isScanning, setIsScanning] = useState(false)
+  const [pipelineStep, setPipelineStep] = useState(0)
+  const [scanError, setScanError] = useState<string | null>(null)
   const [cameraActive, setCameraActive] = useState(false)
-  const [lensMode, setLensMode] = useState<'label' | 'barcode'>('label')
-  const [detectedItem, setDetectedItem] = useState<ProductRecord | null>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [cameraNotice, setCameraNotice] = useState<string | null>(null)
 
-  // Voice Readout State
+  // Report View State
+  const [activeProductId, setActiveProductId] = useState<string | null>(null)
+  const [showReportView, setShowReportView] = useState<boolean>(false)
+  const [reportTab, setReportTab] = useState<ReportDetailTab>('ingredients')
+  const [showDetailsDrawer, setShowDetailsDrawer] = useState(false)
+  const [selectedIngredientModal, setSelectedIngredientModal] = useState<string | null>(null)
+  const [isEditingExtracted, setIsEditingExtracted] = useState(false)
+  const [editedIngredientsText, setEditedIngredientsText] = useState('')
+  const [confirmProductIdentity, setConfirmProductIdentity] = useState(false)
+
+  // Guardian AI State
+  const [agentGoal, setAgentGoal] = useState('')
+  const [agentConstraints, setAgentConstraints] = useState<Constraint[]>([])
+  const [agentBudget, setAgentBudget] = useState('')
+  const [agentCurrency, setAgentCurrency] = useState<'INR' | 'AED' | 'USD' | 'GBP'>('INR')
+
+  // Audio & Refs
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [isLoadingAudio, setIsLoadingAudio] = useState(false)
   const speechControllerRef = useRef(createSpeechController())
+  const frontFileRef = useRef<HTMLInputElement>(null)
+  const backFileRef = useRef<HTMLInputElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const mainScrollRef = useRef<HTMLElement>(null)
+  // Idempotent operation key for retries (reused across identical failed retry)
+  const activeOpKeyRef = useRef<string | null>(null)
+
+  const currentProduct: AppProductRecord | null = activeProductId ? liveRegistry[activeProductId] || null : null
 
   useEffect(() => {
-    const controller = speechControllerRef.current
-    return () => {
-      stopSpeechPlayback(controller)
-    }
-  }, [])
+    audio.enabled = soundEnabled
+  }, [soundEnabled])
 
-  // Social Expose Poster State
-  const [isPosterOpen, setIsPosterOpen] = useState(false)
+  useEffect(() => {
+    mainScrollRef.current?.scrollTo({ top: 0 })
+  }, [activeTab, showReportView])
 
-  // Family Dietary Profiles (Real ScanSafe Feature)
-  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([
-    { id: '1', name: 'Aarav', relation: 'Child', initials: 'AP', allergies: ['Peanut', 'Tree Nuts'], conditions: [] },
-    { id: '2', name: 'Papa', relation: 'Father', initials: 'RP', allergies: [], conditions: ['Type 2 Diabetes', 'Hypertension'] },
-    { id: '3', name: 'Maa', relation: 'Mother', initials: 'SP', allergies: ['Wheat (Gluten)'], conditions: [] }
-  ])
-
-  // Custom Ingredient Blacklist (Real ScanSafe Feature)
-  const [blacklist, setBlacklist] = useState<string[]>([
-    'Hydrogenated Palm Kernel Oil',
-    'High-Fructose Corn Syrup',
-    'Sorbitan Monostearate'
-  ])
-  const [blacklistInput, setBlacklistInput] = useState('')
-
-  // Interactive Meal Composer State
-  const [composedItems, setComposedItems] = useState<Array<{ product: ProductRecord; grams: number }>>([
-    { product: REGISTRY['quaker-oats'], grams: 50 },
-    { product: REGISTRY['amul-dark-chocolate'], grams: 25 }
-  ])
-
-  // Head-to-Head Comparison State
-  const [compareA, setCompareA] = useState<ProductRecord>(REGISTRY['lotte-choco-pie'])
-  const [compareB, setCompareB] = useState<ProductRecord>(REGISTRY['amul-dark-chocolate'])
-
-  // Auto detect mobile device width
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       setIsPhoneFrame(false)
     }
+    // Load local offline cache of nutrition logs & shopping list & guest family profiles
+    if (typeof window !== 'undefined') {
+      try {
+        const cachedFam = loadLocalFamilyProfiles(null)
+        if (cachedFam.length > 0) setFamilyMembers(cachedFam)
+        const cachedLogs = localStorage.getItem('scansafe_nutrition_logs_local')
+        if (cachedLogs) setNutritionLogs(JSON.parse(cachedLogs))
+        const cachedShop = localStorage.getItem('scansafe_shopping_list_local')
+        if (cachedShop) setShoppingList(JSON.parse(cachedShop))
+      } catch {}
+    }
+    return () => {
+      stopSpeechPlayback(speechControllerRef.current)
+    }
   }, [])
 
-  // Camera Management
-  const startCamera = async () => {
+  // Hydrate Real User Account, Profile, Scans, Saved Vault, Family Profiles, Logs
+  useEffect(() => {
+    let active = true
+
+    const hydrateUserAccount = async (authUser: User, token?: string | null) => {
+      if (!active) return
+      setUser(authUser)
+      if (token) setAccessToken(token)
+
+      try {
+        await fetch('/api/profile/ensure', { method: 'POST' }).catch(() => {})
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('plan, plan_type, scan_credits, dietary_profile')
+          .eq('id', authUser.id)
+          .maybeSingle()
+
+        if (active && prof) {
+          setProfile(prof)
+          if (prof.dietary_profile) {
+            const merged = Array.from(
+              new Set([...(prof.dietary_profile.allergies || []), ...(prof.dietary_profile.conditions || [])])
+            )
+            if (merged.length > 0) setScanDietPrefs(merged)
+          }
+        }
+
+        // Hydrate real scan history
+        const { data: scans } = await supabase
+          .from('scans')
+          .select('id, barcode, result_json, image_url')
+          .eq('user_id', authUser.id)
+          .order('created_at', { ascending: false })
+          .limit(12)
+
+        if (active && Array.isArray(scans) && scans.length > 0) {
+          const additions: Record<string, AppProductRecord> = {}
+          const ids: string[] = []
+          for (const row of scans) {
+            if (row?.result_json && !String(row.barcode || '').startsWith('COMPARE:')) {
+              const mapped = mapApiAnalysisToAppProduct(row.result_json, {
+                scanId: row.id,
+                barcode: row.barcode,
+                imageUrl: row.image_url,
+              })
+              additions[mapped.id] = mapped
+              ids.push(mapped.id)
+            }
+          }
+          if (ids.length > 0) {
+            setLiveRegistry((prev) => ({ ...prev, ...additions }))
+            setRecentIds((prev) => Array.from(new Set([...ids, ...prev])))
+          }
+        }
+
+        // Hydrate real saved products with their exact Supabase row IDs for DELETE support
+        const savedRes = await fetch('/api/saved').catch(() => null)
+        if (savedRes && savedRes.ok) {
+          const savedJson = await savedRes.json().catch(() => ({}))
+          if (active && Array.isArray(savedJson?.items)) {
+            const loadedSaved: Array<{ savedId: string; product: AppProductRecord }> = []
+            const additions: Record<string, AppProductRecord> = {}
+            for (const row of savedJson.items) {
+              if (row?.result_json) {
+                const mapped = mapApiAnalysisToAppProduct(row.result_json, {
+                  savedRecordId: row.id,
+                  barcode: row.barcode,
+                })
+                additions[mapped.id] = mapped
+                loadedSaved.push({ savedId: row.id, product: mapped })
+              }
+            }
+            setLiveRegistry((prev) => ({ ...prev, ...additions }))
+            setSavedItems(loadedSaved)
+          }
+        }
+
+        // Hydrate multi-restriction family profiles cleanly (NO silent coercion to milk!)
+        const famList = await syncFamilyProfilesFromCloud(authUser.id)
+        if (active) setFamilyMembers(famList)
+
+        // Hydrate consumed nutrition logs (separate from scan history)
+        const logsRes = await fetch('/api/nutrition-logs').catch(() => null)
+        if (logsRes && logsRes.ok) {
+          const logsJson = await logsRes.json().catch(() => ({}))
+          if (active && Array.isArray(logsJson?.logs) && logsJson.logs.length > 0) {
+            setNutritionLogs(logsJson.logs)
+          }
+        }
+
+        // Hydrate shopping list
+        const shopRes = await fetch('/api/shopping-lists').catch(() => null)
+        if (shopRes && shopRes.ok) {
+          const shopJson = await shopRes.json().catch(() => ({}))
+          if (active && Array.isArray(shopJson?.lists) && shopJson.lists[0]?.items) {
+            setShoppingList(shopJson.lists[0].items)
+            if (shopJson.lists[0].budget) setShoppingBudget(String(shopJson.lists[0].budget))
+          }
+        }
+      } catch {}
+    }
+
+    ensurePersistentSession()
+      .then((session) => {
+        if (session?.user) hydrateUserAccount(session.user, session.access_token)
+      })
+      .catch(() => {})
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        hydrateUserAccount(session.user, session.access_token)
+      } else if (event === 'SIGNED_OUT') {
+        setUser(null)
+        setAccessToken(null)
+        setProfile(null)
+        setSavedItems([])
+        setRecentIds([])
+        setFamilyMembers([])
+        setNutritionLogs([])
+      }
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (showReportView && currentProduct) {
+      prefetchSpeechAudio(currentProduct.voiceBrief, selectedLang, 'Aoede')
+    }
+  }, [activeProductId, showReportView, selectedLang, currentProduct])
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg)
+    setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 3200)
+  }
+
+  // Toggle explicit Demo Mode (ONLY when explicitly requested by user)
+  const handleToggleDemoMode = (enable: boolean) => {
+    setIsDemoMode(enable)
+    if (enable) {
+      setLiveRegistry((prev) => ({ ...prev, ...DEMO_PRODUCT_REGISTRY }))
+      const demoKeys = Object.keys(DEMO_PRODUCT_REGISTRY)
+      setRecentIds((prev) => Array.from(new Set([...prev, ...demoKeys])))
+      showToast('Demo Showcase enabled — sample fixtures loaded explicitly')
+    } else {
+      setLiveRegistry((prev) => {
+        const next: Record<string, AppProductRecord> = {}
+        for (const [k, v] of Object.entries(prev)) {
+          if (!v.isDemoFixture) next[k] = v
+        }
+        return next
+      })
+      setRecentIds((prev) => prev.filter((id) => !DEMO_PRODUCT_REGISTRY[id]))
+      if (activeProductId && DEMO_PRODUCT_REGISTRY[activeProductId]) {
+        setActiveProductId(null)
+        setShowReportView(false)
+      }
+      showToast('Demo Showcase turned off — showing only your real data')
+    }
+  }
+
+  const toggleScanPref = (id: string) => {
+    audio.tap()
+    setScanDietPrefs((prev) => {
+      const next = prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
+      try {
+        const existing = JSON.parse(localStorage.getItem('scansafe_dietary_profile') || '{}')
+        localStorage.setItem('scansafe_dietary_profile', JSON.stringify({ ...existing, conditions: next }))
+      } catch {}
+      return next
+    })
+  }
+
+  const registerAndOpenProduct = (prod: AppProductRecord, toastTitle?: string) => {
+    setLiveRegistry((prev) => ({ ...prev, [prod.id]: prod }))
+    setActiveProductId(prod.id)
+    setEditedIngredientsText(prod.ingredients.map((i) => i.name).join(', '))
+    setIsEditingExtracted(false)
+    setConfirmProductIdentity(false)
+    setShowReportView(true)
+    setReportTab('ingredients')
+    setShowDetailsDrawer(false)
+    setActiveTab('scan')
+    setRecentIds((prev) => [prod.id, ...prev.filter((id) => id !== prod.id)].slice(0, 15))
+    if (toastTitle) showToast(toastTitle)
+  }
+
+  // Real Demo Sample via POST /api/analyze (isDemo: true, 0 credits)
+  const runGuestSampleAnalyze = async () => {
+    audio.tap()
+    setIsScanning(true)
+    setPipelineStep(2)
+    setScanError(null)
+    setActiveTab('scan')
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({
+          isDemo: true,
+          preferences: scanDietPrefs,
+          idempotencyKey: `demo_sample_${Date.now()}`,
+        }),
+      })
+      setPipelineStep(7)
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data?.success && data?.analysis) {
+        const mapped = mapApiAnalysisToAppProduct(data.analysis, { scanId: data.scanId })
+        registerAndOpenProduct(mapped, `Demo Sample Ready: ${mapped.name}`)
+      } else {
+        setScanError(data?.message || 'Unable to run sample analysis.')
+      }
+    } catch {
+      setScanError('Network error while loading sample analysis.')
+    } finally {
+      setIsScanning(false)
+      setPipelineStep(0)
+    }
+  }
+
+  // Real Barcode Lookup via GET /api/products/lookup (0 Credits)
+  const runLiveBarcodeLookup = async (barcodeValue: string) => {
+    const clean = barcodeValue.trim()
+    if (!clean) return
+    audio.tap()
+    setIsScanning(true)
+    setPipelineStep(3)
+    setScanError(null)
+    setShowBarcodeDrawer(false)
+    try {
+      const res = await fetch(`/api/products/lookup?barcode=${encodeURIComponent(clean)}`)
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data?.found && data?.product) {
+        const prod = data.product
+        const mapped = mapApiAnalysisToAppProduct(
+          {
+            product_name: prod.product_name,
+            brand: prod.brand,
+            health_score: prod.health_score,
+            health_score_reason: prod.health_score_reason,
+            safety_level: prod.safety_level,
+            description: prod.description || prod.raw_data?.description,
+            ingredients: prod.ingredients,
+            additives: prod.additives,
+            allergens_declared: prod.allergens_declared,
+            nutrition_facts: prod.nutrition_facts,
+            evidence_images: prod.evidence_images,
+            variant: prod.variant,
+            pack_size: prod.pack_size,
+          },
+          { barcode: prod.barcode || clean }
+        )
+        registerAndOpenProduct(mapped, `Catalog Verified: ${mapped.name} (0 Credits)`)
+      } else {
+        setScanError(`Barcode "${clean}" was not found in catalog or Open Food Facts. Please snap or upload label photos instead.`)
+      }
+    } catch {
+      setScanError('Network error looking up barcode.')
+    } finally {
+      setIsScanning(false)
+      setPipelineStep(0)
+    }
+  }
+
+  // Real Vision 2.0 Photo Scan via POST /api/analyze with Idempotent Retry Key + Crop + Quality Check
+  const runLiveVisionAnalyze = async () => {
+    if (!frontPreviewUrl) return
+    audio.tap()
+    setIsScanning(true)
+    setScanError(null)
+    setPipelineStep(1)
+
+    // Reuse same operation idempotency key across retries of the same image
+    if (!activeOpKeyRef.current) {
+      activeOpKeyRef.current =
+        typeof crypto !== 'undefined' && crypto.randomUUID ? `scan_${crypto.randomUUID()}` : `scan_${Date.now()}`
+    }
+    const opKey = activeOpKeyRef.current
+
+    try {
+      setPipelineStep(2)
+      const preparedFront = await cropAndNormalizeLabelImage(frontPreviewUrl)
+
+      setPipelineStep(4)
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Idempotency-Key': opKey,
+      }
+      if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`
+
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({
+          image: preparedFront,
+          preferences: scanDietPrefs,
+          isDemo: false,
+          filename: uploadedFileName || 'label.jpg',
+          idempotencyKey: opKey,
+        }),
+      })
+      setPipelineStep(8)
+      const data = await res.json().catch(() => ({}))
+
+      if (res.ok && data?.success && data?.analysis) {
+        if (typeof data.remainingCredits === 'number') {
+          setProfile((p) => (p ? { ...p, scan_credits: data.remainingCredits } : p))
+        }
+        const mapped = mapApiAnalysisToAppProduct(data.analysis, {
+          scanId: data.scanId,
+          imageUrl: preparedFront,
+        })
+        if (frontQuality?.perceptualHash) {
+          setSeenHashes((prev) => new Set([...prev, frontQuality.perceptualHash]))
+        }
+        activeOpKeyRef.current = null
+        setFrontPreviewUrl(null)
+        setBackPreviewUrl(null)
+        setFrontQuality(null)
+        registerAndOpenProduct(mapped, `Vision 2.0 Complete: ${mapped.name}`)
+      } else if (res.status === 401) {
+        setScanError('Please sign in (Vault -> Account) to analyze custom label photos, or use Try Guest Sample.')
+      } else {
+        setScanError(data?.message || data?.error || 'Analysis could not complete. Your scan credits were not deducted.')
+      }
+    } catch {
+      setScanError('Network timeout — tap Analyze Label to retry safely using the same operation ID (zero double charge).')
+    } finally {
+      setIsScanning(false)
+      setPipelineStep(0)
+    }
+  }
+
+  const handlePickedPhoto = async (e: React.ChangeEvent<HTMLInputElement>, side: 'front' | 'back') => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    e.target.value = ''
+    setScanError(null)
+    try {
+      const compressed = await compressImageFile(file)
+      if (side === 'front') {
+        activeOpKeyRef.current = null
+        setUploadedFileName(file.name)
+        setFrontPreviewUrl(compressed)
+        const quality = await assessLabelImageQuality(compressed)
+        setFrontQuality(quality)
+        if (seenHashes.has(quality.perceptualHash)) {
+          showToast('Duplicate photo detected — check recent scans to avoid spending extra credits')
+        }
+        setShowReportView(false)
+        setActiveTab('scan')
+      } else {
+        setBackPreviewUrl(compressed)
+        showToast('Back ingredient panel attached')
+      }
+    } catch {
+      setScanError('Unable to decode selected image file.')
+    }
+  }
+
+  const handleCameraStart = async () => {
+    audio.tap()
+    setCameraNotice(null)
     try {
       if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' }
-        })
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
         if (videoRef.current) {
           videoRef.current.srcObject = stream
           await videoRef.current.play()
           setCameraActive(true)
+          return
         }
       }
+      setCameraNotice('Camera permission unavailable — upload label photos instead.')
     } catch {
-      setCameraActive(false)
+      setCameraNotice('Camera access blocked — upload label photos instead.')
     }
+  }
+
+  const captureCameraFrame = async () => {
+    if (!videoRef.current || !canvasRef.current) return
+    const v = videoRef.current
+    const c = canvasRef.current
+    c.width = v.videoWidth || 640
+    c.height = v.videoHeight || 480
+    const ctx = c.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(v, 0, 0, c.width, c.height)
+    const dataUrl = c.toDataURL('image/jpeg', 0.85)
+    stopCamera()
+    activeOpKeyRef.current = null
+    setUploadedFileName('Camera Capture')
+    setFrontPreviewUrl(dataUrl)
+    const q = await assessLabelImageQuality(dataUrl)
+    setFrontQuality(q)
   }
 
   const stopCamera = () => {
-    if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream
-      stream.getTracks().forEach(track => track.stop())
+    if (videoRef.current?.srcObject) {
+      const s = videoRef.current.srcObject as MediaStream
+      s.getTracks().forEach((t) => t.stop())
       videoRef.current.srcObject = null
-      setCameraActive(false)
     }
+    setCameraActive(false)
   }
 
-  useEffect(() => {
-    if (activeTab !== 'scan') {
-      stopCamera()
+  // Real Persistent Save & Remove (POST / DELETE /api/saved with Rollback & Confirmed Toast ONLY)
+  const existingSavedEntry = currentProduct
+    ? savedItems.find(
+        (s) =>
+          s.product.id === currentProduct.id ||
+          (currentProduct.barcode && s.product.barcode === currentProduct.barcode)
+      )
+    : undefined
+
+  const handleToggleSaveCurrent = async (prod: AppProductRecord) => {
+    audio.tap()
+    if (!user) {
+      showToast('Please sign in first to save products persistently across devices')
+      return
     }
-    return () => {
-      stopCamera()
-    }
-  }, [activeTab])
-
-  // Quick Optical Scan Simulation with Dynamic Island Morphing
-  const triggerScan = (productId: string) => {
-    acoustics.tap()
-    setActiveTab('scan')
-    setIslandState('scanning')
-    setDetectedItem(null)
-
-    setTimeout(() => {
-      const target = REGISTRY[productId] || REGISTRY['lotte-choco-pie']
-      setDetectedItem(target)
-      setIslandState('detected')
-      acoustics.chime(target.status === 'safe')
-    }, 1100)
-  }
-
-  // Check Blacklist Matches
-  const getBlacklistAlerts = (prod: ProductRecord) => {
-    return blacklist.filter(bItem => 
-      prod.ingredients.some(ing => ing.name.toLowerCase().includes(bItem.toLowerCase()))
+    const existing = savedItems.find(
+      (s) => s.product.id === prod.id || (prod.barcode && s.product.barcode === prod.barcode)
     )
-  }
 
-  // Clinical Family Safety Check
-  const evaluateFamilySafety = (prod: ProductRecord, member: FamilyMember) => {
-    const allergenHit = member.allergies.find(alg => 
-      prod.allergens.some(a => a.toLowerCase().includes(alg.toLowerCase())) ||
-      prod.ingredients.some(i => i.name.toLowerCase().includes(alg.toLowerCase()))
-    )
-    if (allergenHit) {
-      return { status: 'danger' as const, label: `Contains ${allergenHit}` }
-    }
-    if (member.conditions.includes('Type 2 Diabetes') && prod.perServing.sugar > 8) {
-      return { status: 'caution' as const, label: `High Sugar (${prod.perServing.sugar}g/serving)` }
-    }
-    if (member.conditions.includes('Hypertension') && prod.perServing.sodium > 140) {
-      return { status: 'caution' as const, label: `High Sodium (${prod.perServing.sodium}mg)` }
-    }
-    return { status: 'safe' as const, label: 'Approved for Profile' }
-  }
-
-  // Calculate Composed Meal
-  const mealAggregate = useMemo(() => {
-    if (composedItems.length === 0) return { score: 0, calories: 0, sugar: 0, protein: 0, sodium: 0 }
-    let totalCals = 0
-    let totalSugar = 0
-    let totalProtein = 0
-    let totalSodium = 0
-    let weightedScore = 0
-    let totalWeight = 0
-
-    composedItems.forEach(({ product, grams }) => {
-      const ratio = grams / 100
-      totalCals += Math.round(product.per100g.calories * ratio)
-      totalSugar += Number((product.per100g.sugar * ratio).toFixed(1))
-      totalProtein += Number((product.per100g.protein * ratio).toFixed(1))
-      totalSodium += Math.round(product.per100g.sodium * ratio)
-      weightedScore += product.score * grams
-      totalWeight += grams
-    })
-
-    const finalScore = totalWeight > 0 ? Math.round(weightedScore / totalWeight) : 0
-    return {
-      score: finalScore,
-      calories: totalCals,
-      sugar: Number(totalSugar.toFixed(1)),
-      protein: Number(totalProtein.toFixed(1)),
-      sodium: totalSodium
-    }
-  }, [composedItems])
-
-  // Filter Catalog
-  const filteredCatalog = useMemo(() => {
-    if (!searchQuery.trim()) return Object.values(REGISTRY)
-    const q = searchQuery.toLowerCase()
-    return Object.values(REGISTRY).filter(item => 
-      item.name.toLowerCase().includes(q) ||
-      item.brand.toLowerCase().includes(q) ||
-      item.category.toLowerCase().includes(q) ||
-      item.ingredients.some(i => i.name.toLowerCase().includes(q))
-    )
-  }, [searchQuery])
-
-  const getProductSpeechText = (product: ProductRecord) =>
-    `${product.name} by ${product.brand}. Health Score is ${product.score} out of 100. Clinical rating: ${product.statusTitle}. ${product.summary}`
-
-  useEffect(() => {
-    if (isDetailSheetOpen && selectedProduct) {
-      prefetchSpeechAudio(getProductSpeechText(selectedProduct), 'en', 'Aoede')
-    }
-  }, [isDetailSheetOpen, selectedProduct])
-
-  const stopSpeech = () => {
-    stopSpeechPlayback(speechControllerRef.current)
-    setIsSpeaking(false)
-    setIsLoadingAudio(false)
-    setIslandState('idle')
-  }
-
-  // Speech Synthesizer with Dynamic Island Audio Visualizer Wave (Gemini Studio Aoede Voice)
-  const toggleSpeech = () => {
-    acoustics.tap()
-    if (isSpeaking) {
-      stopSpeech()
+    if (existing) {
+      // Optimistic removal with rollback on server error
+      const snapshot = [...savedItems]
+      setSavedItems((prev) => prev.filter((s) => s.savedId !== existing.savedId))
+      try {
+        const res = await fetch(`/api/saved?id=${encodeURIComponent(existing.savedId)}`, {
+          method: 'DELETE',
+          credentials: 'include',
+        })
+        if (!res.ok) {
+          setSavedItems(snapshot)
+          showToast('Failed to remove item from server')
+          return
+        }
+        showToast('Removed from Vault')
+      } catch {
+        setSavedItems(snapshot)
+        showToast('Network error removing saved item')
+      }
       return
     }
 
-    const speechText = getProductSpeechText(selectedProduct)
-    setIsSpeaking(true)
-    setIslandState('speaking')
-    startSpeechPlayback({
-      controller: speechControllerRef.current,
-      text: speechText,
-      lang: 'en',
-      voice: 'Aoede',
-      onLoadingChange: setIsLoadingAudio,
-      onEnd: () => {
-        setIsSpeaking(false)
-        setIsLoadingAudio(false)
-        setIslandState('idle')
-      },
-      onError: () => {
-        setIsSpeaking(false)
-        setIsLoadingAudio(false)
-        setIslandState('idle')
-      },
-    })
+    try {
+      const res = await fetch('/api/saved', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          barcode: prod.barcode,
+          product_name: prod.name,
+          brand: prod.brand,
+          pack_size: prod.category,
+          result_json: prod.rawAnalysis || {
+            product_name: prod.name,
+            brand: prod.brand,
+            health_score: prod.score,
+            health_score_reason: prod.summaryReason,
+            safety_level: prod.status,
+            ingredients: prod.ingredients,
+            additives: prod.additives,
+            allergens_declared: prod.allergensDeclared,
+          },
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data?.savedItem?.id) {
+        showToast(data?.message || 'Unable to save product to server')
+        return
+      }
+      setSavedItems((prev) => [{ savedId: data.savedItem.id, product: { ...prod, savedRecordId: data.savedItem.id } }, ...prev])
+      showToast(data.alreadySaved ? 'Already in Vault' : 'Saved to Vault (0 Credits)')
+    } catch {
+      showToast('Network error saving product')
+    }
   }
 
-  // Handle Add Blacklist
-  const handleAddBlacklist = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!blacklistInput.trim()) return
-    acoustics.tap()
-    setBlacklist(prev => [...prev, blacklistInput.trim()])
-    setBlacklistInput('')
+  const handleDeleteSavedItem = async (product: AppProductRecord) => {
+    const entry = savedItems.find(
+      (s) => s.product.id === product.id || (product.savedRecordId && s.savedId === product.savedRecordId)
+    )
+    if (!entry) return
+    if (!user) {
+      showToast('Please sign in first to manage saved items')
+      return
+    }
+    const snapshot = [...savedItems]
+    setSavedItems((prev) => prev.filter((s) => s.savedId !== entry.savedId))
+    try {
+      const res = await fetch(`/api/saved?id=${encodeURIComponent(entry.savedId)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      })
+      if (!res.ok) {
+        setSavedItems(snapshot)
+        showToast('Could not remove saved item from server')
+        return
+      }
+      showToast('Removed from Saved Vault')
+    } catch {
+      setSavedItems(snapshot)
+      showToast('Network error removing item')
+    }
   }
 
-  // Framer Motion Animation Variants for Staggered Feed Entrance
-  const feedContainerVariants: Variants = {
-    hidden: { opacity: 0 },
-    show: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.06,
-        delayChildren: 0.02
+  const handleLogConsumed = async (prod: AppProductRecord) => {
+    audio.tap()
+    const newEntry: NutritionLogEntry = {
+      id: `log_${Date.now()}`,
+      scan_id: prod.scanId || null,
+      product_name: prod.name,
+      brand: prod.brand,
+      servings: 1,
+      calories: prod.nutrition.calories,
+      sugar_g: prod.nutrition.sugar,
+      protein_g: prod.nutrition.protein,
+      sodium_mg: prod.nutrition.sodium,
+      fiber_g: prod.nutrition.fiber,
+      saturated_fat_g: prod.nutrition.saturatedFat,
+      logged_at: new Date().toISOString(),
+    }
+
+    if (user) {
+      const res = await fetch('/api/nutrition-logs', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scan_id: prod.scanId && /^[0-9a-f-]{36}$/i.test(prod.scanId) ? prod.scanId : null,
+          product_name: prod.name,
+          brand: prod.brand,
+          servings: 1,
+          calories: prod.nutrition.calories,
+          sugar_g: prod.nutrition.sugar,
+          protein_g: prod.nutrition.protein,
+          sodium_mg: prod.nutrition.sodium,
+          fiber_g: prod.nutrition.fiber,
+          saturated_fat_g: prod.nutrition.saturatedFat,
+        }),
+      }).catch(() => null)
+      if (res && res.ok) {
+        const d = await res.json().catch(() => ({}))
+        if (d?.log) newEntry.id = d.log.id
       }
     }
+    setNutritionLogs((prev) => {
+      const next = [newEntry, ...prev]
+      try {
+        localStorage.setItem('scansafe_nutrition_logs_local', JSON.stringify(next.slice(0, 100)))
+      } catch {}
+      return next
+    })
+    showToast(`Logged 1 serving of "${prod.name}" as consumed`)
   }
 
-  const feedItemVariants: Variants = {
-    hidden: { opacity: 0, y: 14, scale: 0.98 },
-    show: { 
-      opacity: 1, 
-      y: 0, 
-      scale: 1, 
-      transition: { type: 'spring', damping: 25, stiffness: 320 } 
-    }
-  }
+  // Real Multi-Restriction Family Evaluation via evaluateProductForFamily (NO milk coercion!)
+  const familyEvaluations = useMemo(() => {
+    if (!currentProduct || familyMembers.length === 0) return []
+    return evaluateProductForFamily(
+      {
+        id: currentProduct.id,
+        name: currentProduct.name,
+        ingredients: currentProduct.ingredients,
+        allergensDeclared: currentProduct.allergensDeclared,
+        panelStatus: currentProduct.panelStatus,
+        rawAnalysis: currentProduct.rawAnalysis as any,
+      },
+      familyMembers
+    )
+  }, [currentProduct, familyMembers])
 
-  // ==========================================================================
-  // VIEWPORT: APP INTERIOR CANVAS
-  // ==========================================================================
-  const viewportContent = (
-    <div className="relative w-full h-full flex flex-col bg-[#000000] text-zinc-100 font-sans overflow-hidden select-none">
-      
-      {/* Hidden File Picker */}
-      <input 
-        type="file" 
-        ref={fileInputRef} 
-        accept="image/*" 
-        capture="environment" 
-        className="hidden" 
-        onChange={(e) => {
-          if (e.target.files?.[0]) triggerScan('lotte-choco-pie')
-        }}
-      />
+  // Smart Swaps 2.0 filtered against active constraints
+  const rankedSwaps = useMemo(() => {
+    if (!currentProduct) return { swaps: [], emptyReason: null }
+    return rankVerifiedSmartSwaps({
+      productName: currentProduct.name,
+      categoryOrDescription: currentProduct.category,
+      healthScore: currentProduct.score,
+      hasHazardousAdditives: currentProduct.additives.some((a) => a.risk === 'HIGH'),
+      activeRestrictions: [
+        ...scanDietPrefs,
+        ...familyMembers.flatMap((m) => [...m.allergies, ...m.dietaryPreferences]),
+      ],
+    })
+  }, [currentProduct, scanDietPrefs, familyMembers])
 
-      {/* TOP COMPACT STATUS HEADER */}
-      <header className="shrink-0 pt-3 px-5 pb-3 flex items-center justify-between border-b border-white/[0.06] bg-[#000000]/85 backdrop-blur-3xl z-30">
-        <div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#30D158] animate-pulse" />
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">ScanSafe Clinical Shield</span>
+  const allRegistryIds = Object.keys(liveRegistry)
+  const recentProducts = recentIds.map((id) => liveRegistry[id]).filter(Boolean)
+  const savedProductsList = savedItems.map((s) => s.product)
+  const displayUserName = user?.email ? user.email.split('@')[0] : null
+  const displayUserInitial = (user?.email?.[0] || 'S').toUpperCase()
+  const displayPlanLabel = user ? (profile?.plan_type || profile?.plan || 'STANDARD').toUpperCase() : 'GUEST'
+  const displayCredits = user ? profile?.scan_credits ?? 0 : 0
+
+  const cardBg = isLightTheme ? 'bg-white border-slate-200' : 'bg-[#071710]/85 border-[#D1FAE5]/12'
+  const subText = isLightTheme ? 'text-slate-600' : 'text-[#9BB8AA]'
+  const headingText = isLightTheme ? 'text-[#040B08]' : 'text-white'
+
+  const appShell = (
+    <div
+      className={`relative flex flex-col overflow-hidden select-none transition-colors ${
+        isLightTheme ? 'ss-light bg-[#F3FAF6] text-[#040B08]' : 'bg-[#040B08] text-white'
+      } ${
+        isPhoneFrame
+          ? 'w-full max-w-[420px] h-[860px] rounded-[46px] border-[8px] border-[#071710] shadow-[0_32px_100px_rgba(0,0,0,0.85)]'
+          : 'w-full max-w-2xl flex-1 min-h-0 h-full mx-auto sm:border-x sm:border-[#D1FAE5]/10'
+      }`}
+    >
+      <input ref={frontFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => handlePickedPhoto(e, 'front')} />
+      <input ref={backFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => handlePickedPhoto(e, 'back')} />
+      <canvas ref={canvasRef} className="hidden" />
+
+      {/* HEADER */}
+      <header
+        className={`relative z-20 shrink-0 backdrop-blur-xl border-b px-4 py-3 flex items-center justify-between gap-2 ${
+          isLightTheme ? 'bg-white/90 border-slate-200' : 'bg-[#040B08]/90 border-[#D1FAE5]/10'
+        }`}
+      >
+        <button type="button" onClick={() => setActiveTab('home')} className="flex items-center gap-2 cursor-pointer">
+          <ScanSafeShieldMark className="w-8 h-8" />
+          <div className="flex items-center gap-1.5 leading-none">
+            <span className={`text-sm font-black tracking-tight ${headingText}`}>
+              SCAN<span className="text-[#10B981]">SAFE</span>
+            </span>
+            <span className="rounded-md bg-[#059669]/20 border border-[#10B981]/35 px-1.5 py-0.5 text-[8.5px] font-black text-[#10B981]">
+              2.0
+            </span>
           </div>
-          <h1 className="text-base font-semibold tracking-tight text-white">Food Intelligence</h1>
-        </div>
+        </button>
 
-        <div className="flex items-center gap-2">
-          {/* Blacklist Counter Indicator */}
-          <motion.button 
-            whileTap={{ scale: 0.92 }}
-            onClick={() => {
-              acoustics.tap()
-              setActiveTab('family')
-            }}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900 border border-white/[0.08] text-[11px] font-medium text-zinc-300 transition"
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-label="Toggle audio"
+            onClick={() => setSoundEnabled((v) => !v)}
+            className={`w-7 h-7 rounded-full border flex items-center justify-center cursor-pointer ${cardBg}`}
           >
-            <Ban className="w-3 h-3 text-[#FF453A]" />
-            <span className="font-mono font-semibold text-white">{blacklist.length}</span>
-            <span className="text-zinc-500">Banned</span>
-          </motion.button>
+            {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-[#10B981]" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+          </button>
 
-          {/* Profile Circle */}
-          <motion.button 
-            whileTap={{ scale: 0.9 }}
-            onClick={() => {
-              acoustics.tap()
-              setActiveTab('family')
-            }}
-            className="w-7 h-7 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-[10px] font-semibold text-white tracking-tight transition"
+          <button
+            type="button"
+            onClick={() => setActiveTab('vault')}
+            className={`rounded-full border px-2.5 py-1 text-[10px] font-bold flex items-center gap-1 cursor-pointer ${cardBg} ${headingText}`}
           >
-            KP
-          </motion.button>
+            <Globe className="w-3 h-3 text-[#10B981]" />
+            <span>{selectedLang.toUpperCase()}</span>
+          </button>
+
+          {user ? (
+            <button
+              type="button"
+              onClick={() => setActiveTab('vault')}
+              className="rounded-full border border-[#10B981]/35 bg-[#059669]/15 pl-1 pr-2.5 py-0.5 flex items-center gap-1.5 text-[10.5px] font-bold cursor-pointer"
+            >
+              <span className="w-5 h-5 rounded-full bg-[#059669] text-white font-black text-[9.5px] flex items-center justify-center">
+                {displayUserInitial}
+              </span>
+              <span className={`max-w-[70px] truncate ${headingText}`}>{displayUserName}</span>
+            </button>
+          ) : (
+            <Link
+              href="/auth?next=/app"
+              className="rounded-full bg-[#059669] hover:bg-[#10B981] px-2.5 py-1 text-[10.5px] font-bold text-white flex items-center gap-1"
+            >
+              <LogIn className="w-3 h-3" /> Sign In
+            </Link>
+          )}
         </div>
       </header>
 
-      {/* SCROLLABLE INTERIOR BODY */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-4 pb-24 scrollbar-none">
-        
-        {/* ================================================================== */}
-        {/* TAB 1: TODAY (CLINICAL FEED & BIO-METRICS) */}
-        {/* ================================================================== */}
-        {activeTab === 'today' && (
-          <motion.div 
-            variants={feedContainerVariants}
-            initial="hidden"
-            animate="show"
-            className="space-y-4"
-          >
-            
-            {/* HERO CARD: FEATURED CLINICAL INSPECTION */}
-            <motion.div 
-              variants={feedItemVariants}
-              whileTap={{ scale: 0.985 }}
-              onClick={() => {
-                acoustics.tap()
-                setIsDetailSheetOpen(true)
-              }}
-              className="group relative p-5 rounded-3xl bg-[#0c0c0e] border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] cursor-pointer transition duration-200"
-            >
-              <div className="flex items-start justify-between">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Latest Scanned Food</span>
-                    <span className="px-1.5 py-0.5 rounded-md bg-white/[0.06] text-[9px] font-mono font-medium text-zinc-400">LAB VERIFIED</span>
-                  </div>
-                  <h3 className="text-xl font-semibold tracking-tight text-white">{selectedProduct.name}</h3>
-                  <p className="text-xs text-zinc-400">{selectedProduct.brand} • {selectedProduct.category}</p>
-                </div>
-
-                <MotionHealthRing score={selectedProduct.score} size={68} strokeWidth={6} />
-              </div>
-
-              {/* Banned Ingredient Flag */}
-              {getBlacklistAlerts(selectedProduct).length > 0 && (
-                <div className="mt-3.5 p-2.5 rounded-2xl bg-[#FF453A]/10 border border-[#FF453A]/25 flex items-center gap-2">
-                  <Ban className="w-3.5 h-3.5 text-[#FF453A] shrink-0" />
-                  <span className="text-[11px] font-semibold text-[#FF453A] truncate">
-                    Banned Compound: {getBlacklistAlerts(selectedProduct).join(', ')}
-                  </span>
-                </div>
-              )}
-
-              {/* Status Row */}
-              <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-tight ${
-                    selectedProduct.status === 'safe'
-                      ? 'bg-[#30D158]/15 text-[#30D158] border border-[#30D158]/30'
-                      : selectedProduct.status === 'caution'
-                      ? 'bg-[#FF9F0A]/15 text-[#FF9F0A] border border-[#FF9F0A]/30'
-                      : 'bg-[#FF453A]/15 text-[#FF453A] border border-[#FF453A]/30'
-                  }`}>
-                    {selectedProduct.statusTitle}
-                  </span>
-                  <span className="text-[11px] text-zinc-400 font-medium">{selectedProduct.novaLabel}</span>
-                </div>
-
-                <div className="text-xs font-medium text-zinc-400 flex items-center gap-0.5 group-hover:text-white transition">
-                  <span>Report</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
-                </div>
-              </div>
-            </motion.div>
-
-            {/* FAMILY DIETARY CLEARANCE ROW */}
-            <motion.div variants={feedItemVariants} className="p-4 rounded-3xl bg-[#0c0c0e] border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#30D158]" />
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Family Safety Clearance</span>
-                </div>
-                <span className="text-[10px] text-zinc-500 font-mono">3 PROFILES</span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                {familyMembers.map(member => {
-                  const check = evaluateFamilySafety(selectedProduct, member)
-                  return (
-                    <motion.div 
-                      key={member.id}
-                      whileHover={{ scale: 1.02 }}
-                      className={`p-2.5 rounded-2xl border flex flex-col justify-between transition ${
-                        check.status === 'safe'
-                          ? 'bg-[#30D158]/[0.06] border-[#30D158]/25'
-                          : check.status === 'caution'
-                          ? 'bg-[#FF9F0A]/[0.06] border-[#FF9F0A]/25'
-                          : 'bg-[#FF453A]/[0.06] border-[#FF453A]/25'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="w-5 h-5 rounded-full bg-zinc-800 text-[9px] font-bold text-zinc-300 flex items-center justify-center">
-                          {member.initials}
-                        </span>
-                        <span className={`w-1.5 h-1.5 rounded-full ${
-                          check.status === 'safe' ? 'bg-[#30D158]' : check.status === 'caution' ? 'bg-[#FF9F0A]' : 'bg-[#FF453A]'
-                        }`} />
-                      </div>
-                      <div className="mt-1.5">
-                        <div className="text-[11px] font-semibold text-white truncate">{member.name}</div>
-                        <div className="text-[9px] text-zinc-400 truncate">{check.label}</div>
-                      </div>
-                    </motion.div>
-                  )
-                })}
-              </div>
-            </motion.div>
-
-            {/* THREE ESSENTIAL BIOMARKER TILES */}
-            <motion.div variants={feedItemVariants} className="grid grid-cols-3 gap-2">
-              <div className="p-3.5 rounded-2xl bg-[#0c0c0e] border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] flex flex-col justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Sugar Density</span>
-                <div className="my-1">
-                  <span className={`text-base font-semibold font-mono ${selectedProduct.perServing.sugar > 10 ? 'text-[#FF453A]' : 'text-white'}`}>
-                    {selectedProduct.perServing.sugar}g
-                  </span>
-                </div>
-                <span className="text-[9px] text-zinc-500 font-medium">Per serving</span>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-[#0c0c0e] border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] flex flex-col justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Processing</span>
-                <div className="my-1">
-                  <span className={`text-base font-semibold font-mono ${selectedProduct.novaLevel >= 4 ? 'text-[#FF453A]' : 'text-[#30D158]'}`}>
-                    NOVA {selectedProduct.novaLevel}
-                  </span>
-                </div>
-                <span className="text-[9px] text-zinc-500 font-medium">Industrial scale</span>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-[#0c0c0e] border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] flex flex-col justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Additives</span>
-                <div className="my-1">
-                  <span className="text-base font-semibold font-mono text-white">
-                    {selectedProduct.additives.length}
-                  </span>
-                </div>
-                <span className="text-[9px] text-zinc-500 font-medium">Synthetics</span>
-              </div>
-            </motion.div>
-
-            {/* VERIFIED FOOD CATALOG & SPOTLIGHT SEARCH */}
-            <motion.div variants={feedItemVariants} className="space-y-2.5">
-              <div className="flex items-center justify-between px-1">
-                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Verified Clinical Database</h4>
-                <span className="text-[10px] text-zinc-500 font-mono">{filteredCatalog.length} PROFILED</span>
-              </div>
-
-              {/* Spotlight Search Input */}
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search food, ingredients, E-numbers..."
-                  className="w-full bg-[#0c0c0e] border border-white/[0.08] rounded-2xl py-2 pl-9 pr-8 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/25 transition font-normal"
-                />
-                {searchQuery && (
-                  <button 
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {/* Catalog Grid with Micro-Interactions */}
-              <div className="grid grid-cols-2 gap-2">
-                {filteredCatalog.map(item => (
-                  <motion.div
-                    key={item.id}
-                    whileHover={{ scale: 1.015 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => {
-                      acoustics.tap()
-                      setSelectedProduct(item)
-                      setIsDetailSheetOpen(true)
-                    }}
-                    className={`p-3.5 rounded-2xl border text-left cursor-pointer transition flex flex-col justify-between ${
-                      selectedProduct.id === item.id 
-                        ? 'bg-[#141416] border-white/20 shadow-md' 
-                        : 'bg-[#0c0c0e] border-white/[0.07] hover:border-white/15'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{item.brand}</span>
-                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold ${
-                        item.score >= 75 ? 'bg-[#30D158]/15 text-[#30D158]' : item.score >= 45 ? 'bg-[#FF9F0A]/15 text-[#FF9F0A]' : 'bg-[#FF453A]/15 text-[#FF453A]'
-                      }`}>
-                        {item.score}/100
-                      </span>
-                    </div>
-
-                    <div>
-                      <h5 className="text-xs font-semibold text-white truncate">{item.name}</h5>
-                      <p className="text-[10px] text-zinc-500 mt-0.5">{item.category}</p>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            </motion.div>
-
-          </motion.div>
-        )}
-
-        {/* ================================================================== */}
-        {/* TAB 2: LENS (NATIVE CAMERA EXPERIENCE WITH MOTION LASER SWEEP) */}
-        {/* ================================================================== */}
-        {activeTab === 'scan' && (
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.98 }} 
-            animate={{ opacity: 1, scale: 1 }} 
-            transition={{ duration: 0.25 }}
-            className="space-y-4"
-          >
-            <div className="relative aspect-[3/4] w-full rounded-3xl bg-[#0a0a0c] border border-white/[0.08] overflow-hidden flex flex-col items-center justify-between p-6">
-              
-              {/* Real Video Stream */}
-              {cameraActive && (
-                <video 
-                  ref={videoRef} 
-                  autoPlay 
-                  playsInline 
-                  muted 
-                  className="absolute inset-0 w-full h-full object-cover" 
-                />
-              )}
-
-              {/* Continuous Laser Sweep Motion */}
-              <motion.div 
-                animate={{ y: [-140, 140, -140] }}
-                transition={{ duration: 3.0, repeat: Infinity, ease: 'easeInOut' }}
-                className="absolute inset-x-4 top-1/2 h-[2px] bg-gradient-to-r from-transparent via-[#30D158] to-transparent shadow-[0_0_12px_#30D158] pointer-events-none z-10" 
-              />
-
-              {/* Minimalist Apple Camera Reticle Corners */}
-              <div className="absolute top-6 left-6 w-6 h-6 border-t-2 border-l-2 border-white/80 rounded-tl-lg pointer-events-none z-20" />
-              <div className="absolute top-6 right-6 w-6 h-6 border-t-2 border-r-2 border-white/80 rounded-tr-lg pointer-events-none z-20" />
-              <div className="absolute bottom-6 left-6 w-6 h-6 border-b-2 border-l-2 border-white/80 rounded-bl-lg pointer-events-none z-20" />
-              <div className="absolute bottom-6 right-6 w-6 h-6 border-b-2 border-r-2 border-white/80 rounded-br-lg pointer-events-none z-20" />
-
-              {/* Top Viewfinder Controls */}
-              <div className="flex items-center justify-between w-full z-20">
-                <span className="text-[11px] font-medium text-zinc-300 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-white/10 flex items-center gap-1.5">
-                  <span className={`w-1.5 h-1.5 rounded-full ${cameraActive ? 'bg-[#30D158] animate-ping' : 'bg-zinc-500'}`} />
-                  <span>{cameraActive ? 'Live Optical Stream' : 'Optical Viewfinder'}</span>
-                </span>
-                
-                <motion.button
-                  whileTap={{ scale: 0.92 }}
-                  onClick={() => {
-                    acoustics.tap()
-                    if (cameraActive) {
-                      stopCamera()
-                    } else {
-                      startCamera()
-                    }
-                  }}
-                  className="text-[11px] font-medium text-zinc-300 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-white/10 hover:border-white/25 transition"
-                >
-                  {cameraActive ? 'Disable Lens' : 'Enable Camera'}
-                </motion.button>
-              </div>
-
-              {/* Detected Item Card with Apple Spring Motion */}
-              <AnimatePresence>
-                {detectedItem && (
-                  <motion.div
-                    initial={{ y: -20, opacity: 0, scale: 0.95 }}
-                    animate={{ y: 0, opacity: 1, scale: 1 }}
-                    exit={{ y: -20, opacity: 0, scale: 0.95 }}
-                    transition={{ type: 'spring', damping: 24, stiffness: 300 }}
-                    onClick={() => {
-                      acoustics.tap()
-                      setSelectedProduct(detectedItem)
-                      setIsDetailSheetOpen(true)
-                    }}
-                    className="z-30 p-3.5 rounded-2xl bg-black/85 backdrop-blur-2xl border border-white/20 shadow-2xl flex items-center justify-between gap-3 w-full cursor-pointer active:scale-[0.99] transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <MotionHealthRing score={detectedItem.score} size={42} strokeWidth={4} />
-                      <div>
-                        <div className="text-xs font-semibold text-white">{detectedItem.name}</div>
-                        <div className="text-[10px] text-zinc-400">{detectedItem.brand} • Tap to view clinical report</div>
-                      </div>
-                    </div>
-
-                    <ChevronRight className="w-4 h-4 text-zinc-400" />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {!detectedItem && (
-                <div className="text-center space-y-1 z-20 bg-black/50 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-white/10">
-                  <p className="text-xs font-semibold text-white">Center Food Label or Barcode</p>
-                  <p className="text-[10px] text-zinc-400 max-w-[200px] mx-auto">
-                    Instant chemical OCR analysis across ingredients and E-numbers.
-                  </p>
-                </div>
-              )}
-
-              {/* Shutter Bar with Spring Micro-Interactions */}
-              <div className="flex items-center justify-around w-full z-20">
-                <motion.button
-                  whileTap={{ scale: 0.92 }}
-                  onClick={() => {
-                    acoustics.tap()
-                    fileInputRef.current?.click()
-                  }}
-                  className="px-3.5 py-2 rounded-full bg-zinc-900/80 backdrop-blur-md text-xs font-medium text-zinc-200 border border-white/10 transition flex items-center gap-1.5"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Upload</span>
-                </motion.button>
-
-                {/* Tactile Shutter */}
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.88 }}
-                  onClick={() => triggerScan('lotte-choco-pie')}
-                  className="w-16 h-16 rounded-full border-2 border-white flex items-center justify-center p-1 transition shadow-xl shadow-white/5"
-                >
-                  <div className="w-full h-full rounded-full bg-white active:bg-zinc-300 transition" />
-                </motion.button>
-
-                <motion.button
-                  whileTap={{ scale: 0.92 }}
-                  onClick={() => triggerScan('amul-dark-chocolate')}
-                  className="px-3.5 py-2 rounded-full bg-zinc-900/80 backdrop-blur-md text-xs font-medium text-zinc-200 border border-white/10 transition flex items-center gap-1.5"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Sample</span>
-                </motion.button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {/* ================================================================== */}
-        {/* TAB 3: PLATE (REAL SCANSAFE MEAL COMPOSER) */}
-        {/* ================================================================== */}
-        {activeTab === 'composer' && (
-          <motion.div 
-            initial={{ opacity: 0, y: 8 }} 
-            animate={{ opacity: 1, y: 0 }} 
-            transition={{ duration: 0.25 }}
-            className="space-y-4"
-          >
-            
-            {/* COMPOSER SUMMARY CARD */}
-            <div className="p-5 rounded-3xl bg-[#0c0c0e] border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Dietary Synthesis</span>
-                <h3 className="text-xl font-semibold text-white tracking-tight mt-0.5">Meal Composer</h3>
-                <p className="text-xs text-zinc-400 mt-0.5">Aggregates multiple foods into a composite glycemic score</p>
-              </div>
-
-              <MotionHealthRing score={mealAggregate.score} size={64} strokeWidth={6} />
-            </div>
-
-            {/* MEAL MACRO VITAL STRIP */}
-            <div className="grid grid-cols-3 gap-2">
-              <div className="p-3 rounded-2xl bg-[#0c0c0e] border border-white/[0.07] text-center">
-                <span className="text-[9px] font-semibold uppercase tracking-wider text-zinc-500">Total Energy</span>
-                <div className="text-sm font-semibold font-mono text-white mt-0.5">{mealAggregate.calories} kcal</div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-[#0c0c0e] border border-white/[0.07] text-center">
-                <span className="text-[9px] font-semibold uppercase tracking-wider text-zinc-500">Net Sugars</span>
-                <div className={`text-sm font-semibold font-mono mt-0.5 ${mealAggregate.sugar > 15 ? 'text-[#FF453A]' : 'text-white'}`}>
-                  {mealAggregate.sugar}g
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-[#0c0c0e] border border-white/[0.07] text-center">
-                <span className="text-[9px] font-semibold uppercase tracking-wider text-zinc-500">Protein</span>
-                <div className="text-sm font-semibold font-mono text-[#30D158] mt-0.5">{mealAggregate.protein}g</div>
-              </div>
-            </div>
-
-            {/* COMPOSED INGREDIENT LIST WITH SMOOTH STEPPERS */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between px-1">
-                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Plate Components ({composedItems.length})</h4>
-                <span className="text-[10px] text-zinc-500 font-mono">ADJUST GRAMS</span>
-              </div>
-
-              <AnimatePresence>
-                {composedItems.map(({ product, grams }, idx) => (
-                  <motion.div 
-                    key={product.id}
-                    layout
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9, x: -20 }}
-                    transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-                    className="p-3.5 rounded-2xl bg-[#0c0c0e] border border-white/[0.07] flex items-center justify-between"
-                  >
-                    <div>
-                      <h5 className="text-xs font-semibold text-white">{product.name}</h5>
-                      <p className="text-[10px] text-zinc-500">{product.brand} • Score: {product.score}/100</p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <motion.button
-                        whileTap={{ scale: 0.85 }}
-                        onClick={() => {
-                          acoustics.tap()
-                          setComposedItems(prev => prev.map((item, i) => i === idx ? { ...item, grams: Math.max(10, item.grams - 10) } : item))
-                        }}
-                        className="w-6 h-6 rounded-lg bg-zinc-900 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white"
-                      >
-                        <Minus className="w-3 h-3" />
-                      </motion.button>
-
-                      <span className="text-xs font-mono font-semibold text-white w-9 text-center">
-                        {grams}g
-                      </span>
-
-                      <motion.button
-                        whileTap={{ scale: 0.85 }}
-                        onClick={() => {
-                          acoustics.tap()
-                          setComposedItems(prev => prev.map((item, i) => i === idx ? { ...item, grams: item.grams + 10 } : item))
-                        }}
-                        className="w-6 h-6 rounded-lg bg-zinc-900 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </motion.button>
-
-                      <motion.button
-                        whileTap={{ scale: 0.85 }}
-                        onClick={() => {
-                          acoustics.tap()
-                          setComposedItems(prev => prev.filter((_, i) => i !== idx))
-                        }}
-                        className="p-1 rounded-lg text-zinc-600 hover:text-[#FF453A] ml-1 transition"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </motion.button>
-                    </div>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-            </div>
-
-            {/* ADD TO MEAL SELECTOR */}
-            <div className="pt-1">
-              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2 px-1">Add Another Product</h4>
-              <div className="grid grid-cols-2 gap-2">
-                {Object.values(REGISTRY).filter(p => !composedItems.some(c => c.product.id === p.id)).map(prod => (
-                  <motion.button
-                    key={prod.id}
-                    whileTap={{ scale: 0.97 }}
-                    onClick={() => {
-                      acoustics.tap()
-                      setComposedItems(prev => [...prev, { product: prod, grams: prod.servingGrams }])
-                    }}
-                    className="p-3 rounded-2xl bg-[#0c0c0e] border border-white/[0.06] flex items-center justify-between text-left hover:border-white/15 transition"
-                  >
-                    <div className="truncate pr-1">
-                      <div className="text-xs font-semibold text-white truncate">{prod.name}</div>
-                      <div className="text-[10px] text-zinc-500">{prod.brand} • {prod.score}/100</div>
-                    </div>
-                    <Plus className="w-4 h-4 text-[#30D158] shrink-0" />
-                  </motion.button>
-                ))}
-              </div>
-            </div>
-
-          </motion.div>
-        )}
-
-        {/* ================================================================== */}
-        {/* TAB 4: DIFF (REAL 4-STATE FACTUAL COMPARISON) */}
-        {/* ================================================================== */}
-        {activeTab === 'compare' && (
-          <motion.div 
-            initial={{ opacity: 0, y: 8 }} 
-            animate={{ opacity: 1, y: 0 }} 
-            transition={{ duration: 0.25 }}
-            className="space-y-4"
-          >
-            <div className="text-center space-y-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 flex items-center justify-center gap-1">
-                <GitCompare className="w-3 h-3 text-[#30D158]" />
-                <span>Head-to-Head Nutritional Clash</span>
-              </span>
-              <h2 className="text-xl font-semibold text-white tracking-tight">Per-100g Standardized Comparison</h2>
-              <p className="text-xs text-zinc-400">Strictly computed on identical reference mass without bias.</p>
-            </div>
-
-            {/* DUAL PRODUCT SPLIT */}
-            <div className="grid grid-cols-2 gap-2">
-              <div className="p-4 rounded-3xl bg-[#0c0c0e] border border-white/[0.08] flex flex-col justify-between">
-                <div>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{compareA.brand}</span>
-                  <h4 className="text-xs font-semibold text-white mt-0.5">{compareA.name}</h4>
-                </div>
-                <div className="my-3">
-                  <span className="text-2xl font-bold font-mono text-[#FF453A]">{compareA.score}</span>
-                  <span className="text-[10px] text-zinc-500 font-mono"> / 100</span>
-                </div>
-                <span className="text-[10px] text-zinc-500">{compareA.novaLabel}</span>
-              </div>
-
-              <div className="p-4 rounded-3xl bg-[#0c0c0e] border border-white/[0.08] flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{compareB.brand}</span>
-                  <span className="text-[9px] font-semibold uppercase tracking-wider text-[#30D158] bg-[#30D158]/15 px-1.5 py-0.5 rounded">WINNER</span>
-                </div>
-                <h4 className="text-xs font-semibold text-white mt-0.5">{compareB.name}</h4>
-                <div className="my-3">
-                  <span className="text-2xl font-bold font-mono text-[#30D158]">{compareB.score}</span>
-                  <span className="text-[10px] text-zinc-500 font-mono"> / 100</span>
-                </div>
-                <span className="text-[10px] text-zinc-500">{compareB.novaLabel}</span>
-              </div>
-            </div>
-
-            {/* METRIC VARIANCE BARS WITH EXPANSION SPRINGS */}
-            <div className="p-4 rounded-3xl bg-[#0c0c0e] border border-white/[0.08] space-y-3.5">
-              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Comparative Variance (Per 100g)</h4>
-
-              {/* Sugar */}
-              <div className="space-y-1">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-[#FF453A] font-mono">{compareA.per100g.sugar}g</span>
-                  <span className="text-zinc-500 font-normal">Sugar Load</span>
-                  <span className="text-[#30D158] font-mono">{compareB.per100g.sugar}g</span>
-                </div>
-                <div className="flex h-1.5 rounded-full overflow-hidden bg-zinc-800">
-                  <motion.div 
-                    initial={{ width: 0 }}
-                    animate={{ width: '68%' }}
-                    transition={{ duration: 0.8, ease: 'easeOut' }}
-                    className="bg-[#FF453A]" 
-                  />
-                  <motion.div 
-                    initial={{ width: 0 }}
-                    animate={{ width: '32%' }}
-                    transition={{ duration: 0.8, ease: 'easeOut' }}
-                    className="bg-[#30D158]" 
-                  />
-                </div>
-              </div>
-
-              {/* Fiber */}
-              <div className="space-y-1">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-zinc-400 font-mono">{compareA.per100g.fiber}g</span>
-                  <span className="text-zinc-500 font-normal">Dietary Fiber</span>
-                  <span className="text-[#30D158] font-mono">{compareB.per100g.fiber}g</span>
-                </div>
-                <div className="flex h-1.5 rounded-full overflow-hidden bg-zinc-800">
-                  <motion.div 
-                    initial={{ width: 0 }}
-                    animate={{ width: '15%' }}
-                    transition={{ duration: 0.8, ease: 'easeOut' }}
-                    className="bg-zinc-600" 
-                  />
-                  <motion.div 
-                    initial={{ width: 0 }}
-                    animate={{ width: '85%' }}
-                    transition={{ duration: 0.8, ease: 'easeOut' }}
-                    className="bg-[#30D158]" 
-                  />
-                </div>
-              </div>
-
-              {/* Synthetic Additives */}
-              <div className="flex justify-between text-xs font-semibold pt-1 border-t border-white/[0.06]">
-                <span className="text-[#FF453A] font-mono">{compareA.additives.length} Synthetics</span>
-                <span className="text-zinc-500 font-normal">Chemical Codes</span>
-                <span className="text-[#30D158] font-mono">{compareB.additives.length} Codes</span>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-[#30D158]/[0.08] border border-[#30D158]/20 text-xs text-zinc-300 leading-relaxed">
-                Verdict: <span className="font-semibold text-white">{compareB.name}</span> outperforms cleanly with 55% less simple sugars, 6x more soluble fiber, and complete absence of fractionated palm shortening.
-              </div>
-            </div>
-
-          </motion.div>
-        )}
-
-        {/* ================================================================== */}
-        {/* TAB 5: SHIELD (FAMILY PROFILES & INGREDIENT BLACKLIST) */}
-        {/* ================================================================== */}
-        {activeTab === 'family' && (
-          <motion.div 
-            initial={{ opacity: 0, y: 8 }} 
-            animate={{ opacity: 1, y: 0 }} 
-            transition={{ duration: 0.25 }}
-            className="space-y-4"
-          >
-            {/* USER TIER */}
-            <div className="p-4 rounded-3xl bg-[#0c0c0e] border border-white/[0.08] flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-zinc-800 border border-white/10 text-white font-semibold text-sm flex items-center justify-center">
-                  KP
-                </div>
-                <div>
-                  <h4 className="text-sm font-semibold text-white">Kirtan Patel</h4>
-                  <p className="text-xs text-zinc-500">ScanSafe Guardian Member</p>
-                </div>
-              </div>
-              <span className="text-[10px] font-mono font-medium text-[#30D158] bg-[#30D158]/10 px-2 py-0.5 rounded-full border border-[#30D158]/20">
-                ACTIVE
-              </span>
-            </div>
-
-            {/* FAMILY MEMBERS PROFILES */}
-            <div className="p-4 rounded-3xl bg-[#0c0c0e] border border-white/[0.08] space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Dietary Profiles ({familyMembers.length})</h4>
-                <span className="text-[10px] text-zinc-500 font-mono">AUTOMATIC SCREENING</span>
-              </div>
-
-              <div className="space-y-2">
-                {familyMembers.map(member => (
-                  <div key={member.id} className="p-3 rounded-2xl bg-[#141416] border border-white/[0.06] flex items-center justify-between">
-                    <div>
-                      <div className="text-xs font-semibold text-white">
-                        {member.name} <span className="text-zinc-500 font-normal">({member.relation})</span>
-                      </div>
-                      <div className="text-[10px] text-zinc-400 mt-0.5">
-                        {member.allergies.length > 0 ? `Allergies: ${member.allergies.join(', ')}` : 'Zero registered allergies'}
-                        {member.conditions.length > 0 ? ` • ${member.conditions.join(', ')}` : ''}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* CUSTOM INGREDIENT BLACKLIST */}
-            <div className="p-4 rounded-3xl bg-[#0c0c0e] border border-white/[0.08] space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                  <Ban className="w-3.5 h-3.5 text-[#FF453A]" />
-                  <span>Personal Ingredient Blacklist</span>
-                </div>
-                <span className="text-[10px] text-zinc-500 font-mono">{blacklist.length} BANNED</span>
-              </div>
-
-              <form onSubmit={handleAddBlacklist} className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="e.g. Palm Oil, MSG, Tartrazine..."
-                  value={blacklistInput}
-                  onChange={(e) => setBlacklistInput(e.target.value)}
-                  className="flex-1 bg-black border border-white/10 focus:border-white/30 rounded-2xl py-2 px-3 text-xs text-white placeholder-zinc-500 outline-none transition"
-                />
-                <motion.button
-                  whileTap={{ scale: 0.92 }}
-                  type="submit"
-                  disabled={!blacklistInput.trim()}
-                  className="px-3 py-2 rounded-2xl bg-[#FF453A] text-white font-semibold text-xs disabled:opacity-40 transition"
-                >
-                  Ban
-                </motion.button>
-              </form>
-
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                <AnimatePresence>
-                  {blacklist.map((item, idx) => (
-                    <motion.span 
-                      key={item}
-                      initial={{ scale: 0.8, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      exit={{ scale: 0.6, opacity: 0 }}
-                      className="px-2.5 py-1 rounded-full bg-[#FF453A]/10 border border-[#FF453A]/25 text-[#FF453A] text-[11px] font-medium flex items-center gap-1.5"
-                    >
-                      <span>{item}</span>
-                      <button 
-                        onClick={() => setBlacklist(prev => prev.filter((_, i) => i !== idx))}
-                        className="hover:opacity-75"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </motion.span>
-                  ))}
-                </AnimatePresence>
-              </div>
-            </div>
-
-          </motion.div>
-        )}
-
-      </div>
-
-      {/* ==================================================================== */}
-      {/* NATIVE SYSTEM TAB BAR (WITH GLIDING SPRING PILL INDICATOR) */}
-      {/* ==================================================================== */}
-      <nav className="absolute bottom-0 inset-x-0 h-18 border-t border-white/[0.06] bg-[#000000]/85 backdrop-blur-3xl px-3 flex items-center justify-around z-30">
-        
-        {/* Today Tab */}
-        <motion.button
-          whileTap={{ scale: 0.88 }}
-          onClick={() => {
-            acoustics.tap()
-            setActiveTab('today')
-          }}
-          className={`relative flex flex-col items-center gap-1 py-1 px-3 transition ${activeTab === 'today' ? 'text-[#30D158]' : 'text-zinc-500 hover:text-zinc-300'}`}
-        >
-          {activeTab === 'today' && (
-            <motion.div 
-              layoutId="activeTabGlow"
-              className="absolute -top-1 w-6 h-0.5 bg-[#30D158] rounded-full shadow-[0_0_8px_#30D158]"
-              transition={{ type: 'spring', damping: 26, stiffness: 350 }}
-            />
-          )}
-          <Home className="w-4 h-4" />
-          <span className="text-[10px] font-medium">Today</span>
-        </motion.button>
-
-        {/* Composer Tab */}
-        <motion.button
-          whileTap={{ scale: 0.88 }}
-          onClick={() => {
-            acoustics.tap()
-            setActiveTab('composer')
-          }}
-          className={`relative flex flex-col items-center gap-1 py-1 px-3 transition ${activeTab === 'composer' ? 'text-[#30D158]' : 'text-zinc-500 hover:text-zinc-300'}`}
-        >
-          {activeTab === 'composer' && (
-            <motion.div 
-              layoutId="activeTabGlow"
-              className="absolute -top-1 w-6 h-0.5 bg-[#30D158] rounded-full shadow-[0_0_8px_#30D158]"
-              transition={{ type: 'spring', damping: 26, stiffness: 350 }}
-            />
-          )}
-          <UtensilsCrossed className="w-4 h-4" />
-          <span className="text-[10px] font-medium">Composer</span>
-        </motion.button>
-
-        {/* Center Prominent Optical Scanner Trigger */}
-        <motion.button
-          whileHover={{ scale: 1.06 }}
-          whileTap={{ scale: 0.88 }}
-          onClick={() => {
-            acoustics.tap()
-            triggerScan('lotte-choco-pie')
-          }}
-          className="relative -mt-5 w-12 h-12 rounded-full bg-[#30D158] text-black flex items-center justify-center shadow-lg shadow-[#30D158]/20 transition"
-        >
-          <Camera className="w-5 h-5 stroke-[2.2]" />
-        </motion.button>
-
-        {/* Compare Tab */}
-        <motion.button
-          whileTap={{ scale: 0.88 }}
-          onClick={() => {
-            acoustics.tap()
-            setActiveTab('compare')
-          }}
-          className={`relative flex flex-col items-center gap-1 py-1 px-3 transition ${activeTab === 'compare' ? 'text-[#30D158]' : 'text-zinc-500 hover:text-zinc-300'}`}
-        >
-          {activeTab === 'compare' && (
-            <motion.div 
-              layoutId="activeTabGlow"
-              className="absolute -top-1 w-6 h-0.5 bg-[#30D158] rounded-full shadow-[0_0_8px_#30D158]"
-              transition={{ type: 'spring', damping: 26, stiffness: 350 }}
-            />
-          )}
-          <GitCompare className="w-4 h-4" />
-          <span className="text-[10px] font-medium">Compare</span>
-        </motion.button>
-
-        {/* Shield Tab */}
-        <motion.button
-          whileTap={{ scale: 0.88 }}
-          onClick={() => {
-            acoustics.tap()
-            setActiveTab('family')
-          }}
-          className={`relative flex flex-col items-center gap-1 py-1 px-3 transition ${activeTab === 'family' ? 'text-[#30D158]' : 'text-zinc-500 hover:text-zinc-300'}`}
-        >
-          {activeTab === 'family' && (
-            <motion.div 
-              layoutId="activeTabGlow"
-              className="absolute -top-1 w-6 h-0.5 bg-[#30D158] rounded-full shadow-[0_0_8px_#30D158]"
-              transition={{ type: 'spring', damping: 26, stiffness: 350 }}
-            />
-          )}
-          <Shield className="w-4 h-4" />
-          <span className="text-[10px] font-medium">Shield</span>
-        </motion.button>
-
-      </nav>
-
-      {/* ==================================================================== */}
-      {/* DRAGGABLE CLINICAL INSPECTION SHEET (APPLE MAPS STYLE SHEET) */}
-      {/* ==================================================================== */}
+      {/* TOP-DOCKED TOAST (never overlaps bottom input buttons) */}
       <AnimatePresence>
-        {isDetailSheetOpen && (
-          <>
-            {/* Backdrop Dimmer */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => {
-                acoustics.tap()
-                setIsDetailSheetOpen(false)
-                if (isSpeaking) stopSpeech()
-              }}
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm z-40"
-            />
+        {toastMsg && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="pointer-events-auto absolute top-[66px] inset-x-4 z-40 mx-auto max-w-fit rounded-full border border-[#10B981]/50 bg-[#071710]/95 backdrop-blur-xl px-4 py-2 text-xs font-bold text-white shadow-2xl flex items-center gap-2"
+          >
+            <Check className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+            <span>{toastMsg}</span>
+            <button type="button" onClick={() => setToastMsg(null)} className="text-[#9BB8AA] hover:text-white cursor-pointer">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-            {/* Gesture-Draggable Sheet */}
-            <motion.div
-              drag="y"
-              dragConstraints={{ top: 0 }}
-              dragElastic={{ top: 0, bottom: 0.3 }}
-              onDragEnd={(_, info) => {
-                if (info.offset.y > 110 || info.velocity.y > 350) {
-                  acoustics.tap()
-                  setIsDetailSheetOpen(false)
-                  if (isSpeaking) stopSpeech()
-                }
-              }}
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-              className="absolute inset-x-0 bottom-0 top-8 z-50 bg-[#0c0c0e] border-t border-white/[0.12] rounded-t-[36px] flex flex-col shadow-2xl overflow-hidden"
-            >
-              {/* Elastic Grabber Bar */}
-              <div className="pt-3 pb-2 px-5 flex items-center justify-between border-b border-white/[0.06] cursor-grab active:cursor-grabbing">
-                <div className="w-8 h-1 rounded-full bg-zinc-700 mx-auto" />
-                <button 
-                  onClick={() => {
-                    acoustics.tap()
-                    setIsDetailSheetOpen(false)
-                    if (isSpeaking) stopSpeech()
-                  }}
-                  className="w-7 h-7 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
+      {/* INGREDIENT TAP BOTTOM SHEET */}
+      <IngredientSheetModal
+        ingredientName={selectedIngredientModal}
+        onClose={() => setSelectedIngredientModal(null)}
+        familyMembers={familyMembers}
+        activePrefs={scanDietPrefs}
+        isLight={isLightTheme}
+      />
 
-              {/* Sheet Content Body */}
-              <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                
-                {/* Product Header */}
-                <div className="flex items-start justify-between">
-                  <div>
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{selectedProduct.brand}</span>
-                    <h3 className="text-xl font-semibold text-white tracking-tight mt-0.5">{selectedProduct.name}</h3>
-                    <p className="text-xs text-zinc-400">{selectedProduct.category} • Reference: {selectedProduct.servingSize}</p>
-                  </div>
+      {/* MAIN SCROLLABLE VIEW */}
+      <main ref={mainScrollRef} className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-4 space-y-4">
+        {activeTab === 'home' && (
+          <AppHomePanel
+            userName={displayUserName}
+            isSignedIn={Boolean(user)}
+            planLabel={displayPlanLabel}
+            creditsCount={displayCredits}
+            isDemoMode={isDemoMode}
+            onToggleDemoMode={handleToggleDemoMode}
+            familyMembers={familyMembers}
+            recentProducts={recentProducts}
+            nutritionLogs={nutritionLogs}
+            isRunningSample={isScanning}
+            isLight={isLightTheme}
+            onTrySampleDemo={runGuestSampleAnalyze}
+            onTap={() => audio.tap()}
+            onLaunchScanner={() => {
+              setActiveTab('scan')
+              setShowReportView(false)
+            }}
+            onOpenFamilyVault={() => setActiveTab('vault')}
+            onInspectProduct={(id) => {
+              setActiveProductId(id)
+              setEditedIngredientsText((liveRegistry[id]?.ingredients || []).map((i) => i.name).join(', '))
+              setShowReportView(true)
+              setActiveTab('scan')
+            }}
+            onLaunchGuardianWithGoal={(g, c, cur, b) => {
+              setAgentGoal(g)
+              setAgentConstraints(c)
+              setAgentCurrency(cur)
+              setAgentBudget(b)
+              setActiveTab('guardian')
+            }}
+          />
+        )}
 
-                  <MotionHealthRing score={selectedProduct.score} size={64} strokeWidth={6} />
-                </div>
-
-                {/* Instant Delivery Order Link */}
-                {selectedProduct.quickCommerce?.blinkitUrl && (
-                  <motion.a
-                    whileTap={{ scale: 0.97 }}
-                    href={selectedProduct.quickCommerce.blinkitUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="py-2.5 px-3.5 rounded-2xl bg-amber-400 text-black text-xs font-semibold flex items-center justify-center gap-1.5 shadow-md transition"
-                  >
-                    <ShoppingCart className="w-3.5 h-3.5" />
-                    <span>Order Healthier Alternative on Blinkit (10m)</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </motion.a>
-                )}
-
-                {/* Audio Listen & Social Expose Buttons */}
-                <div className="flex gap-2">
-                  <motion.button
-                    whileTap={{ scale: 0.96 }}
-                    onClick={toggleSpeech}
-                    className={`flex-1 py-2.5 px-3 rounded-2xl border text-xs font-medium flex items-center justify-center gap-2 transition ${
-                      isSpeaking 
-                        ? 'bg-[#30D158] text-black border-[#30D158]' 
-                        : 'bg-zinc-900 hover:bg-zinc-800 text-white border-white/10'
+        {activeTab === 'scan' && (
+          <div className="space-y-4">
+            {/* TOP PRODUCT RAIL */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setShowReportView(false)}
+                className={`rounded-full px-3 py-1.5 text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                  !showReportView ? 'bg-[#059669] text-white' : `${cardBg} border text-[#10B981]`
+                }`}
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>+ New Scan</span>
+              </button>
+              {recentProducts.slice(0, 6).map((item) => {
+                const selected = showReportView && activeProductId === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveProductId(item.id)
+                      setEditedIngredientsText(item.ingredients.map((i) => i.name).join(', '))
+                      setShowReportView(true)
+                      setReportTab('ingredients')
+                    }}
+                    className={`rounded-full px-3 py-1.5 text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer border ${
+                      selected ? 'bg-[#059669] border-[#10B981] text-white' : `${cardBg} ${headingText}`
                     }`}
                   >
-                    {isSpeaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-[#30D158]" />}
-                    <span>{isSpeaking ? (isLoadingAudio ? 'Preparing Voice...' : 'Stop Audio') : 'Audio Briefing'}</span>
-                  </motion.button>
+                    <span className="max-w-[90px] truncate">{item.name}</span>
+                    <span className="text-[9.5px] opacity-80">{item.score !== null ? item.score : '--'}</span>
+                  </button>
+                )
+              })}
+            </div>
 
-                  <motion.button
-                    whileTap={{ scale: 0.96 }}
-                    onClick={() => {
-                      acoustics.tap()
-                      setIsPosterOpen(true)
-                    }}
-                    className="py-2.5 px-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-medium text-white flex items-center gap-1.5 transition"
-                  >
-                    <FileText className="w-3.5 h-3.5 text-[#30D158]" />
-                    <span>Expose Poster</span>
-                  </motion.button>
-                </div>
-
-                {/* Clinical Verdict Banner */}
-                <div className={`p-4 rounded-3xl border ${
-                  selectedProduct.status === 'safe'
-                    ? 'bg-[#30D158]/[0.08] border-[#30D158]/25'
-                    : selectedProduct.status === 'caution'
-                    ? 'bg-[#FF9F0A]/[0.08] border-[#FF9F0A]/25'
-                    : 'bg-[#FF453A]/[0.08] border-[#FF453A]/25'
-                }`}>
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <span className={`w-2 h-2 rounded-full ${
-                      selectedProduct.status === 'safe' ? 'bg-[#30D158]' : selectedProduct.status === 'caution' ? 'bg-[#FF9F0A]' : 'bg-[#FF453A]'
-                    }`} />
-                    <span className="text-xs font-semibold uppercase tracking-wider">{selectedProduct.statusTitle}</span>
-                  </div>
-                  <p className="text-xs text-zinc-300 leading-relaxed font-normal">{selectedProduct.summary}</p>
-                </div>
-
-                {/* NUTRITION FACTS PANEL */}
-                <div className="p-4 rounded-3xl bg-black/40 border border-white/[0.06] space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <Table className="w-3.5 h-3.5 text-[#30D158]" />
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Nutrition Facts Panel</span>
-                    </div>
-
-                    {/* Basis Switcher */}
-                    <div className="flex p-0.5 rounded-xl bg-zinc-900 border border-white/10 text-[10px]">
-                      <button
-                        onClick={() => setNutritionBasis('serving')}
-                        className={`px-2.5 py-0.5 rounded-lg font-semibold transition ${nutritionBasis === 'serving' ? 'bg-[#30D158] text-black' : 'text-zinc-400'}`}
-                      >
-                        Serving
-                      </button>
-                      <button
-                        onClick={() => setNutritionBasis('100g')}
-                        className={`px-2.5 py-0.5 rounded-lg font-semibold transition ${nutritionBasis === '100g' ? 'bg-[#30D158] text-black' : 'text-zinc-400'}`}
-                      >
-                        Per 100g
-                      </button>
-                    </div>
-                  </div>
-
-                  {(() => {
-                    const data = nutritionBasis === 'serving' ? selectedProduct.perServing : selectedProduct.per100g
-                    return (
-                      <div className="space-y-1.5 text-xs">
-                        <div className="flex justify-between py-1 border-b border-white/[0.04]">
-                          <span className="font-semibold text-white">Calories</span>
-                          <span className="font-mono text-white">{data.calories} kcal</span>
-                        </div>
-                        <div className="flex justify-between py-1 border-b border-white/[0.04]">
-                          <span className="text-zinc-300">Total Fat</span>
-                          <span className="font-mono text-zinc-200">{data.fat}g</span>
-                        </div>
-                        <div className="flex justify-between py-1 border-b border-white/[0.04] pl-3">
-                          <span className="text-zinc-400">Saturated Fat</span>
-                          <span className="font-mono text-[#FF9F0A]">{data.satFat}g</span>
-                        </div>
-                        <div className="flex justify-between py-1 border-b border-white/[0.04]">
-                          <span className="text-zinc-300">Total Carbohydrate</span>
-                          <span className="font-mono text-zinc-200">{data.carbs}g</span>
-                        </div>
-                        <div className="flex justify-between py-1 border-b border-white/[0.04] pl-3">
-                          <span className="text-zinc-400">Total Sugars</span>
-                          <span className={`font-mono ${data.sugar > 10 ? 'text-[#FF453A] font-semibold' : 'text-zinc-200'}`}>{data.sugar}g</span>
-                        </div>
-                        <div className="flex justify-between py-1 border-b border-white/[0.04] pl-3">
-                          <span className="text-zinc-400">Added Sugars</span>
-                          <span className="font-mono text-[#FF453A] font-semibold">{data.addedSugar}g</span>
-                        </div>
-                        <div className="flex justify-between py-1 border-b border-white/[0.04]">
-                          <span className="text-zinc-300">Dietary Fiber</span>
-                          <span className="font-mono text-[#30D158] font-semibold">{data.fiber}g</span>
-                        </div>
-                        <div className="flex justify-between py-1">
-                          <span className="text-zinc-300">Protein</span>
-                          <span className="font-mono text-[#30D158] font-semibold">{data.protein}g</span>
-                        </div>
+            {showReportView && currentProduct ? (
+              <div className="space-y-4">
+                {/* VERDICT CARD (SEPARATING SAFETY STATUS & NUTRITION SCORE) */}
+                <div className={`rounded-[26px] border p-4.5 space-y-4 ${cardBg}`}>
+                  <div className="flex items-start gap-3.5">
+                    <AppScoreRing score={currentProduct.score} status={currentProduct.status} size={72} isLight={isLightTheme} />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`text-[10px] font-bold uppercase tracking-wider truncate ${subText}`}>
+                          {currentProduct.brand} · {currentProduct.novaLabel}
+                        </span>
+                        {currentProduct.scanId && user && (
+                          <a
+                            href={`/api/export-pdf?scanId=${encodeURIComponent(currentProduct.scanId)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded-full border border-[#10B981]/35 px-2.5 py-0.5 text-[10px] font-bold text-[#10B981] flex items-center gap-1 shrink-0"
+                          >
+                            <FileText className="w-3 h-3" /> PDF
+                          </a>
+                        )}
                       </div>
-                    )
-                  })()}
-                </div>
-
-                {/* BIOLOGICAL ORGAN IMPACT (REAL SCANSAFE CLINICAL METRICS) */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <Activity className="w-3.5 h-3.5 text-[#30D158]" />
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Biological Organ Impact</span>
-                    </div>
-                    <span className="text-[10px] text-zinc-500 font-mono">CLINICAL SCREENING</span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    {/* Cardiovascular */}
-                    <div className="p-3 rounded-2xl bg-black/40 border border-white/[0.06] space-y-1">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-                          <Heart className="w-3 h-3 text-[#FF453A]" />
-                          <span>Heart</span>
-                        </div>
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
-                          selectedProduct.organBiomarkers.cardiovascular.status === 'safe' ? 'text-[#30D158] bg-[#30D158]/10' : 'text-[#FF453A] bg-[#FF453A]/10'
-                        }`}>
-                          {selectedProduct.organBiomarkers.cardiovascular.score}/100
+                      <h2 className={`text-lg font-black leading-tight ${headingText}`}>{currentProduct.name}</h2>
+                      <div className="flex flex-wrap gap-1.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
+                            currentProduct.status === 'danger'
+                              ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                              : currentProduct.status === 'insufficient_evidence'
+                              ? 'border-slate-500/40 bg-slate-500/15 text-slate-300'
+                              : currentProduct.status === 'caution'
+                              ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                              : 'border-[#10B981]/40 bg-[#059669]/20 text-[#10B981]'
+                          }`}
+                        >
+                          {currentProduct.status === 'danger' ? <ShieldAlert className="w-3 h-3" /> : <ShieldCheck className="w-3 h-3" />}
+                          {currentProduct.statusTitle}
                         </span>
                       </div>
-                      <div className="text-[11px] font-semibold text-zinc-200">{selectedProduct.organBiomarkers.cardiovascular.headline}</div>
-                      <p className="text-[10px] text-zinc-400 leading-normal">{selectedProduct.organBiomarkers.cardiovascular.clinicalRationale}</p>
-                    </div>
-
-                    {/* Gastrointestinal */}
-                    <div className="p-3 rounded-2xl bg-black/40 border border-white/[0.06] space-y-1">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-                          <Dna className="w-3 h-3 text-indigo-400" />
-                          <span>Gut</span>
-                        </div>
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
-                          selectedProduct.organBiomarkers.gastrointestinal.status === 'safe' ? 'text-[#30D158] bg-[#30D158]/10' : 'text-[#FF453A] bg-[#FF453A]/10'
-                        }`}>
-                          {selectedProduct.organBiomarkers.gastrointestinal.score}/100
-                        </span>
-                      </div>
-                      <div className="text-[11px] font-semibold text-zinc-200">{selectedProduct.organBiomarkers.gastrointestinal.headline}</div>
-                      <p className="text-[10px] text-zinc-400 leading-normal">{selectedProduct.organBiomarkers.gastrointestinal.clinicalRationale}</p>
-                    </div>
-
-                    {/* Neurological */}
-                    <div className="p-3 rounded-2xl bg-black/40 border border-white/[0.06] space-y-1">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-                          <Brain className="w-3 h-3 text-purple-400" />
-                          <span>Brain</span>
-                        </div>
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
-                          selectedProduct.organBiomarkers.neurological.status === 'safe' ? 'text-[#30D158] bg-[#30D158]/10' : 'text-[#FF9F0A] bg-[#FF9F0A]/10'
-                        }`}>
-                          {selectedProduct.organBiomarkers.neurological.score}/100
-                        </span>
-                      </div>
-                      <div className="text-[11px] font-semibold text-zinc-200">{selectedProduct.organBiomarkers.neurological.headline}</div>
-                      <p className="text-[10px] text-zinc-400 leading-normal">{selectedProduct.organBiomarkers.neurological.clinicalRationale}</p>
-                    </div>
-
-                    {/* Metabolic / Hepatic */}
-                    <div className="p-3 rounded-2xl bg-black/40 border border-white/[0.06] space-y-1">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-                          <Flame className="w-3 h-3 text-amber-400" />
-                          <span>Metabolism</span>
-                        </div>
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
-                          selectedProduct.organBiomarkers.metabolic.status === 'safe' ? 'text-[#30D158] bg-[#30D158]/10' : 'text-[#FF453A] bg-[#FF453A]/10'
-                        }`}>
-                          {selectedProduct.organBiomarkers.metabolic.score}/100
-                        </span>
-                      </div>
-                      <div className="text-[11px] font-semibold text-zinc-200">{selectedProduct.organBiomarkers.metabolic.headline}</div>
-                      <p className="text-[10px] text-zinc-400 leading-normal">{selectedProduct.organBiomarkers.metabolic.clinicalRationale}</p>
                     </div>
                   </div>
-                </div>
 
-                {/* POST-INGESTION METABOLIC BODY TIMELINE */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-cyan-400" />
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Metabolic Body Timeline</span>
+                  {/* EXPLICIT SCORE UNAVAILABLE NOTICE */}
+                  {currentProduct.score === null && (
+                    <div className="rounded-2xl border border-amber-500/35 bg-amber-950/20 p-3 flex items-start gap-2 text-xs text-amber-200">
+                      <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-bold">Unable to calculate a reliable score.</div>
+                        <p className="text-[11px] opacity-90">
+                          {currentProduct.scoreUnavailableReason}
+                        </p>
+                      </div>
                     </div>
-                    <span className="text-[10px] text-zinc-500 font-mono">POST-INGESTION</span>
-                  </div>
+                  )}
 
-                  <div className="space-y-2 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-[1px] before:bg-white/10">
-                    {selectedProduct.metabolicTimeline.map((step, idx) => (
-                      <div key={idx} className="relative pl-7 p-3 rounded-2xl bg-black/40 border border-white/[0.06]">
-                        <div className="absolute left-2 top-3.5 w-2 h-2 rounded-full bg-[#30D158] border-2 border-[#0c0c0e]" />
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-mono font-semibold text-[#30D158] uppercase">{step.phase}</span>
-                          <span className="text-xs font-semibold text-white">{step.title}</span>
-                        </div>
-                        <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">{step.description}</p>
+                  {/* NULL-SAFE MACRO SNAPSHOT (NEVER SUBSTITUTES 0 FOR MISSING) */}
+                  <div className="grid grid-cols-4 gap-1.5 text-center">
+                    {[
+                      { label: 'Calories', val: formatNutrientMetric(currentProduct.nutrition.calories, '') },
+                      { label: 'Sugar', val: formatNutrientMetric(currentProduct.nutrition.sugar, 'g') },
+                      { label: 'Protein', val: formatNutrientMetric(currentProduct.nutrition.protein, 'g') },
+                      { label: 'Sodium', val: formatNutrientMetric(currentProduct.nutrition.sodium, 'mg') },
+                    ].map((m) => (
+                      <div key={m.label} className={`rounded-xl border px-1.5 py-2 ${isLightTheme ? 'bg-slate-50 border-slate-200' : 'bg-[#040B08]/65 border-white/10'}`}>
+                        <div className={`text-[9px] font-semibold ${subText}`}>{m.label}</div>
+                        <div className={`text-xs font-black tabular-nums mt-0.5 truncate ${headingText}`}>{m.val}</div>
                       </div>
                     ))}
                   </div>
+
+                  {/* PRODUCT IDENTITY CONFIRMATION CHECK */}
+                  <label className={`flex items-center gap-2 text-[11px] cursor-pointer ${subText}`}>
+                    <input
+                      type="checkbox"
+                      checked={confirmProductIdentity}
+                      onChange={(e) => setConfirmProductIdentity(e.target.checked)}
+                    />
+                    <span>I confirm the physical package matches &ldquo;{currentProduct.name}&rdquo;</span>
+                  </label>
+
+                  {/* FAMILY SHIELD PER-MEMBER DETERMINISTIC EVALUATIONS */}
+                  {familyEvaluations.length > 0 && (
+                    <div className={`rounded-2xl border p-3 space-y-1.5 ${isLightTheme ? 'bg-slate-50 border-slate-200' : 'bg-[#040B08]/65 border-white/10'}`}>
+                      <div className={`text-[10.5px] font-bold uppercase tracking-wider text-[#10B981]`}>
+                        Family Shield Deterministic Screen
+                      </div>
+                      {familyEvaluations.map((ev) => (
+                        <div key={ev.memberId} className="flex items-start justify-between gap-2 text-xs">
+                          <div className="min-w-0">
+                            <span className={`font-bold ${headingText}`}>{ev.memberName}: </span>
+                            <span className={`text-[11px] ${subText}`}>{ev.summary}</span>
+                          </div>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[9.5px] font-black shrink-0 ${
+                              ev.status === 'conflict_detected'
+                                ? 'bg-rose-500/20 text-rose-300'
+                                : ev.status === 'insufficient_evidence' || ev.status === 'needs_review'
+                                ? 'bg-amber-500/20 text-amber-300'
+                                : 'bg-emerald-500/20 text-emerald-300'
+                            }`}
+                          >
+                            {ev.status === 'conflict_detected'
+                              ? 'Conflict'
+                              : ev.status === 'insufficient_evidence'
+                              ? 'Incomplete'
+                              : ev.status === 'needs_review'
+                              ? 'Review'
+                              : 'No Conflict'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* ACTIONS */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isSpeaking) {
+                          stopSpeechPlayback(speechControllerRef.current)
+                          setIsSpeaking(false)
+                        } else {
+                          setIsSpeaking(true)
+                          startSpeechPlayback({
+                            controller: speechControllerRef.current,
+                            text: currentProduct.voiceBrief,
+                            lang: selectedLang,
+                            voice: 'Aoede',
+                            onLoadingChange: setIsLoadingAudio,
+                            onEnd: () => {
+                              setIsSpeaking(false)
+                              setIsLoadingAudio(false)
+                            },
+                            onError: () => {
+                              setIsSpeaking(false)
+                              setIsLoadingAudio(false)
+                            },
+                          })
+                        }
+                      }}
+                      className="rounded-xl bg-[#059669] hover:bg-[#10B981] py-2.5 px-3 text-xs font-black text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                      <span>{isLoadingAudio ? 'Loading…' : isSpeaking ? 'Stop Audio' : 'Speak Result'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSaveCurrent(currentProduct)}
+                      className={`rounded-xl border py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                        existingSavedEntry ? 'border-[#10B981] bg-[#059669]/20 text-[#10B981]' : `${cardBg} ${headingText}`
+                      }`}
+                    >
+                      {existingSavedEntry ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
+                      <span>{existingSavedEntry ? 'Saved' : 'Save Item'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleLogConsumed(currentProduct)}
+                      className={`rounded-xl border py-2 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${cardBg} ${headingText}`}
+                    >
+                      <Utensils className="w-3.5 h-3.5 text-[#10B981]" /> Log Consumed
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingExtracted((v) => !v)}
+                      className={`rounded-xl border py-2 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${cardBg} ${headingText}`}
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-[#10B981]" /> Edit Label Text
+                    </button>
+                  </div>
+
+                  {isEditingExtracted && (
+                    <div className="space-y-2 pt-2 border-t border-white/10">
+                      <textarea
+                        rows={2}
+                        value={editedIngredientsText}
+                        onChange={(e) => setEditedIngredientsText(e.target.value)}
+                        className="w-full rounded-xl border border-white/15 bg-black/50 p-2.5 text-xs text-white outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updatedIngs = editedIngredientsText
+                            .split(',')
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                            .map((name) => ({ name, status: 'SAFE' as const, note: 'Edited by user' }))
+                          const updated: AppProductRecord = {
+                            ...currentProduct,
+                            ingredients: updatedIngs,
+                            panelStatus: updatedIngs.length > 0 ? 'extracted' : 'missing',
+                          }
+                          setLiveRegistry((prev) => ({ ...prev, [updated.id]: updated }))
+                          setIsEditingExtracted(false)
+                          showToast('Updated ingredient list re-evaluated for Family Shield')
+                        }}
+                        className="rounded-xl bg-[#059669] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                      >
+                        Apply &amp; Re-Verify Family
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                {/* CHEMICAL ADDITIVES */}
-                {selectedProduct.additives.length > 0 && (
+                {/* BREAKDOWN TABS */}
+                <div className={`grid grid-cols-4 gap-1 rounded-2xl border p-1 ${cardBg}`}>
+                  {[
+                    { id: 'ingredients', label: 'Ingredients' },
+                    { id: 'nutrition', label: 'Nutrition' },
+                    { id: 'additives', label: `Additives (${currentProduct.additives.length})` },
+                    { id: 'swaps', label: `Swaps (${rankedSwaps.swaps.length})` },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setReportTab(t.id as ReportDetailTab)}
+                      className={`rounded-xl py-2 px-1 text-[10.5px] font-bold cursor-pointer truncate ${
+                        reportTab === t.id ? 'bg-[#059669] text-white' : subText
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {reportTab === 'ingredients' && (
                   <div className="space-y-2">
-                    <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Chemical Additives & E-Numbers</h4>
-                    <div className="space-y-1.5">
-                      {selectedProduct.additives.map((add, i) => (
-                        <div key={i} className="p-3 rounded-2xl bg-black/40 border border-white/[0.06] flex items-center justify-between">
-                          <div>
-                            <div className="text-xs font-semibold text-white">{add.name} <span className="text-zinc-500 font-mono">[{add.code}]</span></div>
-                            <div className="text-[10px] text-zinc-400">{add.mechanism}</div>
+                    <div className={`text-[11px] px-1 ${subText}`}>
+                      Tap any ingredient below for origin, aliases, and safety intelligence:
+                    </div>
+                    {currentProduct.ingredients.length === 0 ? (
+                      <div className={`rounded-2xl border p-4 text-xs ${cardBg} ${subText}`}>
+                        No ingredients were extracted from this label.
+                      </div>
+                    ) : (
+                      currentProduct.ingredients.map((ing, idx) => (
+                        <button
+                          key={`${ing.name}_${idx}`}
+                          type="button"
+                          onClick={() => setSelectedIngredientModal(ing.name)}
+                          className={`w-full rounded-2xl border p-3.5 flex items-start justify-between gap-2.5 text-left cursor-pointer hover:border-[#10B981] ${cardBg}`}
+                        >
+                          <div className="min-w-0">
+                            <div className={`text-xs font-bold ${headingText}`}>{ing.name}</div>
+                            <div className={`text-[11px] mt-0.5 ${subText}`}>{ing.note}</div>
                           </div>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            add.risk === 'low' ? 'text-[#30D158] bg-[#30D158]/15' : 'text-[#FF9F0A] bg-[#FF9F0A]/15'
-                          }`}>
-                            {add.risk} risk
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[9.5px] font-black shrink-0 ${
+                              ing.status === 'SAFE'
+                                ? 'bg-[#059669]/20 text-[#10B981]'
+                                : ing.status === 'CAUTION'
+                                ? 'bg-amber-500/20 text-amber-300'
+                                : 'bg-rose-500/20 text-rose-300'
+                            }`}
+                          >
+                            {ing.status}
                           </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {reportTab === 'nutrition' && (
+                  <div className={`rounded-[22px] border p-4 space-y-3 ${cardBg}`}>
+                    <div>
+                      <h4 className={`text-lg font-black uppercase ${headingText}`}>Nutrition Facts</h4>
+                      <p className={`text-[11px] ${subText}`}>
+                        Serving: {currentProduct.nutrition.servingLabel} · Basis: {currentProduct.nutrition.basis}
+                      </p>
+                    </div>
+                    <div className="divide-y divide-white/10 text-xs">
+                      {[
+                        {
+                          k: 'Calories',
+                          s: formatNutrientMetric(currentProduct.nutrition.calories, ' kcal'),
+                          p100: formatNutrientMetric(currentProduct.nutrition.caloriesPer100g, ' kcal'),
+                        },
+                        {
+                          k: 'Total Sugar',
+                          s: formatNutrientMetric(currentProduct.nutrition.sugar, 'g'),
+                          p100: formatNutrientMetric(currentProduct.nutrition.sugarPer100g, 'g'),
+                        },
+                        {
+                          k: 'Protein',
+                          s: formatNutrientMetric(currentProduct.nutrition.protein, 'g'),
+                          p100: formatNutrientMetric(currentProduct.nutrition.proteinPer100g, 'g'),
+                        },
+                        {
+                          k: 'Dietary Fiber',
+                          s: formatNutrientMetric(currentProduct.nutrition.fiber, 'g'),
+                          p100: formatNutrientMetric(currentProduct.nutrition.fiberPer100g, 'g'),
+                        },
+                        {
+                          k: 'Sodium',
+                          s: formatNutrientMetric(currentProduct.nutrition.sodium, 'mg'),
+                          p100: formatNutrientMetric(currentProduct.nutrition.sodiumPer100g, 'mg'),
+                        },
+                      ].map((row) => (
+                        <div key={row.k} className="py-2.5 flex items-center justify-between gap-2">
+                          <span className={`font-bold ${headingText}`}>{row.k}</span>
+                          <div className="text-right font-mono text-[11px]">
+                            <div className={headingText}>Serving: {row.s}</div>
+                            <div className={subText}>
+                              Per {currentProduct.nutrition.per100Unit}: {row.p100}
+                            </div>
+                          </div>
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
 
-                {/* RECOMMENDED CLEAN ALTERNATIVE */}
-                {selectedProduct.healthierAlternative && (
-                  <div className="p-4 rounded-3xl bg-[#30D158]/[0.08] border border-[#30D158]/20 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] uppercase font-semibold text-[#30D158] flex items-center gap-1">
-                        <Leaf className="w-3.5 h-3.5" /> Recommended Healthier Alternative
-                      </span>
-                      <span className="text-[10px] font-mono font-semibold text-[#30D158] bg-[#30D158]/20 px-2 py-0.5 rounded-full">
-                        +{selectedProduct.healthierAlternative.deltaScore} Pts
-                      </span>
-                    </div>
-                    <div className="text-sm font-semibold text-white">{selectedProduct.healthierAlternative.name}</div>
-                    <p className="text-xs text-zinc-300 font-normal">{selectedProduct.healthierAlternative.advantage}</p>
+                {reportTab === 'additives' && (
+                  <div className="space-y-2">
+                    {currentProduct.additives.length === 0 ? (
+                      <div className={`rounded-2xl border p-4 text-xs ${cardBg} ${subText}`}>
+                        No chemical additives or E-codes listed on visible packaging.
+                      </div>
+                    ) : (
+                      currentProduct.additives.map((ad, idx) => (
+                        <div key={`${ad.code}_${idx}`} className={`rounded-2xl border p-3.5 space-y-1 ${cardBg}`}>
+                          <div className="flex items-center justify-between">
+                            <span className={`text-xs font-black ${headingText}`}>
+                              {ad.code} — {ad.name}
+                            </span>
+                            <span className="rounded-full px-2 py-0.5 text-[9.5px] font-black bg-[#059669]/20 text-[#10B981]">
+                              {ad.risk}
+                            </span>
+                          </div>
+                          <p className={`text-[11px] ${subText}`}>{ad.note}</p>
+                        </div>
+                      ))
+                    )}
                   </div>
                 )}
 
-                <motion.button
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => {
-                    acoustics.tap()
-                    setIsDetailSheetOpen(false)
-                  }}
-                  className="w-full py-3.5 rounded-2xl bg-white text-black font-semibold text-xs transition"
-                >
-                  Done
-                </motion.button>
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* ==================================================================== */}
-      {/* SOCIAL EXPOSE POSTER MODAL (INSTAGRAM / WHATSAPP READY) */}
-      {/* ==================================================================== */}
-      <AnimatePresence>
-        {isPosterOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 z-50 bg-black/90 backdrop-blur-3xl flex flex-col items-center justify-center p-6 text-center"
-          >
-            <motion.div 
-              initial={{ scale: 0.92, y: 12 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.92, y: 12 }}
-              className="relative aspect-square w-full max-w-[320px] rounded-3xl bg-[#0e0e10] border border-white/20 p-5 flex flex-col justify-between shadow-2xl"
-            >
-              <div>
-                <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-3">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#FF453A]" />
-                    <span className="text-[10px] font-mono font-semibold uppercase text-zinc-400">ScanSafe Clinical Alert</span>
+                {reportTab === 'swaps' && (
+                  <div className="space-y-2.5">
+                    {rankedSwaps.swaps.length === 0 ? (
+                      <div className={`rounded-2xl border p-4 text-xs ${cardBg} ${subText}`}>
+                        {rankedSwaps.emptyReason || 'No verified alternative available matching your constraints.'}
+                      </div>
+                    ) : (
+                      rankedSwaps.swaps.map((sw) => (
+                        <div key={sw.id} className={`rounded-2xl border p-4 space-y-2 ${cardBg}`}>
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-[10px] font-bold uppercase text-[#10B981]">{sw.brand}</span>
+                              <h4 className={`text-sm font-black ${headingText}`}>{sw.name}</h4>
+                            </div>
+                            <span className="rounded-full bg-[#059669]/20 px-2.5 py-0.5 text-xs font-black text-[#10B981]">
+                              {sw.health_score}/100
+                            </span>
+                          </div>
+                          <p className={`text-xs ${subText}`}>{sw.why_better}</p>
+                          <div className={`text-[10.5px] ${subText}`}>
+                            ~₹{sw.estimated_price_inr} ({sw.pricePer100gInr} INR/100g) · Source: {sw.dataSource} ({sw.verifiedAt})
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
-                  <span className="text-xs font-mono font-bold text-[#FF453A]">{selectedProduct.score}/100</span>
+                )}
+              </div>
+            ) : (
+              /* VISION 2.0 CAPTURE & BARCODE FLOW */
+              <div className="space-y-4">
+                <div className={`rounded-2xl border p-3.5 space-y-2.5 ${cardBg}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <ScanBarcode className="w-5 h-5 text-[#10B981]" />
+                      <div>
+                        <div className={`text-xs font-bold ${headingText}`}>Barcode Lookup (0 Credits)</div>
+                        <div className={`text-[10.5px] ${subText}`}>Reviewed Catalog + Open Food Facts</div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowBarcodeDrawer((v) => !v)}
+                      className="rounded-xl bg-[#059669] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                    >
+                      {showBarcodeDrawer ? 'Close' : 'Enter Code'}
+                    </button>
+                  </div>
+
+                  {showBarcodeDrawer && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        runLiveBarcodeLookup(barcodeInput)
+                      }}
+                      className="flex gap-2 pt-2 border-t border-white/10"
+                    >
+                      <input
+                        type="text"
+                        value={barcodeInput}
+                        onChange={(e) => setBarcodeInput(e.target.value)}
+                        placeholder="EAN/UPC barcode (e.g. 5449000000996)"
+                        className={`flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${
+                          isLightTheme ? 'bg-slate-50 border-slate-200 text-slate-900' : 'bg-[#040B08] border-white/15 text-white'
+                        }`}
+                      />
+                      <button type="submit" className="rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-black text-white cursor-pointer">
+                        Lookup
+                      </button>
+                    </form>
+                  )}
                 </div>
-                
-                <h3 className="text-lg font-semibold text-white mt-1">{selectedProduct.name}</h3>
-                <p className="text-xs text-zinc-400 mt-0.5">{selectedProduct.statusTitle}</p>
-                
-                <div className="mt-4 p-3 rounded-2xl bg-[#FF453A]/15 border border-[#FF453A]/30 text-xs text-[#FF453A] font-medium leading-relaxed">
-                  Warning: Contains {selectedProduct.perServing.sugar}g refined sugar & fractionated industrial vegetable fats.
+
+                {scanError && (
+                  <div className="rounded-2xl border border-rose-500/40 bg-rose-950/25 p-3.5 text-xs text-rose-200 flex items-start justify-between gap-2">
+                    <span>{scanError}</span>
+                    <button type="button" onClick={() => setScanError(null)} className="cursor-pointer">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
+                <div className={`rounded-[26px] border p-5 space-y-4 ${cardBg}`}>
+                  {isScanning ? (
+                    <div className="py-8 space-y-3">
+                      <div className="flex items-center justify-center gap-2 text-[#10B981] font-black text-sm">
+                        <RefreshCw className="w-5 h-5 animate-spin" />
+                        <span>Running ScanSafe Vision 2.0 Pipeline</span>
+                      </div>
+                      <div className="space-y-1">
+                        {VISION_PIPELINE_STAGES.map((st) => (
+                          <div
+                            key={st.id}
+                            className={`text-[11px] flex items-center gap-2 ${
+                              st.id <= pipelineStep ? 'text-[#10B981] font-bold' : subText
+                            }`}
+                          >
+                            <span>{st.id < pipelineStep ? '✓' : st.id === pipelineStep ? '●' : '○'}</span>
+                            <span>
+                              {st.id}. {st.label}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="text-center space-y-1">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#059669]/15 border border-[#10B981]/35 px-2.5 py-0.5 text-[10px] font-bold text-[#10B981]">
+                          <ScanLine className="w-3 h-3" /> Front + Back Packaging OCR
+                        </span>
+                        <h3 className={`text-lg font-black ${headingText}`}>Scan Food Label</h3>
+                        <p className={`text-xs ${subText}`}>Supports English, Hindi &amp; Gujarati packaging labels</p>
+                      </div>
+
+                      {cameraActive ? (
+                        <div className="relative rounded-2xl overflow-hidden aspect-[4/3] bg-black flex items-end justify-center p-3">
+                          <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 w-full h-full object-cover" />
+                          <div className="relative z-10 flex gap-2">
+                            <button type="button" onClick={stopCamera} className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-bold text-white cursor-pointer">
+                              Cancel
+                            </button>
+                            <button type="button" onClick={captureCameraFrame} className="rounded-xl bg-[#059669] px-5 py-2 text-xs font-black text-white cursor-pointer">
+                              Capture
+                            </button>
+                          </div>
+                        </div>
+                      ) : frontPreviewUrl ? (
+                        <div className="space-y-3">
+                          <div className="relative rounded-2xl border border-[#10B981]/40 bg-black/50 aspect-[4/3] overflow-hidden flex items-center justify-center">
+                            <img src={frontPreviewUrl} alt="Ingredients panel preview" className="w-full h-full object-contain p-2" />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFrontPreviewUrl(null)
+                                setFrontQuality(null)
+                              }}
+                              className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/80 text-white flex items-center justify-center cursor-pointer"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          {/* IMAGE QUALITY GUIDANCE */}
+                          {frontQuality && (
+                            <div
+                              className={`rounded-xl border p-3 text-[11px] space-y-1 ${
+                                frontQuality.ok
+                                  ? 'border-[#10B981]/35 bg-[#059669]/10 text-[#D1FAE5]'
+                                  : 'border-amber-500/45 bg-amber-950/25 text-amber-200'
+                              }`}
+                            >
+                              <div className="font-bold">
+                                Image Clarity Score: {frontQuality.score}/100 ({frontQuality.width}×{frontQuality.height})
+                              </div>
+                              {frontQuality.guidance.map((g) => (
+                                <div key={g}>• {g}</div>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => backFileRef.current?.click()}
+                              className={`flex-1 rounded-xl border py-2.5 text-xs font-bold cursor-pointer ${cardBg} ${headingText}`}
+                            >
+                              {backPreviewUrl ? '✓ Front/Back Ready' : '+ Add Second Angle'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={runLiveVisionAnalyze}
+                              className="flex-1 rounded-xl bg-[#059669] hover:bg-[#10B981] py-2.5 text-xs font-black text-white cursor-pointer"
+                            >
+                              Analyze Label
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          <div
+                            onClick={() => frontFileRef.current?.click()}
+                            className="rounded-2xl border border-dashed border-[#10B981]/40 bg-[#040B08]/50 px-4 py-7 text-center space-y-3 cursor-pointer"
+                          >
+                            <Upload className="w-6 h-6 text-[#10B981] mx-auto" />
+                            <div>
+                              <div className="text-sm font-bold text-white">Upload Label Photo</div>
+                              <div className="text-[11px] text-[#9BB8AA]">Automatic quality, glare &amp; blur verification</div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleCameraStart()
+                              }}
+                              className="rounded-xl bg-[#059669] px-5 py-2 text-xs font-black text-white inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Camera className="w-3.5 h-3.5" /> Open Camera
+                            </button>
+                          </div>
+                          {cameraNotice && <p className="text-[11px] text-amber-300 text-center">{cameraNotice}</p>}
+                        </div>
+                      )}
+
+                      <div className="border-t border-white/10 pt-3 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className={`text-xs font-bold ${headingText}`}>Your Health Profile ({scanDietPrefs.length})</span>
+                          <button
+                            type="button"
+                            onClick={() => setShowAllDietFilters((v) => !v)}
+                            className="text-[11px] font-bold text-[#10B981] cursor-pointer"
+                          >
+                            {showAllDietFilters ? 'Done' : 'Edit All'}
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(showAllDietFilters ? SCAN_DIET_PROFILE_OPTIONS : SCAN_DIET_PROFILE_OPTIONS.slice(0, 4)).map((opt) => {
+                            const sel = scanDietPrefs.includes(opt.id)
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => toggleScanPref(opt.id)}
+                                className={`rounded-full border px-2.5 py-1 text-[10.5px] font-semibold cursor-pointer ${
+                                  sel
+                                    ? 'border-[#10B981] bg-[#059669]/20 text-[#10B981]'
+                                    : isLightTheme
+                                    ? 'border-slate-200 text-slate-600'
+                                    : 'border-white/10 text-[#9BB8AA]'
+                                }`}
+                              >
+                                {sel ? '✓ ' : ''}
+                                {opt.label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
-
-              <div className="pt-3 border-t border-white/10 flex items-center justify-between text-[10px] text-zinc-500 font-mono">
-                <span>scansafe.co.in</span>
-                <span>VERIFIED SPECTRAL OCR</span>
-              </div>
-            </motion.div>
-
-            <div className="mt-4 flex gap-2 w-full max-w-[320px]">
-              <motion.button
-                whileTap={{ scale: 0.95 }}
-                onClick={() => {
-                  acoustics.tap()
-                  if (navigator.share) {
-                    navigator.share({
-                      title: `ScanSafe Alert: ${selectedProduct.name}`,
-                      text: `Food Alert: ${selectedProduct.name} scored only ${selectedProduct.score}/100 on ScanSafe. High in refined sugars and palm fat.`,
-                      url: window.location.href
-                    }).catch(() => undefined)
-                  }
-                }}
-                className="flex-1 py-3 rounded-2xl bg-[#30D158] text-black font-semibold text-xs transition"
-              >
-                Share Report
-              </motion.button>
-              <motion.button
-                whileTap={{ scale: 0.95 }}
-                onClick={() => setIsPosterOpen(false)}
-                className="py-3 px-4 rounded-2xl bg-zinc-800 text-white font-semibold text-xs transition"
-              >
-                Close
-              </motion.button>
-            </div>
-          </motion.div>
+            )}
+          </div>
         )}
-      </AnimatePresence>
 
+        {activeTab === 'guardian' && (
+          <AppGuardianPanel
+            goal={agentGoal}
+            onGoalChange={setAgentGoal}
+            constraints={agentConstraints}
+            onSetConstraints={setAgentConstraints}
+            budget={agentBudget}
+            onBudgetChange={setAgentBudget}
+            currency={agentCurrency}
+            onCurrencyChange={setAgentCurrency}
+            isSignedIn={Boolean(user)}
+            accessToken={accessToken}
+            lang={selectedLang}
+            familyMembers={familyMembers}
+            activeProduct={currentProduct}
+            isLight={isLightTheme}
+            onNotify={showToast}
+            onTap={() => audio.tap()}
+          />
+        )}
+
+        {activeTab === 'compare' && (
+          <AppComparePanel
+            productRegistry={liveRegistry}
+            allProductIds={allRegistryIds}
+            familyMembers={familyMembers}
+            isSignedIn={Boolean(user)}
+            accessToken={accessToken}
+            isLight={isLightTheme}
+            onNotify={showToast}
+            onTap={() => audio.tap()}
+            onSelectInspect={(id) => {
+              setActiveProductId(id)
+              setShowReportView(true)
+              setActiveTab('scan')
+            }}
+          />
+        )}
+
+        {activeTab === 'vault' && (
+          <AppVaultPricingPanel
+            userEmail={user?.email || null}
+            userInitial={displayUserInitial}
+            planLabel={displayPlanLabel}
+            creditsCount={displayCredits}
+            isSignedIn={Boolean(user)}
+            savedProducts={savedProductsList}
+            historyProducts={recentProducts}
+            familyMembers={familyMembers}
+            onSaveFamilyMember={async (m) => {
+              const saved = await persistFamilyMember(user?.id, m)
+              setFamilyMembers((prev) => [...prev.filter((x) => x.id !== saved.id), saved])
+              showToast(`Saved ${saved.name} to Family Shield`)
+            }}
+            onDeleteFamilyMember={async (id) => {
+              await removeFamilyMember(user?.id, id)
+              setFamilyMembers((prev) => prev.filter((x) => x.id !== id))
+              showToast('Removed family member profile')
+            }}
+            onDeleteSavedProduct={handleDeleteSavedItem}
+            nutritionLogs={nutritionLogs}
+            shoppingList={shoppingList}
+            shoppingBudget={shoppingBudget}
+            onUpdateShoppingBudget={setShoppingBudget}
+            onAddShoppingItem={(item) => {
+              setShoppingList((prev) => {
+                const next = [item, ...prev]
+                try {
+                  localStorage.setItem('scansafe_shopping_list_local', JSON.stringify(next))
+                } catch {}
+                return next
+              })
+            }}
+            onToggleShoppingItem={(id) => {
+              setShoppingList((prev) => prev.map((it) => (it.id === id ? { ...it, purchased: !it.purchased } : it)))
+            }}
+            onDeleteShoppingItem={(id) => {
+              setShoppingList((prev) => prev.filter((it) => it.id !== id))
+            }}
+            selectedLang={selectedLang}
+            onSelectLang={(code) => {
+              setSelectedLang(code)
+              try {
+                localStorage.setItem('scansafe_lang', code)
+              } catch {}
+              showToast(`Language updated to ${APP_LANGUAGES.find((l) => l.code === code)?.label || code}`)
+            }}
+            isLight={isLightTheme}
+            onToggleTheme={() => setIsLightTheme((v) => !v)}
+            reducedMotion={reducedMotion}
+            onToggleReducedMotion={() => setReducedMotion((v) => !v)}
+            onInspectProduct={(id) => {
+              setActiveProductId(id)
+              setShowReportView(true)
+              setActiveTab('scan')
+            }}
+            onSignOut={async () => {
+              await supabase.auth.signOut().catch(() => {})
+              setUser(null)
+              setAccessToken(null)
+              setProfile(null)
+              showToast('Signed out')
+            }}
+            onNotify={showToast}
+            onTap={() => audio.tap()}
+          />
+        )}
+      </main>
+
+      {/* FIVE PRIMARY SCREENS BOTTOM DOCK */}
+      <footer className={`relative z-20 shrink-0 px-3 pb-3 pt-1.5 ${isLightTheme ? 'bg-[#F3FAF6]/95' : 'bg-[#040B08]/95'}`}>
+        <nav
+          className={`rounded-[24px] border p-1.5 grid grid-cols-5 gap-1 ${
+            isLightTheme ? 'bg-white border-slate-200 shadow-lg' : 'bg-[#071710]/95 border-[#D1FAE5]/12 shadow-[0_12px_36px_rgba(0,0,0,0.75)]'
+          }`}
+        >
+          {[
+            { id: 'home', label: 'Home', icon: Home },
+            { id: 'scan', label: 'Scan', icon: Camera },
+            { id: 'guardian', label: 'Guardian AI', icon: Bot },
+            { id: 'compare', label: 'Compare', icon: GitCompare },
+            { id: 'vault', label: 'Vault', icon: Bookmark },
+          ].map((tab) => {
+            const Icon = tab.icon
+            const active = activeTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  audio.tap()
+                  setActiveTab(tab.id as AppTab)
+                }}
+                className={`rounded-[18px] py-2 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${
+                  active
+                    ? 'bg-[#059669] text-white'
+                    : isLightTheme
+                    ? 'text-slate-500 hover:text-slate-900'
+                    : 'text-[#9BB8AA] hover:text-white'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span className="text-[9.5px] font-bold tracking-tight truncate">{tab.label}</span>
+              </button>
+            )
+          })}
+        </nav>
+      </footer>
     </div>
   )
 
-  // ==========================================================================
-  // VIEWPORT: IPHONE 16 PRO LUXURY NATURAL TITANIUM FRAME (DESKTOP)
-  // ==========================================================================
   return (
-    <div className="min-h-screen bg-[#050507] text-white flex flex-col items-center justify-center p-0 md:p-6 selection:bg-[#30D158] selection:text-black">
-      
-      {/* Top Floating Desktop Utility Bar */}
-      <div className="hidden md:flex items-center justify-between w-full max-w-sm mb-4 px-2">
-        <div className="flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-[#30D158] animate-ping" />
-          <span className="text-xs font-medium text-zinc-300">ScanSafe Motion Architecture</span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <motion.button
-            whileTap={{ scale: 0.94 }}
-            onClick={() => {
-              acoustics.tap()
-              setIsPhoneFrame(!isPhoneFrame)
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 border border-white/10 text-xs font-medium text-zinc-300 hover:text-white transition"
-          >
-            {isPhoneFrame ? <Maximize2 className="w-3.5 h-3.5" /> : <Smartphone className="w-3.5 h-3.5" />}
-            <span>{isPhoneFrame ? 'Fluid Full' : 'Device Frame'}</span>
-          </motion.button>
-
-          <a 
-            href="/"
-            className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-white/10 text-xs font-medium text-zinc-400 hover:text-white transition"
-          >
-            Website
-          </a>
-        </div>
+    <div
+      className={`bg-[#020604] text-white flex flex-col items-center ${
+        isPhoneFrame ? 'min-h-screen justify-center p-2 sm:p-5' : 'h-[100dvh] overflow-hidden p-0 sm:p-4'
+      }`}
+    >
+      <div className="hidden sm:flex mb-3 flex-wrap items-center justify-center gap-2 text-[11px] shrink-0">
+        <span className="rounded-full border border-[#10B981]/35 bg-[#071710] px-3 py-1 font-bold text-[#D1FAE5]">
+          ScanSafe 2.0 · Mobile Preview
+        </span>
+        <button
+          type="button"
+          onClick={() => setIsPhoneFrame(!isPhoneFrame)}
+          className="rounded-full border border-white/15 bg-[#071710] px-3 py-1 font-semibold text-[#D1FAE5] flex items-center gap-1.5 cursor-pointer"
+        >
+          {isPhoneFrame ? <Maximize2 className="w-3.5 h-3.5" /> : <Smartphone className="w-3.5 h-3.5" />}
+          <span>{isPhoneFrame ? 'Full Screen View' : 'Phone Frame View'}</span>
+        </button>
       </div>
-
-      {/* Frame Container */}
-      {isPhoneFrame ? (
-        <div className="relative w-full max-w-[392px] h-[844px] max-h-[96vh] rounded-[52px] border-[10px] border-[#222226] bg-black shadow-[0_24px_80px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden ring-1 ring-white/10">
-          
-          {/* Native iOS Status Bar with Dynamic Island Morphing */}
-          <div className="absolute top-2.5 inset-x-0 z-50 flex items-center justify-between px-6 pointer-events-none">
-            <span className="text-xs font-semibold text-zinc-200 font-mono w-10">9:41</span>
-            
-            {/* Morphing Dynamic Island */}
-            <motion.div 
-              layout
-              transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-              className={`rounded-full bg-black border border-white/15 flex items-center justify-between px-3 pointer-events-auto transition-all ${
-                islandState === 'scanning'
-                  ? 'h-7 w-48'
-                  : islandState === 'speaking'
-                  ? 'h-7 w-40'
-                  : islandState === 'detected'
-                  ? 'h-8 w-56'
-                  : 'h-6 w-24 justify-end pr-2.5'
-              }`}
-            >
-              {islandState === 'scanning' && (
-                <motion.div 
-                  initial={{ opacity: 0 }} 
-                  animate={{ opacity: 1 }} 
-                  className="flex items-center justify-between w-full text-[10px] font-mono text-[#30D158]"
-                >
-                  <span className="animate-pulse">SCANNING OCR</span>
-                  <div className="w-2 h-2 rounded-full bg-[#30D158] animate-ping" />
-                </motion.div>
-              )}
-
-              {islandState === 'speaking' && (
-                <motion.div 
-                  initial={{ opacity: 0 }} 
-                  animate={{ opacity: 1 }} 
-                  className="flex items-center justify-between w-full text-[10px] text-white"
-                >
-                  <span className="font-semibold text-zinc-300">Siri Audio</span>
-                  <div className="flex gap-0.5 items-center">
-                    <span className="w-0.5 h-3 bg-[#30D158] animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="w-0.5 h-4 bg-[#30D158] animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <span className="w-0.5 h-2 bg-[#30D158] animate-bounce" style={{ animationDelay: '300ms' }} />
-                  </div>
-                </motion.div>
-              )}
-
-              {islandState === 'detected' && (
-                <motion.div 
-                  initial={{ opacity: 0 }} 
-                  animate={{ opacity: 1 }} 
-                  onClick={() => setIsDetailSheetOpen(true)}
-                  className="flex items-center justify-between w-full cursor-pointer text-[10px]"
-                >
-                  <span className="font-semibold text-white truncate max-w-[120px]">{detectedItem?.name}</span>
-                  <span className="px-1.5 py-0.5 rounded font-mono font-bold bg-[#30D158] text-black">
-                    {detectedItem?.score} PTS
-                  </span>
-                </motion.div>
-              )}
-
-              {islandState === 'idle' && (
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500/80" />
-              )}
-            </motion.div>
-
-            <div className="flex items-center gap-1.5 text-zinc-200 text-[10px] font-semibold w-10 justify-end">
-              <span className="font-mono">5G</span>
-              <div className="w-4 h-2 rounded-xs border border-zinc-300 p-0.5 flex items-center">
-                <div className="w-full h-full bg-white rounded-2xs" />
-              </div>
-            </div>
-          </div>
-
-          <div className="flex-1 w-full h-full pt-8 flex flex-col overflow-hidden">
-            {viewportContent}
-          </div>
-
-          {/* iOS Home Indicator Bar */}
-          <div className="absolute bottom-1 inset-x-0 flex justify-center pointer-events-none z-50">
-            <div className="w-32 h-1 bg-white/20 rounded-full" />
-          </div>
-        </div>
-      ) : (
-        <div className="w-full h-screen max-w-md flex flex-col bg-black overflow-hidden shadow-2xl">
-          {viewportContent}
-        </div>
-      )}
-
+      {appShell}
     </div>
   )
 }

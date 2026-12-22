@@ -2,6 +2,10 @@
 
 # dependencies
 /node_modules
+**/node_modules
+mobile-app/.expo/
+mobile-app/dist/
+marketing_engine/assets/
 /.pnp
 .pnp.*
 .yarn/*
@@ -15,6 +19,7 @@
 
 # next.js
 /.next/
+/.next-3001/
 /out/
 
 # production
@@ -38,6 +43,10 @@ yarn-error.log*
 # scratch and local test utilities
 scratch/
 out_ads/
+.secrets/
+marketing_engine/temp/
+marketing_engine/output/
+marketing_engine/logs/
 *.mp3
 *.wav
 

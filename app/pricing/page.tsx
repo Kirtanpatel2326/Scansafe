@@ -10,7 +10,7 @@ import {
   getIndiaPlansByCycle,
   getInternationalPlansByCycle,
   getScanPack,
-  convertUsdToLocalCurrency,
+  resolveCanonicalPackPrice,
   CurrencyConfig,
   SCAN_PACKS,
   LIVE_PAYMENTS_ENABLED
@@ -72,6 +72,7 @@ export default function PricingPage() {
               symbol: data.symbol,
               rateFromUsd: data.rateFromUsd,
               zeroDecimal: Boolean(data.zeroDecimal),
+              roundTo: typeof data.roundTo === 'number' ? data.roundTo : undefined,
               countryName: data.countryName || 'International'
             })
           }
@@ -269,25 +270,25 @@ export default function PricingPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center">
-        <RefreshCw className="w-8 h-8 text-emerald-400 animate-spin" />
+        <RefreshCw className="w-8 h-8 text-[#10B981] animate-spin" />
         <span className="text-zinc-500 text-sm mt-3">Loading membership options...</span>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-black text-white selection:bg-emerald-500 selection:text-black">
+    <div className="min-h-screen bg-black text-white selection:bg-[#059669] selection:text-white">
       <Header />
 
       <main className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 flex flex-col items-center">
         {isSuccess ? (
           /* Checkout Success Feedback */
           <div className="text-center py-20 max-w-md border border-zinc-850 rounded-2xl bg-zinc-900/10 p-8 shadow-xl shadow-emerald-500/5">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mx-auto mb-6">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#059669]/15 text-[#10B981] border border-emerald-500/20 mx-auto mb-6">
               <ShieldCheck className="w-8 h-8 animate-pulse" />
             </div>
             <h2 className="text-3xl font-black text-white">Upgrade Successful!</h2>
-            <p className="text-emerald-400 font-bold mt-2 flex items-center gap-1.5 justify-center text-sm">
+            <p className="text-[#10B981] font-bold mt-2 flex items-center gap-1.5 justify-center text-sm">
               <Star className="w-4 h-4 fill-emerald-400" /> Welcome to ScanSafe Pro
             </p>
             <p className="text-zinc-400 text-sm mt-4 leading-relaxed">
@@ -301,7 +302,7 @@ export default function PricingPage() {
             {/* Header banner */}
             <div className="text-center mb-6">
               <h1 className="text-4xl font-black text-white sm:text-5xl">
-                Choose Your <span className="text-emerald-400">Health Journey</span>
+                Choose Your <span className="text-[#10B981]">Health Journey</span>
               </h1>
               <p className="text-zinc-400 text-sm mt-3 max-w-lg mx-auto leading-relaxed">
                 {!isIndia
@@ -312,7 +313,7 @@ export default function PricingPage() {
 
               {/* Server-Detected Region Indicator (No Manual Switch) */}
               <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/60 px-4 py-1.5 text-xs font-semibold text-zinc-300">
-                <Globe className="w-3.5 h-3.5 text-emerald-400" />
+                <Globe className="w-3.5 h-3.5 text-[#10B981]" />
                 <span>
                   {isIndia
                     ? 'India Pricing (INR ₹)'
@@ -358,7 +359,7 @@ export default function PricingPage() {
                   }`}
                 >
                   6 Months
-                  <span className="rounded bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 text-[10px] font-extrabold">
+                  <span className="rounded bg-[#059669]/25 text-[#10B981] px-1.5 py-0.5 text-[10px] font-extrabold">
                     SAVE
                   </span>
                 </button>
@@ -366,12 +367,12 @@ export default function PricingPage() {
                   type="button"
                   onClick={() => setBillingCycle('yearly')}
                   className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                    billingCycle === 'yearly' ? 'bg-emerald-500 text-black shadow' : 'text-zinc-400 hover:text-white'
+                    billingCycle === 'yearly' ? 'bg-[#059669] text-white shadow' : 'text-zinc-400 hover:text-white'
                   }`}
                 >
                   1 Year
                   <span className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
-                    billingCycle === 'yearly' ? 'bg-black text-emerald-400' : 'bg-emerald-500/20 text-emerald-400'
+                    billingCycle === 'yearly' ? 'bg-black text-[#10B981]' : 'bg-[#059669]/25 text-[#10B981]'
                   }`}>
                     BEST VALUE
                   </span>
@@ -386,7 +387,7 @@ export default function PricingPage() {
                   const periodSuffix =
                     billingCycle === 'monthly' ? '/mo' : billingCycle === '6m' ? '/6 mos' : '/yr'
                   const localConverted = !isIndia
-                    ? convertUsdToLocalCurrency(tier.priceUsd || 10, regionCurrency)
+                    ? resolveCanonicalPackPrice(tier, regionCurrency.code, regionCurrency)
                     : null
                   const priceLabel = isIndia ? `₹${tier.priceInr}` : localConverted!.formatted
 
@@ -413,7 +414,7 @@ export default function PricingPage() {
                         <div
                           className={`absolute top-4 right-4 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
                             isPro
-                              ? 'bg-emerald-500 text-black'
+                              ? 'bg-[#059669] text-white'
                               : isSuper
                               ? 'bg-amber-400 text-black'
                               : 'bg-zinc-800 text-zinc-300'
@@ -426,7 +427,7 @@ export default function PricingPage() {
                       <div>
                         <div className="flex items-center gap-2">
                           {isSuper && <Crown className="w-5 h-5 text-amber-400" />}
-                          {isPro && <Zap className="w-5 h-5 text-emerald-400 fill-emerald-400" />}
+                          {isPro && <Zap className="w-5 h-5 text-[#10B981] fill-emerald-400" />}
                           <h3 className="text-2xl font-black text-white">{tier.name}</h3>
                         </div>
                         <p className="text-zinc-400 text-xs mt-1.5 min-h-[32px]">{tier.description}</p>
@@ -440,7 +441,7 @@ export default function PricingPage() {
                           {tier.isUnlimited ? (
                             <span className="text-amber-400">Unlimited Scans &bull; Unlimited Guardian Agent</span>
                           ) : tier.guardianAgent ? (
-                            <span className="text-emerald-400">40 Scans / month &bull; With Guardian Agent</span>
+                            <span className="text-[#10B981]">40 Scans / month &bull; With Guardian Agent</span>
                           ) : (
                             <span className="text-zinc-400">20 Scans / month &bull; No Guardian Agent</span>
                           )}
@@ -452,7 +453,7 @@ export default function PricingPage() {
                           {tier.features.map((feat, idx) => (
                             <li key={idx} className="flex items-start gap-2.5 text-zinc-300">
                               <div className={`mt-0.5 rounded-full p-0.5 shrink-0 ${
-                                isSuper ? 'bg-amber-400/20 text-amber-400' : 'bg-emerald-500/20 text-emerald-400'
+                                isSuper ? 'bg-amber-400/20 text-amber-400' : 'bg-[#059669]/25 text-[#10B981]'
                               }`}>
                                 <Check className="w-3.5 h-3.5" />
                               </div>
@@ -478,7 +479,7 @@ export default function PricingPage() {
                             isSuper
                               ? 'bg-amber-400 text-black hover:bg-amber-300'
                               : isPro
-                              ? 'bg-emerald-500 text-black hover:bg-emerald-400'
+                              ? 'bg-[#059669] text-white hover:bg-[#10B981]'
                               : 'bg-white text-black hover:bg-zinc-200'
                           }`}
                         >
@@ -504,7 +505,7 @@ export default function PricingPage() {
                               setSelectedPeriod(tier.id)
                               setShowManualModal(true)
                             }}
-                            className="w-full flex items-center justify-center gap-2 rounded-xl bg-transparent border border-emerald-500/40 text-emerald-400 py-2.5 text-xs font-bold hover:bg-emerald-500/10 transition cursor-pointer"
+                            className="w-full flex items-center justify-center gap-2 rounded-xl bg-transparent border border-[#10B981]/45 text-[#10B981] py-2.5 text-xs font-bold hover:bg-[#059669]/15 transition cursor-pointer"
                           >
                             <QrCode className="w-3.5 h-3.5" /> Pay via UPI QR ({priceLabel})
                           </button>
@@ -547,7 +548,7 @@ export default function PricingPage() {
               <X className="w-5 h-5" />
             </button>
 
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400 mb-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#059669]/15 text-[#10B981] mb-4">
               <QrCode className="w-6 h-6" />
             </div>
             
@@ -583,7 +584,7 @@ export default function PricingPage() {
               <button
                 onClick={handleManualUpgrade}
                 disabled={submittingUtr || utr.length < 8}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-500 text-black py-3 text-sm font-bold hover:bg-emerald-400 transition disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed"
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#059669] text-white py-3 text-sm font-bold hover:bg-[#10B981] transition disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed"
               >
                 {submittingUtr ? (
                   <><RefreshCw className="w-4 h-4 animate-spin" /> Verifying...</>

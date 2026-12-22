@@ -128,7 +128,7 @@ export default function BarcodeScannerModal({
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-zinc-800/80">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <div className="p-2 rounded-xl bg-[#059669]/15 text-[#10B981] border border-emerald-500/20">
               <ScanBarcode className="w-5 h-5" />
             </div>
             <div>
@@ -166,10 +166,10 @@ export default function BarcodeScannerModal({
               {/* Aiming Reticle */}
               <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
                 <div className="w-64 h-32 border-2 border-emerald-500/60 rounded-xl relative shadow-[0_0_20px_rgba(16,185,129,0.2)]">
-                  <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-emerald-400" />
-                  <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-emerald-400" />
-                  <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-emerald-400" />
-                  <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-emerald-400" />
+                  <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-[#10B981]" />
+                  <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-[#10B981]" />
+                  <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-[#10B981]" />
+                  <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-[#10B981]" />
                   <div className="absolute inset-x-2 top-1/2 h-0.5 bg-rose-500/80 animate-pulse" />
                 </div>
               </div>
@@ -195,7 +195,7 @@ export default function BarcodeScannerModal({
               <button
                 type="submit"
                 disabled={!manualBarcode.trim()}
-                className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-bold text-sm rounded-xl transition flex items-center gap-1.5"
+                className="px-5 py-2.5 bg-emerald-500 hover:bg-[#10B981] disabled:opacity-50 text-black font-bold text-sm rounded-xl transition flex items-center gap-1.5"
               >
                 <span>Lookup</span>
                 <ArrowRight className="w-4 h-4" />
@@ -212,7 +212,7 @@ export default function BarcodeScannerModal({
                 onClose()
                 onFallbackToCameraScan()
               }}
-              className="text-xs text-zinc-400 hover:text-emerald-400 transition inline-flex items-center gap-1.5"
+              className="text-xs text-zinc-400 hover:text-[#10B981] transition inline-flex items-center gap-1.5"
             >
               <Camera className="w-3.5 h-3.5" />
               <span>Barcode unreadable or missing? Scan label photo instead</span>

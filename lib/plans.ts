@@ -237,7 +237,7 @@ export const INDIA_PLANS: Record<string, ScanPack> = {
   in_super_monthly: {
     id: "in_super_monthly",
     name: "Super",
-    scans: 999999,
+    scans: 300,
     priceInr: 299,
     pricePaise: 29900,
     currency: "INR",
@@ -246,9 +246,9 @@ export const INDIA_PLANS: Record<string, ScanPack> = {
     guardianAgent: true,
     isUnlimited: true,
     tag: "Everything Unlimited 👑",
-    description: "Unrestricted scans, unlimited Guardian Agent & full family protection.",
+    description: "Priority Super tier (300 scans/30 days fair-use cap), Guardian Agent & full family protection.",
     features: [
-      "Unlimited Food Label Scans",
+      "Up to 300 Food Label Scans / month (valid 30 days)",
       "Unlimited Guardian Agent Runs",
       "Unlimited Family Dietary Profiles",
       "Everything in Pro + Priority AI Engine",
@@ -258,7 +258,7 @@ export const INDIA_PLANS: Record<string, ScanPack> = {
   in_super_6m: {
     id: "in_super_6m",
     name: "Super",
-    scans: 999999,
+    scans: 1800,
     priceInr: 1499,
     pricePaise: 149900,
     currency: "INR",
@@ -267,9 +267,9 @@ export const INDIA_PLANS: Record<string, ScanPack> = {
     guardianAgent: true,
     isUnlimited: true,
     tag: "Save ₹295 👑",
-    description: "6 months of completely unlimited scans & Guardian Agent.",
+    description: "6 months Super tier (1,800 scans/180 days) & Guardian Agent.",
     features: [
-      "Unlimited Food Label Scans",
+      "Up to 1,800 Food Label Scans (valid 180 days)",
       "Unlimited Guardian Agent Runs",
       "Unlimited Family Dietary Profiles",
       "Everything in Pro + Priority AI Engine",
@@ -279,7 +279,7 @@ export const INDIA_PLANS: Record<string, ScanPack> = {
   in_super_yearly: {
     id: "in_super_yearly",
     name: "Super",
-    scans: 999999,
+    scans: 3650,
     priceInr: 2499,
     pricePaise: 249900,
     currency: "INR",
@@ -288,9 +288,9 @@ export const INDIA_PLANS: Record<string, ScanPack> = {
     guardianAgent: true,
     isUnlimited: true,
     tag: "Save ₹1,089 👑",
-    description: "Full year of completely unlimited scans & Guardian Agent.",
+    description: "Full year Super tier (3,650 scans/365 days) & Guardian Agent.",
     features: [
-      "Unlimited Food Label Scans",
+      "Up to 3,650 Food Label Scans (valid 365 days)",
       "Unlimited Guardian Agent Runs",
       "Unlimited Family Dietary Profiles",
       "Everything in Pro + Priority AI Engine",
@@ -440,7 +440,7 @@ export const INTERNATIONAL_PLANS: Record<string, ScanPack> = {
   intl_super_monthly: {
     id: "intl_super_monthly",
     name: "Super",
-    scans: 999999,
+    scans: 300,
     priceInr: 0,
     pricePaise: 0,
     priceUsd: 50,
@@ -451,9 +451,9 @@ export const INTERNATIONAL_PLANS: Record<string, ScanPack> = {
     guardianAgent: true,
     isUnlimited: true,
     tag: "Everything Unlimited 👑",
-    description: "Unrestricted scans, unlimited Guardian Agent & full family protection.",
+    description: "Priority Super tier (300 scans/30 days fair-use cap), Guardian Agent & full family protection.",
     features: [
-      "Unlimited Food Label Scans",
+      "Up to 300 Food Label Scans / month (valid 30 days)",
       "Unlimited Guardian Agent Runs",
       "Unlimited Family Dietary Profiles",
       "Everything in Pro + Priority AI Engine",
@@ -463,7 +463,7 @@ export const INTERNATIONAL_PLANS: Record<string, ScanPack> = {
   intl_super_6m: {
     id: "intl_super_6m",
     name: "Super",
-    scans: 999999,
+    scans: 1800,
     priceInr: 0,
     pricePaise: 0,
     priceUsd: 265,
@@ -474,9 +474,9 @@ export const INTERNATIONAL_PLANS: Record<string, ScanPack> = {
     guardianAgent: true,
     isUnlimited: true,
     tag: "Save $35 👑",
-    description: "6 months of completely unlimited scans & Guardian Agent.",
+    description: "6 months Super tier (1,800 scans/180 days) & Guardian Agent.",
     features: [
-      "Unlimited Food Label Scans",
+      "Up to 1,800 Food Label Scans (valid 180 days)",
       "Unlimited Guardian Agent Runs",
       "Unlimited Family Dietary Profiles",
       "Everything in Pro + Priority AI Engine",
@@ -486,7 +486,7 @@ export const INTERNATIONAL_PLANS: Record<string, ScanPack> = {
   intl_super_yearly: {
     id: "intl_super_yearly",
     name: "Super",
-    scans: 999999,
+    scans: 3650,
     priceInr: 0,
     pricePaise: 0,
     priceUsd: 500,
@@ -497,9 +497,9 @@ export const INTERNATIONAL_PLANS: Record<string, ScanPack> = {
     guardianAgent: true,
     isUnlimited: true,
     tag: "2 Months Free ($41.67/mo) 👑",
-    description: "Full year of completely unlimited scans & Guardian Agent.",
+    description: "Full year Super tier (3,650 scans/365 days) & Guardian Agent.",
     features: [
-      "Unlimited Food Label Scans",
+      "Up to 3,650 Food Label Scans (valid 365 days)",
       "Unlimited Guardian Agent Runs",
       "Unlimited Family Dietary Profiles",
       "Everything in Pro + Priority AI Engine",
@@ -599,6 +599,7 @@ export interface CurrencyConfig {
   symbol: string;
   rateFromUsd: number;
   zeroDecimal?: boolean;
+  roundTo?: number;
   countryName?: string;
 }
 
@@ -613,7 +614,8 @@ export const COUNTRY_CURRENCY_MAP: Record<string, CurrencyConfig> = {
   AU: { code: "AUD", symbol: "A$", rateFromUsd: 1.54, countryName: "Australia" },
   NZ: { code: "NZD", symbol: "NZ$", rateFromUsd: 1.68, countryName: "New Zealand" },
   SG: { code: "SGD", symbol: "S$", rateFromUsd: 1.34, countryName: "Singapore" },
-  AE: { code: "AED", symbol: "AED ", rateFromUsd: 3.67, countryName: "United Arab Emirates" },
+  // UAE Dirhams: ~10% below global USD parity, rounded to clean tens (30, 180, 360...)
+  AE: { code: "AED", symbol: "AED ", rateFromUsd: 3.303, roundTo: 10, countryName: "United Arab Emirates" },
   SA: { code: "SAR", symbol: "SAR ", rateFromUsd: 3.75, countryName: "Saudi Arabia" },
   CH: { code: "CHF", symbol: "CHF ", rateFromUsd: 0.88, countryName: "Switzerland" },
   JP: { code: "JPY", symbol: "¥", rateFromUsd: 152, zeroDecimal: true, countryName: "Japan" },
@@ -636,6 +638,85 @@ export const COUNTRY_CURRENCY_MAP: Record<string, CurrencyConfig> = {
   LU: { code: "EUR", symbol: "€", rateFromUsd: 0.92, countryName: "Luxembourg" }
 };
 
+/**
+ * Authoritative FIXED Regional Pricing Catalog (ScanSafe 2.2 — Championship Edition)
+ * Zero approximate exchange-rate calculation for USD, AED, INR, and GBP.
+ */
+export interface FixedRegionalPriceRow {
+  USD: number;
+  AED: number;
+  INR: number;
+  GBP: number;
+}
+
+export const FIXED_REGIONAL_PRICES: Record<string, FixedRegionalPriceRow> = {
+  // STANDARD — 20 scans/mo, no Guardian Agent
+  standard_monthly: { USD: 10, AED: 30, INR: 49, GBP: 8 },
+  standard_6m:      { USD: 55, AED: 180, INR: 269, GBP: 43 },
+  standard_yearly:  { USD: 110, AED: 360, INR: 499, GBP: 87 },
+  // PRO — 40 scans/mo, Guardian Agent included
+  pro_monthly:      { USD: 25, AED: 80, INR: 149, GBP: 20 },
+  pro_6m:           { USD: 140, AED: 460, INR: 799, GBP: 111 },
+  pro_yearly:       { USD: 275, AED: 910, INR: 1299, GBP: 217 },
+  // SUPER — Unlimited fair-use & Guardian Agent included
+  super_monthly:    { USD: 50, AED: 170, INR: 299, GBP: 40 },
+  super_6m:         { USD: 265, AED: 880, INR: 1499, GBP: 209 },
+  super_yearly:     { USD: 500, AED: 1650, INR: 2499, GBP: 395 },
+  // LIFETIME SCAN PACKS (never expire)
+  pack_10:          { USD: 1, AED: 3, INR: 10, GBP: 1 },
+  pack_100:         { USD: 9, AED: 30, INR: 99, GBP: 7 },
+  pack_320:         { USD: 29, AED: 100, INR: 299, GBP: 23 },
+  pack_1200:        { USD: 99, AED: 330, INR: 999, GBP: 78 },
+};
+
+export function getFixedRegionalPrice(
+  skuOrTierKey: string,
+  currencyCode: 'USD' | 'AED' | 'INR' | 'GBP'
+): { amount: number; minorUnits: number; formatted: string; currency: 'USD' | 'AED' | 'INR' | 'GBP' } | null {
+  const key = skuOrTierKey.replace(/^(?:in|intl)_/, '');
+  const row = Object.prototype.hasOwnProperty.call(FIXED_REGIONAL_PRICES, key)
+    ? FIXED_REGIONAL_PRICES[key]
+    : null;
+  if (!row) return null;
+  const amount = row[currencyCode];
+  const sym =
+    currencyCode === 'INR' ? '₹' : currencyCode === 'GBP' ? '£' : currencyCode === 'AED' ? 'AED ' : '$';
+  return {
+    amount,
+    minorUnits: Math.round(amount * 100),
+    formatted: `${sym}${amount}`,
+    currency: currencyCode,
+  };
+}
+
+/**
+ * Canonical Checkout & Display Price Resolver (ScanSafe 2.2.1):
+ * Always returns exact FIXED_REGIONAL_PRICES for USD, AED, INR, and GBP (zero FX drift).
+ * Falls back to FX conversion ONLY for unsupported regional currencies (e.g., EUR, CAD).
+ */
+export function resolveCanonicalPackPrice(
+  pack: ScanPack,
+  currencyCode: string,
+  fallbackConfig?: CurrencyConfig
+): { displayAmount: number; minorUnits: number; formatted: string; currency: string; symbol: string } {
+  const code = currencyCode.toUpperCase().trim();
+  if (code === 'USD' || code === 'AED' || code === 'INR' || code === 'GBP') {
+    const fixed = getFixedRegionalPrice(pack.id, code);
+    if (fixed) {
+      const symbol = code === 'INR' ? '₹' : code === 'GBP' ? '£' : code === 'AED' ? 'AED ' : '$';
+      return {
+        displayAmount: fixed.amount,
+        minorUnits: fixed.minorUnits,
+        formatted: fixed.formatted,
+        currency: code,
+        symbol,
+      };
+    }
+  }
+  const cfg = fallbackConfig || getCurrencyConfigByCode(code);
+  return convertUsdToLocalCurrency(pack.priceUsd || 10, cfg);
+}
+
 export function getCurrencyConfigForCountry(countryCode?: string | null): CurrencyConfig {
   const code = (countryCode || "US").toUpperCase().trim();
   if (Object.prototype.hasOwnProperty.call(COUNTRY_CURRENCY_MAP, code)) {
@@ -657,7 +738,12 @@ export function convertUsdToLocalCurrency(
   priceUsd: number,
   currencyConfig: CurrencyConfig
 ): { displayAmount: number; minorUnits: number; formatted: string; currency: string; symbol: string } {
-  const displayAmount = Math.round(priceUsd * currencyConfig.rateFromUsd);
+  const rawAmount = priceUsd * currencyConfig.rateFromUsd;
+  const step = currencyConfig.roundTo;
+  const displayAmount =
+    step && step > 1 && rawAmount >= step
+      ? Math.round(rawAmount / step) * step
+      : Math.round(rawAmount);
   const minorUnits = currencyConfig.zeroDecimal ? displayAmount : displayAmount * 100;
   return {
     displayAmount,
@@ -666,6 +752,13 @@ export function convertUsdToLocalCurrency(
     currency: currencyConfig.code,
     symbol: currencyConfig.symbol
   };
+}
+
+export function getSubscriptionDurationDays(pack: ScanPack): number | null {
+  if (pack.billingCycle === "monthly") return 30;
+  if (pack.billingCycle === "6m") return 180;
+  if (pack.billingCycle === "yearly") return 365;
+  return null;
 }
 
 export function getIndiaPlansByCycle(cycle: 'monthly' | '6m' | 'yearly'): ScanPack[] {

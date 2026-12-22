@@ -7,17 +7,17 @@ import Link from 'next/link'
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-black text-white selection:bg-emerald-500 selection:text-black font-sans flex flex-col justify-between">
+    <div className="min-h-screen bg-black text-white selection:bg-[#059669] selection:text-white font-sans flex flex-col justify-between">
       <div>
         <Header />
         
         <main className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mx-auto mb-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#059669]/15 text-[#10B981] border border-emerald-500/20 mx-auto mb-4">
               <Scale className="w-6 h-6" />
             </div>
             <h1 className="text-4xl font-black tracking-tight text-white sm:text-5xl">
-              Terms of <span className="text-emerald-400">Service</span>
+              Terms of <span className="text-[#10B981]">Service</span>
             </h1>
             <p className="text-zinc-500 text-xs mt-2 uppercase tracking-widest font-bold">
               Last Updated: May 27, 2026
@@ -29,7 +29,7 @@ export default function TermsPage() {
             {/* Section 1: Medical Disclaimer */}
             <section className="space-y-3">
               <h2 className="text-xl font-extrabold text-white flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5 text-emerald-400" /> 1. Important Medical Disclaimer
+                <AlertTriangle className="w-5 h-5 text-[#10B981]" /> 1. Important Medical Disclaimer
               </h2>
               <div className="bg-red-950/20 border border-red-900/50 rounded-xl p-5 text-xs text-zinc-300 space-y-2 leading-relaxed">
                 <p className="font-bold text-red-400 flex items-center gap-1.5">
@@ -47,7 +47,7 @@ export default function TermsPage() {
             {/* Section 2: Acceptance of Terms */}
             <section className="space-y-3">
               <h2 className="text-xl font-extrabold text-white flex items-center gap-2">
-                <FileText className="w-5 h-5 text-emerald-400" /> 2. Acceptance & Use
+                <FileText className="w-5 h-5 text-[#10B981]" /> 2. Acceptance & Use
               </h2>
               <p className="text-zinc-400 text-sm leading-relaxed">
                 By accessing or using ScanSafe, you agree to be bound by these Terms of Service and our Privacy Policy. If you do not agree, you must immediately cease using the platform.
@@ -65,7 +65,7 @@ export default function TermsPage() {
             {/* Section 3: Billing, Payments, and Scan Packs */}
             <section className="space-y-3">
               <h2 className="text-xl font-extrabold text-white flex items-center gap-2">
-                <Coins className="w-5 h-5 text-emerald-400" /> 3. Scan Packs, Billing & Razorpay Gateway
+                <Coins className="w-5 h-5 text-[#10B981]" /> 3. Scan Packs, Billing & Razorpay Gateway
               </h2>
               <p className="text-zinc-400 text-sm leading-relaxed">
                 ScanSafe operates on a transparent, credit-based scan pack model processed securely through Razorpay:
@@ -81,7 +81,7 @@ export default function TermsPage() {
                   <strong className="text-zinc-200">Credit Costs:</strong> 1 credit per single product scan, 2 credits per head-to-head comparison, and 1 credit per composite meal analysis.
                 </li>
                 <li>
-                  <strong className="text-zinc-200">Refunds:</strong> Refund requests for unused scan packs submitted within 7 days of purchase to <span className="text-emerald-400 underline">kirtanpatel2305@gmail.com</span> will be processed to the original payment channel.
+                  <strong className="text-zinc-200">Refunds:</strong> Refund requests for unused scan packs submitted within 7 days of purchase to <span className="text-[#10B981] underline">kirtanpatel2305@gmail.com</span> will be processed to the original payment channel.
                 </li>
               </ul>
             </section>
@@ -110,13 +110,13 @@ export default function TermsPage() {
             {/* Section 6: Contact Support */}
             <section className="space-y-3">
               <h2 className="text-xl font-extrabold text-white flex items-center gap-2">
-                <HelpCircle className="w-5 h-5 text-emerald-400" /> 6. Customer Support & Inquiries
+                <HelpCircle className="w-5 h-5 text-[#10B981]" /> 6. Customer Support & Inquiries
               </h2>
               <p className="text-zinc-400 text-sm leading-relaxed">
                 If you encounter payment failures, account syncing bugs, or have general terms inquiries, reach out to our team at:
               </p>
               <p className="text-xs text-zinc-500">
-                Email: <span className="text-emerald-400 font-bold">kirtanpatel2305@gmail.com</span><br />
+                Email: <span className="text-[#10B981] font-bold">kirtanpatel2305@gmail.com</span><br />
                 ScanSafe AI Pvt. Ltd., Anand, Gujarat, India, 388001.
               </p>
             </section>
@@ -127,8 +127,8 @@ export default function TermsPage() {
       {/* Shared Compliance Footer */}
       <footer className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8 border-t border-zinc-900/60 text-center text-zinc-500 text-xs mt-12">
         <div className="flex justify-center gap-6 mb-3">
-          <Link href="/privacy" className="hover:text-emerald-400 transition-colors">Privacy Policy</Link>
-          <Link href="/terms" className="hover:text-emerald-400 transition-colors">Terms of Service</Link>
+          <Link href="/privacy" className="hover:text-[#10B981] transition-colors">Privacy Policy</Link>
+          <Link href="/terms" className="hover:text-[#10B981] transition-colors">Terms of Service</Link>
         </div>
         <p>&copy; {new Date().getFullYear()} ScanSafe. All rights reserved. Safeguarding diets, one label at a time.</p>
       </footer>

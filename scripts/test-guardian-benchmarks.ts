@@ -5287,6 +5287,11 @@ async function main() {
   })
 
   console.log('\n======================================================================')
+  if (failedCount > 0 || passedCount !== 255) {
+    console.error(`❌ BENCHMARK SUITE FAILED: ${failedCount} failed, ${passedCount} / 255 passed`)
+    console.error('======================================================================\n')
+    process.exit(1)
+  }
   console.log(`🎉 ALL ${passedCount} GUARDIAN BENCHMARK SCENARIOS PASSED WITH ZERO ERRORS!`)
   console.log(`   Passed: ${passedCount} / 255`)
   console.log(`   Failed: ${failedCount}`)

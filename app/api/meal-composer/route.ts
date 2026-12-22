@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase-server";
+import { getRequestSupabaseClient } from "@/lib/supabase-server";
 import { 
   reserveCredits, 
   finalizeReservation, 
@@ -36,10 +36,9 @@ export async function POST(request: Request) {
   let activeFencingToken: number | undefined = undefined;
 
   try {
-    const supabase = await createClient();
+    const { supabase, user, authError } = await getRequestSupabaseClient(request);
 
     // 1. Authenticate user
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

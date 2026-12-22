@@ -1,10 +1,12 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import { ChevronUp, ChevronDown } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 
 export default function ScrollNavigator() {
+  const pathname = usePathname()
   const [showScrollUp, setShowScrollUp] = useState(false)
   const [showScrollDown, setShowScrollDown] = useState(false)
 
@@ -42,7 +44,7 @@ export default function ScrollNavigator() {
     })
   }
 
-  const isVisible = showScrollUp || showScrollDown
+  const isVisible = !pathname?.startsWith('/app') && !pathname?.startsWith('/mobile') && (showScrollUp || showScrollDown)
 
   return (
     <AnimatePresence>
@@ -56,7 +58,7 @@ export default function ScrollNavigator() {
           {showScrollUp && (
             <button
               onClick={scrollToTop}
-              className="flex h-12 w-12 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/80 text-zinc-300 backdrop-blur-md transition hover:border-emerald-500/50 hover:bg-zinc-800 hover:text-emerald-400 active:scale-95 shadow-lg shadow-black/40 cursor-pointer"
+              className="flex h-12 w-12 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/80 text-zinc-300 backdrop-blur-md transition hover:border-[#10B981]/55 hover:bg-zinc-800 hover:text-[#10B981] active:scale-95 shadow-lg shadow-black/40 cursor-pointer"
               title="Scroll to Top"
               aria-label="Scroll to Top"
             >
@@ -67,7 +69,7 @@ export default function ScrollNavigator() {
           {showScrollDown && (
             <button
               onClick={scrollToBottom}
-              className="flex h-12 w-12 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/80 text-zinc-300 backdrop-blur-md transition hover:border-emerald-500/50 hover:bg-zinc-800 hover:text-emerald-400 active:scale-95 shadow-lg shadow-black/40 cursor-pointer"
+              className="flex h-12 w-12 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/80 text-zinc-300 backdrop-blur-md transition hover:border-[#10B981]/55 hover:bg-zinc-800 hover:text-[#10B981] active:scale-95 shadow-lg shadow-black/40 cursor-pointer"
               title="Scroll to Bottom"
               aria-label="Scroll to Bottom"
             >

@@ -3,7 +3,7 @@ import { razorpay } from "@/lib/razorpay";
 import {
   getScanPack,
   getCurrencyConfigForCountry,
-  convertUsdToLocalCurrency,
+  resolveCanonicalPackPrice,
   LIVE_PAYMENTS_ENABLED
 } from "@/lib/plans";
 import { NextResponse } from "next/server";
@@ -63,16 +63,37 @@ export async function POST(request: Request) {
       ""
     ).toUpperCase().trim();
 
-    // Always use canonical server-owned amount & currency from catalog
-    const isForeignPlan = pack.currency === "USD";
+    // Prevent regional SKU arbitrage: non-India callers cannot purchase India-only INR SKUs;
+    // India callers cannot purchase international USD SKUs under INR pricing.
+    const isIndiaCaller = requestCountry === "IN";
+    const isKnownForeignCaller = Boolean(requestCountry) && !isIndiaCaller;
+
+    if (isKnownForeignCaller && (pack.id.startsWith("in_") || pack.currency === "INR")) {
+      return NextResponse.json({
+        error: "REGIONAL_SKU_MISMATCH",
+        message: "India regional SKUs cannot be purchased outside India. Please choose the matching international plan for your region."
+      }, { status: 400 });
+    }
+
+    if (isIndiaCaller && (pack.id.startsWith("intl_") || pack.currency === "USD")) {
+      return NextResponse.json({
+        error: "REGIONAL_SKU_MISMATCH",
+        message: "International USD SKUs are not applicable in India. Please select the India INR plan."
+      }, { status: 400 });
+    }
+
+    // Always use canonical server-owned amount & currency from catalog.
+    // Non-India callers settle scan packs in their localized currency via pack.priceUsd (never INR).
+    const useForeignSettlement =
+      pack.currency === "USD" || (isKnownForeignCaller && typeof pack.priceUsd === "number");
     let amount: number;
     let currency: string;
 
-    if (isForeignPlan) {
+    if (useForeignSettlement) {
       const currencyConfig = getCurrencyConfigForCountry(requestCountry || "US");
-      const converted = convertUsdToLocalCurrency(pack.priceUsd || 10, currencyConfig);
-      amount = converted.minorUnits;
-      currency = converted.currency;
+      const canonical = resolveCanonicalPackPrice(pack, currencyConfig.code, currencyConfig);
+      amount = canonical.minorUnits;
+      currency = canonical.currency;
     } else {
       amount = pack.pricePaise;
       currency = "INR";

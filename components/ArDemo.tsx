@@ -63,7 +63,7 @@ export default function ArDemo() {
       exposeRef.current.style.opacity = '0'
       exposeRef.current.innerHTML = '📊 Share Health Breakdown'
       exposeRef.current.style.color = '#10B981'
-      exposeRef.current.style.borderColor = 'rgba(16, 185, 129, 0.45)'
+      exposeRef.current.style.borderColor = 'rgba(16,185,129, 0.45)'
       exposeRef.current.style.background = 'rgba(6, 24, 15, 0.9)'
     }
     stepsRef.current.forEach(s => { 
@@ -171,7 +171,7 @@ export default function ArDemo() {
       exposeRef.current.innerHTML = '✓ Health Breakdown Ready to Share'
       exposeRef.current.style.color = '#10B981'
       exposeRef.current.style.borderColor = '#10B981'
-      exposeRef.current.style.background = 'rgba(16, 185, 129, 0.18)'
+      exposeRef.current.style.background = 'rgba(16,185,129, 0.18)'
     }
   }
 

@@ -31,12 +31,12 @@ export default function OnboardingChecklist() {
         <X className="w-5 h-5" />
       </button>
       
-      <h3 className="text-emerald-400 font-semibold text-lg mb-2">Welcome to ScanSafe! 🚀</h3>
+      <h3 className="text-[#10B981] font-semibold text-lg mb-2">Welcome to ScanSafe! 🚀</h3>
       <p className="text-zinc-400 text-sm mb-4">Complete these quick steps to master your food safety:</p>
       
       <div className="space-y-3">
         <div className="flex items-center gap-3">
-          <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+          <CheckCircle2 className="w-5 h-5 text-[#059669]" />
           <span className="text-zinc-300 text-sm line-through opacity-70">Create your account</span>
         </div>
         

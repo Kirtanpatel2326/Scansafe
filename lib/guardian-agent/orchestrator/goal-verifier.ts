@@ -176,6 +176,10 @@ export function decomposeUserGoal(
       'energy bar',
       'sauce'
     ]
+  } else if (/(?:chocolate|chocolates|cocoa\s*bar|dark\s*chocolate|milk\s*chocolate|white\s*chocolate)/i.test(goalLower)) {
+    requiredCategory = 'chocolate'
+    categoryKeywords = ['chocolate', 'cocoa', 'cacao', 'truffle', 'praline']
+    excludedCategoryKeywords = ['shampoo', 'soap', 'detergent', 'cleaner', 'meat', 'seafood']
   } else if (/(?:breakfast\s*cereal|cereal|granola|muesli|cornflakes|oatmeal|rolled oats)/i.test(goalLower)) {
     requiredCategory = 'breakfast_cereal'
     categoryKeywords = [
@@ -195,6 +199,14 @@ export function decomposeUserGoal(
       'dairy butter',
       'meat'
     ]
+  } else if (/(?:\bsnack\b|\bsnacks\b|\bchips\b|\bcrisps\b|\bwafers\b|\bkhakhra\b|\bmakhana\b|\bnamkeen\b|\bcrackers\b|\bbiscuit)/i.test(goalLower)) {
+    requiredCategory = 'snack'
+    categoryKeywords = [
+      'snack', 'snacks', 'chips', 'crisps', 'wafers', 'khakhra', 'makhana',
+      'fox nuts', 'namkeen', 'crackers', 'biscuit', 'cookies', 'popcorn',
+      'trail mix', 'roasted', 'bites', 'bar', 'chocolate'
+    ]
+    excludedCategoryKeywords = ['shampoo', 'soap', 'detergent', 'cleaner']
   } else {
     // Fallback: extract primary noun phrase (stripping dietary labels, budgets, and "(no ...)" clauses)
     const cleaned = rawGoal
@@ -644,6 +656,39 @@ export function evaluateProductGoalRelevance(
     } else {
       categoryMatch = false
       relevanceReasons.push('NEEDS_REVIEW (Category): Unclear whether product is bread.')
+    }
+  } else if (goal.requiredCategory === 'chocolate') {
+    const isChoc =
+      /\b(?:chocolate|chocolates|cocoa|cacao|truffle|praline|ganache|bonbon)\b/i.test(nameLower) ||
+      /\b(?:cocoa|cacao|cocoa butter|cocoa mass|cocoa solids)\b/i.test(ingredientsLower) ||
+      categoriesList.some(c => /chocolate|cocoa|cacao/i.test(c))
+    const isNonChoc = /\b(?:shampoo|soap|detergent|cleaner|meat|fish)\b/i.test(nameLower) && !isChoc
+    if (isNonChoc) {
+      categoryMatch = false
+      hardExclusion = true
+      relevanceReasons.push('EXCLUDED (Category Violation): Product is not chocolate.')
+    } else if (isChoc) {
+      categoryMatch = true
+      relevanceReasons.push('MATCH (Category): Product matches chocolate category.')
+    } else {
+      categoryMatch = false
+      relevanceReasons.push('NEEDS_REVIEW (Category): Unclear whether product is chocolate.')
+    }
+  } else if (goal.requiredCategory === 'snack') {
+    const isSnack =
+      /\b(?:snack|snacks|chip|chips|crisp|crisps|wafer|wafers|khakhra|makhana|fox nut|namkeen|cracker|crackers|biscuit|cookie|popcorn|trail mix|roasted|bites|bar|chocolate|nuts|rice cake|rice cakes|puffed rice)\b/i.test(nameLower) ||
+      categoriesList.some(c => /snack|chip|crisp|biscuit|cracker|confection|sweet|chocolate|rice cake/i.test(c))
+    const isNonSnack = /\b(?:shampoo|soap|detergent|cleaner)\b/i.test(nameLower) && !isSnack
+    if (isNonSnack) {
+      categoryMatch = false
+      hardExclusion = true
+      relevanceReasons.push('EXCLUDED (Category Violation): Product is not a snack food.')
+    } else if (isSnack) {
+      categoryMatch = true
+      relevanceReasons.push('MATCH (Category): Product matches snack category.')
+    } else {
+      categoryMatch = false
+      relevanceReasons.push('NEEDS_REVIEW (Category): Unclear whether product is a snack.')
     }
   } else if (goal.requiredCategory === 'breakfast_cereal') {
     const isCereal =

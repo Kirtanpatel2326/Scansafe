@@ -39,7 +39,7 @@ export function VariantSelectorModal({
         <div className="flex items-start justify-between border-b border-zinc-850 pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-emerald-400">
+              <span className="text-xs font-black uppercase tracking-wider text-[#10B981]">
                 Formulation Disambiguation
               </span>
               <span className="text-[10px] bg-zinc-800 text-zinc-400 px-2 py-0.5 rounded font-mono">
@@ -70,19 +70,19 @@ export function VariantSelectorModal({
                 onSelectVariant(item)
                 onClose()
               }}
-              className="w-full text-left rounded-xl border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-850/80 hover:border-emerald-500/50 p-4 transition group flex items-center justify-between gap-4"
+              className="w-full text-left rounded-xl border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-850/80 hover:border-[#10B981]/55 p-4 transition group flex items-center justify-between gap-4"
             >
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-10 h-10 rounded-lg bg-zinc-800 flex items-center justify-center text-zinc-400 group-hover:text-emerald-400 transition shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-zinc-800 flex items-center justify-center text-zinc-400 group-hover:text-[#10B981] transition shrink-0">
                   <Package className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-sm text-white group-hover:text-emerald-300 transition truncate">
+                    <span className="font-bold text-sm text-white group-hover:text-[#D1FAE5] transition truncate">
                       {item.product_name}
                     </span>
                     {item.variant && (
-                      <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-semibold">
+                      <span className="text-[10px] bg-[#059669]/15 text-[#10B981] border border-emerald-500/20 px-2 py-0.5 rounded-full font-semibold">
                         {item.variant}
                       </span>
                     )}
@@ -97,7 +97,7 @@ export function VariantSelectorModal({
                     )}
                   </div>
                   {item.review_status === "reviewed" && (
-                    <div className="flex items-center gap-1.5 text-[10px] text-emerald-400 mt-1">
+                    <div className="flex items-center gap-1.5 text-[10px] text-[#10B981] mt-1">
                       <ShieldCheck className="w-3 h-3" />
                       <span>Reviewed Product Record</span>
                       {item.last_reviewed_at && (
@@ -110,7 +110,7 @@ export function VariantSelectorModal({
                 </div>
               </div>
 
-              <div className="shrink-0 text-zinc-500 group-hover:text-emerald-400 transition transform group-hover:translate-x-1">
+              <div className="shrink-0 text-zinc-500 group-hover:text-[#10B981] transition transform group-hover:translate-x-1">
                 <ArrowRight className="w-5 h-5" />
               </div>
             </button>
@@ -122,7 +122,7 @@ export function VariantSelectorModal({
           <span>Don&apos;t see your exact pack?</span>
           <button
             onClick={onClose}
-            className="text-emerald-400 hover:underline font-semibold"
+            className="text-[#10B981] hover:underline font-semibold"
           >
             Scan your physical label photo
           </button>

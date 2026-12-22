@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server'
 import { AgentRequestSchema, executeGuardianAgent } from '@/lib/guardian-agent/engine'
 import { searchApprovedCatalog } from '@/lib/guardian-agent/catalog'
 import { createClient, createAdminClient } from '@/lib/supabase-server'
+import { isAuthorizedAdminUser } from '@/lib/admin-auth'
+import { enforceSubscriptionExpiry } from '@/lib/credits'
+import { getScanPack } from '@/lib/plans'
 import {
   checkGuardianRateLimitShared,
   extractClientIdentifier,
@@ -28,9 +31,11 @@ export async function POST(request: Request) {
 
   if (hasDatabase) {
     let usingBearer = false
+    let authenticatedUser: any = null
     try {
       db = await createClient()
       const { data } = await db.auth.getUser()
+      authenticatedUser = data.user || null
       userId = data.user?.id
     } catch {
       // Unauthenticated / cookie missing context
@@ -44,6 +49,7 @@ export async function POST(request: Request) {
             const adminClient = createAdminClient()
             const tokenUserRes = await adminClient.auth.getUser(token)
             if (tokenUserRes.data?.user) {
+              authenticatedUser = tokenUserRes.data.user
               userId = tokenUserRes.data.user.id
               usingBearer = true
             }
@@ -61,6 +67,46 @@ export async function POST(request: Request) {
     }
     if (usingBearer) {
       db = createAdminClient() as any
+    }
+
+    // Enforce Paid-Plan Entitlement (Pro / Super / Legacy Bulk Pack / Admin)
+    const isAdmin = await isAuthorizedAdminUser(authenticatedUser)
+    if (!isAdmin) {
+      await enforceSubscriptionExpiry(userId)
+      const adminClient = createAdminClient()
+      const { data: entProfile } = await adminClient
+        .from('profiles')
+        .select('plan, plan_type, plan_expires_at, scan_credits, role, is_reviewer')
+        .eq('id', userId)
+        .maybeSingle()
+
+      const pack = entProfile?.plan_type ? getScanPack(entProfile.plan_type) : null
+      const expiresAtMs = entProfile?.plan_expires_at
+        ? new Date(entProfile.plan_expires_at).getTime()
+        : null
+      const isExpired = expiresAtMs !== null && Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now()
+      const hasLegacyGuardianPack =
+        (entProfile?.plan_type === 'pack_320' || entProfile?.plan_type === 'pack_1200') &&
+        (entProfile?.scan_credits ?? 0) > 0
+      const hasGuardianPlan =
+        !isExpired &&
+        (entProfile?.role === 'admin' ||
+          entProfile?.role === 'reviewer' ||
+          entProfile?.is_reviewer === true ||
+          pack?.guardianAgent === true ||
+          entProfile?.plan === 'pro' ||
+          entProfile?.plan === 'super' ||
+          hasLegacyGuardianPack)
+
+      if (!hasGuardianPlan) {
+        return NextResponse.json(
+          {
+            error: 'PLAN_UPGRADE_REQUIRED',
+            message: 'Guardian AI Agent is included in Pro and Super plans. Please upgrade to run the autonomous agent.'
+          },
+          { status: 403 }
+        )
+      }
     }
   }
 

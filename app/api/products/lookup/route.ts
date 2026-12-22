@@ -71,7 +71,9 @@ export async function GET(request: Request) {
         return NextResponse.json({
           success: true,
           found: true,
+          analysis_version: "2.1.0",
           product: {
+            analysis_version: "2.1.0",
             barcode: cached.barcode,
             product_name: cached.product_name,
             brand: cached.brand,

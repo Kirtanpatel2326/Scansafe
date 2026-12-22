@@ -23,7 +23,7 @@ const projectRoot = path.join(__dirname, '..');
 let issuesCount = 0;
 let warningsCount = 0;
 
-function walk(dir, excludeDirs = ['node_modules', '.next', '.git', '.vercel', 'build', 'coverage', 'dist']) {
+function walk(dir, excludeDirs = ['node_modules', '.next', '.next-3001', '.git', '.vercel', 'build', 'coverage', 'dist']) {
   let results = [];
   const list = fs.readdirSync(dir);
   list.forEach(file => {

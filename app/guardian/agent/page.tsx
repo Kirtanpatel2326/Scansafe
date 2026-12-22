@@ -8,6 +8,11 @@ import { compressImageFile } from '@/lib/image-compress'
 import { ensurePersistentSession, supabase } from '@/lib/supabase'
 import { evaluateDeterministicSafety } from '@/lib/guardian-agent/orchestrator/verifier'
 import { stripDietaryQueryModifiers } from '@/lib/guardian-agent/orchestrator/planner'
+import { getLocalizedRetailerLinks } from '@/lib/guardian-agent/basket-optimizer'
+import { parseMoneyBudgetQuery } from '@scansafe/shared/money/currency'
+import { APP_VERSION } from '@scansafe/shared/contracts/version'
+import { createScanRequestId } from '@scansafe/shared/analysis/scan-session'
+import { SmartBasketPanel } from '@/components/SmartBasketPanel'
 import type { Constraint, ProductEvidence } from '@/lib/guardian-agent/orchestrator/types'
 import type { User } from '@supabase/supabase-js'
 import {
@@ -75,7 +80,8 @@ const SAMPLE_EVIDENCE_PACK = [
     allergenStatement: 'Contains: Milk Solids. Manufactured in facility handling peanuts.',
     labelComplete: true,
     evidenceSource: 'Sample Package Panel #1 (Masala Chips)',
-    price: 40
+    price: 40,
+    currency: 'INR' as 'INR' | 'AED' | 'USD' | 'GBP' | ''
   },
   {
     id: 'sample_salted_potato_chips',
@@ -84,7 +90,8 @@ const SAMPLE_EVIDENCE_PACK = [
     allergenStatement: 'No declared allergens on visible package.',
     labelComplete: true,
     evidenceSource: 'Sample Package Panel #2 (Plain Salted Wafers)',
-    price: 35
+    price: 35,
+    currency: 'INR' as 'INR' | 'AED' | 'USD' | 'GBP' | ''
   },
   {
     id: 'sample_roasted_makhana',
@@ -93,18 +100,20 @@ const SAMPLE_EVIDENCE_PACK = [
     allergenStatement: 'No declared allergens or animal byproducts on package.',
     labelComplete: true,
     evidenceSource: 'Sample Package Panel #3 (Roasted Makhana)',
-    price: 120
+    price: 120,
+    currency: 'INR' as 'INR' | 'AED' | 'USD' | 'GBP' | ''
   }
 ]
 
-const blankProduct = () => ({
+const blankProduct = (defaultCurrency: 'INR' | 'AED' | 'USD' | 'GBP' | '' = 'INR') => ({
   id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `prod_${Math.random().toString(36).substring(7)}`,
   name: '',
   ingredients: '',
   allergenStatement: '',
   labelComplete: true,
   evidenceSource: 'User-provided package panel',
-  price: undefined as number | undefined
+  price: undefined as number | undefined,
+  currency: defaultCurrency
 })
 
 type ManualProduct = ReturnType<typeof blankProduct>
@@ -123,7 +132,7 @@ interface EvaluatedProductItem {
   name: string
   brand?: string
   price: number | null
-  currency: 'INR' | 'AED' | 'USD'
+  currency: 'INR' | 'AED' | 'USD' | 'GBP'
   evidenceSource: string
   sourceType: string
   status: 'candidate' | 'excluded' | 'needs_review'
@@ -160,10 +169,11 @@ interface HistoryTask {
 
 export default function GuardianAgentPage() {
   const [user, setUser] = useState<User | null>(null)
-  const [goal, setGoal] = useState('Find Swaminarayan-safe snacks (no onion, garlic, or hing) under 250 INR')
-  const [constraints, setConstraints] = useState<string[]>(['swaminarayan'])
-  const [budget, setBudget] = useState('500')
-  const [currency, setCurrency] = useState<'INR' | 'AED' | 'USD'>('INR')
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<'agent' | 'basket'>('agent')
+  const [goal, setGoalRaw] = useState('Find Swaminarayan-safe snacks (no onion, garlic, or hing) up to 250 INR')
+  const [constraints, setConstraintsRaw] = useState<string[]>(['swaminarayan'])
+  const [budget, setBudgetRaw] = useState('250')
+  const [currency, setCurrencyRaw] = useState<'INR' | 'AED' | 'USD' | 'GBP'>('INR')
   
   // Research Tools Configuration
   const [allowInternalCatalog, setAllowInternalCatalog] = useState(true)
@@ -172,6 +182,26 @@ export default function GuardianAgentPage() {
 
   // Affirmative Consent Gate
   const [approveSave, setApproveSave] = useState(false)
+
+  // Review fix: clear affirmative save approval on ANY material edit (never revive stale approval!)
+  const setGoal = (val: string) => { setApproveSave(false); setGoalRaw(val) }
+  const setBudget = (val: string) => { setApproveSave(false); setBudgetRaw(val) }
+  const setConstraints = (updater: string[] | ((prev: string[]) => string[])) => {
+    setApproveSave(false)
+    setConstraintsRaw(updater)
+  }
+  const setCurrency = (next: 'INR' | 'AED' | 'USD' | 'GBP') => {
+    setApproveSave(false)
+    setCurrencyRaw(next)
+    // Sync ONLY untouched blank rows to the newly selected currency; NEVER overwrite entered evidence!
+    setProducts(curr =>
+      curr.map(p =>
+        !p.name.trim() && !p.ingredients.trim() && !p.allergenStatement.trim() && p.price === undefined
+          ? { ...p, currency: next }
+          : p
+      )
+    )
+  }
 
   // Evidence Inputs
   const [showManualEvidence, setShowManualEvidence] = useState(false)
@@ -194,6 +224,8 @@ export default function GuardianAgentPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const ocrAbortRef = useRef<AbortController | null>(null)
+  const ocrReqIdRef = useRef<string>('')
   const resultsSectionRef = useRef<HTMLElement>(null)
 
   const startCamera = async () => {
@@ -251,6 +283,12 @@ export default function GuardianAgentPage() {
   }
 
   const processImageEvidence = async (base64Image: string, sourceName: string) => {
+    ocrAbortRef.current?.abort()
+    const controller = new AbortController()
+    ocrAbortRef.current = controller
+    const reqId = createScanRequestId('agent_ocr')
+    ocrReqIdRef.current = reqId
+
     setIsOcrProcessing(true)
     setOcrStatusText('Reading packaging label via Vision OCR...')
     try {
@@ -258,6 +296,8 @@ export default function GuardianAgentPage() {
         ensurePersistentSession(),
         new Promise<null>(resolve => setTimeout(() => resolve(null), 4000))
       ]).catch(() => null)
+      if (ocrReqIdRef.current !== reqId || controller.signal.aborted) return
+
       const authHeader: Record<string, string> = {}
       if (activeSession?.access_token) {
         authHeader['Authorization'] = `Bearer ${activeSession.access_token}`
@@ -265,6 +305,7 @@ export default function GuardianAgentPage() {
       const res = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeader },
+        signal: controller.signal,
         body: JSON.stringify({
           image: base64Image,
           filename: sourceName,
@@ -272,6 +313,8 @@ export default function GuardianAgentPage() {
         })
       })
       const data = await res.json()
+      if (ocrReqIdRef.current !== reqId || controller.signal.aborted) return
+
       if (res.ok && data.success && data.analysis) {
         const a = data.analysis
         const ingText = Array.isArray(a.ingredients)
@@ -284,20 +327,23 @@ export default function GuardianAgentPage() {
         const newProd: ManualProduct = {
           id: `photo_${Date.now()}_${Math.random().toString(36).substring(7)}`,
           name: a.product_name || 'Scanned Food Product',
-          ingredients: ingText || 'Extracted from packaging photo',
-          allergenStatement: allergensText ? `Contains / May Contain: ${allergensText}` : 'No explicit allergens declared on visible label',
-          labelComplete: Boolean(ingText && ingText.length > 5),
+          ingredients: ingText || '',
+          allergenStatement: allergensText ? `Contains / May Contain: ${allergensText}` : '',
+          // P0 invariant: never auto-mark an uploaded label complete solely because OCR succeeded
+          labelComplete: false,
           evidenceSource: `Packaging Photo (${sourceName})`,
-          price: undefined
+          price: undefined,
+          currency: ''
         }
 
+        setApproveSave(false)
         setProducts(curr => {
           const hasOnlyBlank = curr.length === 1 && !curr[0].name && !curr[0].ingredients
           if (hasOnlyBlank) return [newProd]
           return [...curr, newProd]
         })
         setShowManualEvidence(true)
-        setOcrStatusText(`Extracted "${a.product_name || 'Product'}" ingredients successfully.`)
+        setOcrStatusText(`Extracted "${a.product_name || 'Product'}" — verify label completeness, price, and currency before running.`)
       } else {
         const fallbackProd: ManualProduct = {
           id: `photo_${Date.now()}`,
@@ -306,8 +352,10 @@ export default function GuardianAgentPage() {
           allergenStatement: '',
           labelComplete: false,
           evidenceSource: `Uploaded Photo (${sourceName})`,
-          price: undefined
+          price: undefined,
+          currency: ''
         }
+        setApproveSave(false)
         setProducts(curr => [...curr, fallbackProd])
         setShowManualEvidence(true)
         setOcrStatusText(
@@ -316,7 +364,8 @@ export default function GuardianAgentPage() {
             : (data?.message || data?.error || 'Could not auto-read label; added manual entry below.')
         )
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || ocrReqIdRef.current !== reqId) return
       console.warn('Vision OCR failed:', err)
       const fallbackProd: ManualProduct = {
         id: `photo_${Date.now()}`,
@@ -325,13 +374,17 @@ export default function GuardianAgentPage() {
         allergenStatement: '',
         labelComplete: false,
         evidenceSource: `Photo (${sourceName})`,
-        price: undefined
+        price: undefined,
+        currency: ''
       }
+      setApproveSave(false)
       setProducts(curr => [...curr, fallbackProd])
       setShowManualEvidence(true)
       setOcrStatusText('Vision OCR unavailable; added manual evidence entry below.')
     } finally {
-      setIsOcrProcessing(false)
+      if (ocrReqIdRef.current === reqId) {
+        setIsOcrProcessing(false)
+      }
     }
   }
 
@@ -386,6 +439,7 @@ export default function GuardianAgentPage() {
   }
 
   const updateProduct = (id: string, patch: Partial<ManualProduct>) => {
+    setApproveSave(false)
     setProducts(current => current.map(p => p.id === id ? { ...p, ...patch } : p))
   }
 
@@ -396,6 +450,7 @@ export default function GuardianAgentPage() {
   }
 
   const loadSampleEvidencePack = () => {
+    setApproveSave(false)
     setProducts(SAMPLE_EVIDENCE_PACK.map(item => ({ ...item })))
     setShowManualEvidence(true)
     setError('')
@@ -418,68 +473,37 @@ export default function GuardianAgentPage() {
     if (manualPayload && manualPayload.length > 0) {
       sourceItems = manualPayload.map(p => ({
         ...p,
-        currency,
+        // Preserve exact per-product currency (undefined if unspecified — NEVER overwrite with shopping currency!)
+        currency: p.currency ? (p.currency as 'INR' | 'AED' | 'USD' | 'GBP') : undefined,
         sourceType: 'USER_UPLOADED_LABEL' as const,
         verificationStatus: 'MANUALLY_PROVIDED' as const,
         evidenceLimitations: ['Evaluated locally in browser from user-supplied packaging text.']
       }))
     } else {
-      sourceLabel = 'CLIENT_FALLBACK_REFERENCE_CATALOG'
+      sourceLabel = 'NO_EVIDENCE_AVAILABLE'
       if (allowPublicOffCatalog) {
         try {
           const q = extractedQuery
-          const offCtrl = new AbortController()
-          const offTimer = setTimeout(() => offCtrl.abort(), 4500)
-          const offRes = await fetch(
-            `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=6`,
-            { signal: offCtrl.signal }
+          const proxyRes = await fetch(
+            `/api/guardian/public-search?q=${encodeURIComponent(q)}&currency=${encodeURIComponent(currency)}`
           )
-          clearTimeout(offTimer)
-          if (offRes.ok) {
-            const offJson = await offRes.json()
-            const offProducts = Array.isArray(offJson?.products) ? offJson.products : []
-            sourceItems = offProducts
-              .filter((op: any) => Boolean(op?.product_name))
-              .slice(0, 6)
-              .map((op: any) => ({
-                id: `off_${op.code || Math.random().toString(36).slice(2, 8)}`,
-                name: op.product_name || 'OpenFoodFacts Product',
-                brand: op.brands || undefined,
-                ingredients: op.ingredients_text || '',
-                allergenStatement: op.allergens || (Array.isArray(op.allergens_tags) ? op.allergens_tags.join(', ') : ''),
-                labelComplete: Boolean(op.ingredients_text),
-                evidenceSource: `Open Food Facts Public Search (${op.code || 'N/A'})`,
-                sourceType: 'OPEN_FOOD_FACTS_CROWDSOURCED' as const,
-                verificationStatus: 'CROWDSOURCED_COMMUNITY' as const,
-                evidenceLimitations: ['Crowdsourced public record evaluated locally in browser.'],
-                sourceUrl: op.code ? `https://world.openfoodfacts.org/product/${op.code}` : undefined,
-                price: undefined,
-                currency
-              }))
+          if (proxyRes.ok) {
+            const proxyJson = await proxyRes.json()
+            if (Array.isArray(proxyJson?.products) && proxyJson.products.length > 0) {
+              sourceItems = proxyJson.products
+              sourceLabel = 'CATALOG_EVIDENCE_ONLY'
+            }
           }
         } catch {
-          // Fallback to reference sample deck below if Open Food Facts is unreachable/blocked
+          // Never silently fabricate sample products when a live search fails
         }
-      }
-
-      if (sourceItems.length === 0) {
-        sourceItems = SAMPLE_EVIDENCE_PACK.map(item => ({
-          ...item,
-          price: currency === 'AED'
-            ? Math.max(2, Math.round(item.price / 10))
-            : currency === 'USD'
-            ? Math.max(1, Math.round(item.price / 40))
-            : item.price,
-          currency,
-          sourceType: 'INTERNAL_VERIFIED_CATALOG' as const,
-          verificationStatus: 'MANUALLY_PROVIDED' as const,
-          evidenceLimitations: ['Built-in reference pantry dataset (sign in & apply schema_guardian.sql for full cloud catalog & persistence).']
-        }))
       }
     }
 
+    const parsedBudgetQuery = parseMoneyBudgetQuery(goal, currency)
+    const budgetOperator: 'lt' | 'lte' = parsedBudgetQuery.found ? parsedBudgetQuery.operator : 'lte'
     const evaluated = sourceItems.map(item =>
-      evaluateDeterministicSafety(item, typedConstraints, budgetNum)
+      evaluateDeterministicSafety(item, typedConstraints, budgetNum, currency, budgetOperator)
     )
     const shortlistIds = evaluated.filter(e => e.status === 'candidate').map(e => e.id).slice(0, 5)
     const nowIso = new Date().toISOString()
@@ -590,12 +614,16 @@ export default function GuardianAgentPage() {
           goal,
           constraints,
           budget: budget ? Number(budget) : undefined,
+          budgetOperator: parseMoneyBudgetQuery(goal, currency).found ? parseMoneyBudgetQuery(goal, currency).operator : 'lte',
           currency,
           allowCatalogSearch: allowPartnerCatalog,
           allowInternalCatalog,
           allowPublicOffCatalog,
           allowPartnerCatalog,
-          products: manualPayload,
+          products: manualPayload?.map(p => ({
+            ...p,
+            currency: p.currency || undefined
+          })),
           maxResults: 5,
           approvedActions: approveSave ? ['save_shortlist'] : []
         })
@@ -637,7 +665,7 @@ export default function GuardianAgentPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-[#050608] text-zinc-100 selection:bg-emerald-500 selection:text-zinc-950 overflow-x-clip">
+    <div className="relative min-h-screen bg-[#040B08] text-zinc-100 selection:bg-[#059669] selection:text-white overflow-x-clip">
       {/* Tech dot-grid backdrop & ambient floating orbs */}
       <div
         aria-hidden="true"
@@ -651,7 +679,7 @@ export default function GuardianAgentPage() {
         aria-hidden="true"
         animate={{ scale: [1, 1.08, 1], opacity: [0.16, 0.24, 0.16] }}
         transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
-        className="pointer-events-none fixed -top-36 -left-32 h-[420px] w-[420px] rounded-full bg-emerald-500/20 blur-[130px]"
+        className="pointer-events-none fixed -top-36 -left-32 h-[420px] w-[420px] rounded-full bg-[#059669]/25 blur-[130px]"
       />
       <motion.div
         aria-hidden="true"
@@ -669,18 +697,26 @@ export default function GuardianAgentPage() {
           <div className="flex items-center justify-between flex-wrap gap-4">
             <Link
               href="/guardian"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#10B981] hover:text-[#D1FAE5] transition"
             >
               ← Back to Guardian Evidence Auditor
             </Link>
             <div className="flex items-center gap-2.5">
               {!user && (
-                <Link
-                  href="/auth"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-black text-black hover:bg-emerald-400 transition"
-                >
-                  Sign In to Run
-                </Link>
+                <>
+                  <Link
+                    href="/championship"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-[#34D399] hover:bg-emerald-500/20 transition"
+                  >
+                    Dubai Demo
+                  </Link>
+                  <Link
+                    href="/auth"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-black text-black hover:bg-[#10B981] transition"
+                  >
+                    Sign In for Cloud AI
+                  </Link>
+                </>
               )}
               <button
                 type="button"
@@ -690,7 +726,7 @@ export default function GuardianAgentPage() {
                 }}
                 className="inline-flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white border border-zinc-800 bg-[#0B0D10]/85 rounded-xl px-3.5 py-1.5 transition cursor-pointer"
               >
-                <History className="w-3.5 h-3.5 text-emerald-400" />
+                <History className="w-3.5 h-3.5 text-[#10B981]" />
                 {showHistory ? 'Hide History' : `Task History (${historyTasks.length})`}
               </button>
             </div>
@@ -702,9 +738,9 @@ export default function GuardianAgentPage() {
               <div className="relative z-10">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300 border border-emerald-500/30">
-                      <Bot className="w-3.5 h-3.5 text-emerald-400" />
-                      ScanSafe Guardian AI · Phase 2
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#059669]/15 px-3 py-1 text-[11px] font-bold text-[#D1FAE5] border border-[#10B981]/35">
+                      <Bot className="w-3.5 h-3.5 text-[#10B981]" />
+                      ScanSafe Guardian AI · v{APP_VERSION}
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 border border-amber-500/30">
                       <Sparkles className="w-3 h-3" /> Pro &amp; Super Cockpit
@@ -729,7 +765,7 @@ export default function GuardianAgentPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-5 border-t border-white/10">
                   <div className="rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5">
                     <div className="text-[10px] font-mono uppercase text-zinc-500">Active Rules</div>
-                    <div className="text-base font-black text-emerald-400 mt-0.5">{constraints.length} Selected</div>
+                    <div className="text-base font-black text-[#10B981] mt-0.5">{constraints.length} Selected</div>
                   </div>
                   <div className="rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5">
                     <div className="text-[10px] font-mono uppercase text-zinc-500">Catalog Feeds</div>
@@ -754,7 +790,7 @@ export default function GuardianAgentPage() {
                 {/* What Guardian Agent Does & Why Users Upgrade */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
                   <div className="rounded-2xl border border-white/10 bg-black/45 p-4">
-                    <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
+                    <div className="flex items-center gap-2 text-[#10B981] text-xs font-bold mb-1.5">
                       <Search className="w-4 h-4" /> 1. Multi-Product Discovery
                     </div>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
@@ -762,7 +798,7 @@ export default function GuardianAgentPage() {
                     </p>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-black/45 p-4">
-                    <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
+                    <div className="flex items-center gap-2 text-[#10B981] text-xs font-bold mb-1.5">
                       <Ban className="w-4 h-4" /> 2. Cultural &amp; Allergen Firewall
                     </div>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
@@ -770,7 +806,7 @@ export default function GuardianAgentPage() {
                     </p>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-black/45 p-4">
-                    <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
+                    <div className="flex items-center gap-2 text-[#10B981] text-xs font-bold mb-1.5">
                       <ShieldCheck className="w-4 h-4" /> 3. Verified Shortlists &amp; Buy Links
                     </div>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
@@ -783,12 +819,44 @@ export default function GuardianAgentPage() {
           </div>
         </div>
 
+        {/* Mode Switcher: Autonomous Agent | Smart Basket 2.2.2 */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveWorkspaceTab('agent')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold border transition cursor-pointer ${
+              activeWorkspaceTab === 'agent'
+                ? 'bg-[#10B981] border-[#10B981] text-[#040B08]'
+                : 'bg-[#071710] border-emerald-900/60 text-emerald-100 hover:border-emerald-500/50'
+            }`}
+          >
+            <Bot className="w-4 h-4" />
+            Autonomous Agent
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveWorkspaceTab('basket')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold border transition cursor-pointer ${
+              activeWorkspaceTab === 'basket'
+                ? 'bg-[#10B981] border-[#10B981] text-[#040B08]'
+                : 'bg-[#071710] border-emerald-900/60 text-emerald-100 hover:border-emerald-500/50'
+            }`}
+          >
+            <ShoppingBag className="w-4 h-4" />
+            Smart Basket v{APP_VERSION}
+          </button>
+        </div>
+
+        {activeWorkspaceTab === 'basket' && (
+          <SmartBasketPanel currency={currency} initialBudget={currency === 'INR' ? 500 : 150} />
+        )}
+
         {/* Task History Drawer (If toggled) */}
-        {showHistory && (
+        {activeWorkspaceTab === 'agent' && showHistory && (
           <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-zinc-200 flex items-center gap-2">
-                <History className="w-4 h-4 text-emerald-400" />
+                <History className="w-4 h-4 text-[#10B981]" />
                 Persistent Agent Vault (Supabase RLS)
               </h2>
               {historyLoading && <span className="text-xs text-zinc-500">Loading...</span>}
@@ -807,7 +875,7 @@ export default function GuardianAgentPage() {
                         {new Date(t.created_at).toLocaleString()} • {t.shortlist?.length || 0} candidate(s)
                       </p>
                     </div>
-                    <span className="text-emerald-400 font-mono text-[11px] bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-900/40">
+                    <span className="text-[#10B981] font-mono text-[11px] bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-900/40">
                       ID: {t.run_id.slice(0, 8)}
                     </span>
                   </div>
@@ -817,11 +885,13 @@ export default function GuardianAgentPage() {
           </section>
         )}
 
+        {activeWorkspaceTab === 'agent' && (
+        <>
         {/* Step 1: Goal & Objectives */}
         <section className="rounded-3xl p-[1px] bg-gradient-to-b from-white/15 to-zinc-900/90 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
           <div className="rounded-[23px] bg-[#080B0F]/95 p-6 sm:p-7 backdrop-blur-xl space-y-5">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-black text-emerald-400">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#059669]/20 border border-[#10B981]/35 text-xs font-black text-[#10B981]">
                 1
               </span>
               <h2 className="text-lg font-bold text-white">Define Research Objective</h2>
@@ -835,7 +905,7 @@ export default function GuardianAgentPage() {
                 aria-label="Natural Language Goal"
                 rows={2}
                 maxLength={500}
-                className="w-full rounded-xl border border-white/10 bg-black/70 p-3.5 text-sm text-zinc-100 placeholder-zinc-500 focus:border-emerald-400 focus:outline-none transition"
+                className="w-full rounded-xl border border-white/10 bg-black/70 p-3.5 text-sm text-zinc-100 placeholder-zinc-500 focus:border-[#10B981] focus:outline-none transition"
                 value={goal}
                 onChange={e => setGoal(e.target.value)}
                 placeholder="e.g. Find peanut-free oat breakfast options under 300 INR"
@@ -862,7 +932,7 @@ export default function GuardianAgentPage() {
                         setConstraints(['swaminarayan'])
                       }
                     }}
-                    className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-1.5 text-[11px] text-zinc-300 hover:text-white hover:border-emerald-500/40 transition cursor-pointer"
+                    className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-1.5 text-[11px] text-zinc-300 hover:text-white hover:border-[#10B981]/45 transition cursor-pointer"
                   >
                     {preset.slice(0, 38)}...
                   </button>
@@ -885,7 +955,7 @@ export default function GuardianAgentPage() {
                       onClick={() => toggleConstraint(c.id)}
                       className={`rounded-xl px-3.5 py-2 text-xs font-bold transition border cursor-pointer ${
                         active
-                          ? 'bg-emerald-500/15 text-emerald-200 border-emerald-400 shadow-[0_0_18px_rgba(16,185,129,0.2)]'
+                          ? 'bg-[#059669]/20 text-emerald-200 border-[#10B981] shadow-[0_0_18px_rgba(16,185,129,0.2)]'
                           : 'bg-black/60 text-zinc-400 border-white/10 hover:border-white/25 hover:text-zinc-200'
                       }`}
                     >
@@ -907,7 +977,7 @@ export default function GuardianAgentPage() {
                   type="number"
                   min="1"
                   aria-label="Budget Ceiling"
-                  className="w-full rounded-xl border border-white/10 bg-black/70 p-3 text-sm text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-black/70 p-3 text-sm text-zinc-100 focus:border-[#10B981] focus:outline-none"
                   value={budget}
                   onChange={e => setBudget(e.target.value)}
                 />
@@ -918,13 +988,14 @@ export default function GuardianAgentPage() {
                 </label>
                 <select
                   aria-label="Currency"
-                  className="w-full rounded-xl border border-white/10 bg-black/70 p-3 text-sm text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-black/70 p-3 text-sm text-zinc-100 focus:border-[#10B981] focus:outline-none"
                   value={currency}
                   onChange={e => setCurrency(e.target.value as typeof currency)}
                 >
                   <option value="INR">INR (₹ - Indian Rupee)</option>
                   <option value="AED">AED (د.إ - UAE Dirham)</option>
                   <option value="USD">USD ($ - US Dollar)</option>
+                  <option value="GBP">GBP (£ - British Pound)</option>
                 </select>
               </div>
             </div>
@@ -935,7 +1006,7 @@ export default function GuardianAgentPage() {
         <section className="rounded-3xl p-[1px] bg-gradient-to-b from-white/15 to-zinc-900/90 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
           <div className="rounded-[23px] bg-[#080B0F]/95 p-6 sm:p-7 backdrop-blur-xl space-y-5">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-black text-emerald-400">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#059669]/20 border border-[#10B981]/35 text-xs font-black text-[#10B981]">
                 2
               </span>
               <h2 className="text-lg font-bold text-white">Authorized Research Sources &amp; Evidence</h2>
@@ -950,10 +1021,10 @@ export default function GuardianAgentPage() {
                 allowInternalCatalog ? 'border-emerald-500/60 bg-emerald-950/25 shadow-[0_0_20px_rgba(16,185,129,0.12)]' : 'border-white/10 bg-black/50'
               }`}>
                 <div className="flex items-start justify-between">
-                  <Database className={`w-5 h-5 ${allowInternalCatalog ? 'text-emerald-400' : 'text-zinc-500'}`} />
+                  <Database className={`w-5 h-5 ${allowInternalCatalog ? 'text-[#10B981]' : 'text-zinc-500'}`} />
                   <input
                     type="checkbox"
-                    className="rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
+                    className="rounded border-zinc-700 bg-zinc-900 text-[#059669] focus:ring-0"
                     checked={allowInternalCatalog}
                     onChange={e => setAllowInternalCatalog(e.target.checked)}
                   />
@@ -969,10 +1040,10 @@ export default function GuardianAgentPage() {
                 allowPublicOffCatalog ? 'border-emerald-500/60 bg-emerald-950/25 shadow-[0_0_20px_rgba(16,185,129,0.12)]' : 'border-white/10 bg-black/50'
               }`}>
                 <div className="flex items-start justify-between">
-                  <Globe className={`w-5 h-5 ${allowPublicOffCatalog ? 'text-emerald-400' : 'text-zinc-500'}`} />
+                  <Globe className={`w-5 h-5 ${allowPublicOffCatalog ? 'text-[#10B981]' : 'text-zinc-500'}`} />
                   <input
                     type="checkbox"
-                    className="rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
+                    className="rounded border-zinc-700 bg-zinc-900 text-[#059669] focus:ring-0"
                     checked={allowPublicOffCatalog}
                     onChange={e => setAllowPublicOffCatalog(e.target.checked)}
                   />
@@ -988,10 +1059,10 @@ export default function GuardianAgentPage() {
                 allowPartnerCatalog ? 'border-emerald-500/60 bg-emerald-950/25 shadow-[0_0_20px_rgba(16,185,129,0.12)]' : 'border-white/10 bg-black/50'
               }`}>
                 <div className="flex items-start justify-between">
-                  <Lock className={`w-5 h-5 ${allowPartnerCatalog ? 'text-emerald-400' : 'text-zinc-500'}`} />
+                  <Lock className={`w-5 h-5 ${allowPartnerCatalog ? 'text-[#10B981]' : 'text-zinc-500'}`} />
                   <input
                     type="checkbox"
-                    className="rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
+                    className="rounded border-zinc-700 bg-zinc-900 text-[#059669] focus:ring-0"
                     checked={allowPartnerCatalog}
                     onChange={e => setAllowPartnerCatalog(e.target.checked)}
                   />
@@ -1008,11 +1079,14 @@ export default function GuardianAgentPage() {
             <div className="flex flex-col sm:flex-row gap-2">
               <button
                 type="button"
-                onClick={() => setShowManualEvidence(!showManualEvidence)}
+                onClick={() => {
+                  setApproveSave(false)
+                  setShowManualEvidence(!showManualEvidence)
+                }}
                 className="flex-1 flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-zinc-300 hover:text-white transition cursor-pointer"
               >
                 <span className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-emerald-400" />
+                  <FileText className="w-4 h-4 text-[#10B981]" />
                   Provide Specific Physical Package Evidence ({products.length} Item{products.length > 1 ? 's' : ''})
                 </span>
                 {showManualEvidence ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -1020,7 +1094,7 @@ export default function GuardianAgentPage() {
               <button
                 type="button"
                 onClick={loadSampleEvidencePack}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-4 py-2.5 text-xs font-bold text-emerald-300 transition cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-[#059669]/15 hover:bg-[#059669]/25 px-4 py-2.5 text-xs font-bold text-[#D1FAE5] transition cursor-pointer shrink-0"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Load Sample 3-Product Audit
@@ -1035,9 +1109,9 @@ export default function GuardianAgentPage() {
                 </p>
 
                 {/* CAMERA & PHOTO UPLOAD TOOLBAR */}
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="rounded-xl border border-[#10B981]/35 bg-[#071710]/80 p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#059669]/25 text-[#10B981] border border-[#10B981]/35 shrink-0">
                       <Camera className="w-5 h-5" />
                     </span>
                     <div>
@@ -1053,7 +1127,7 @@ export default function GuardianAgentPage() {
                       type="button"
                       onClick={startCamera}
                       disabled={isOcrProcessing}
-                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black px-3.5 py-2 text-xs font-bold transition shadow-sm"
+                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-[#10B981] disabled:opacity-50 text-black px-3.5 py-2 text-xs font-bold transition shadow-sm"
                     >
                       <Camera className="w-4 h-4 text-black" />
                       Take Photo
@@ -1080,8 +1154,8 @@ export default function GuardianAgentPage() {
                 </div>
 
                 {(isOcrProcessing || ocrStatusText) && (
-                  <div className="rounded-lg border border-emerald-500/40 bg-zinc-900 p-3 flex items-center gap-2.5 text-xs text-emerald-300">
-                    {isOcrProcessing && <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin shrink-0" />}
+                  <div className="rounded-lg border border-[#10B981]/45 bg-zinc-900 p-3 flex items-center gap-2.5 text-xs text-[#D1FAE5]">
+                    {isOcrProcessing && <RefreshCw className="w-4 h-4 text-[#10B981] animate-spin shrink-0" />}
                     <span>{ocrStatusText || 'Extracting ingredients from packaging image via Vision OCR...'}</span>
                   </div>
                 )}
@@ -1093,7 +1167,10 @@ export default function GuardianAgentPage() {
                       {products.length > 1 && (
                         <button
                           type="button"
-                          onClick={() => setProducts(curr => curr.filter(x => x.id !== p.id))}
+                          onClick={() => {
+                            setApproveSave(false)
+                            setProducts(curr => curr.filter(x => x.id !== p.id))
+                          }}
                           className="text-[11px] text-rose-400 hover:text-rose-300"
                         >
                           Remove
@@ -1101,7 +1178,7 @@ export default function GuardianAgentPage() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <input
                         placeholder="Product Name"
                         className="rounded border border-zinc-800 bg-zinc-950 p-2 text-xs text-zinc-100"
@@ -1115,6 +1192,18 @@ export default function GuardianAgentPage() {
                         value={p.price ?? ''}
                         onChange={e => updateProduct(p.id, { price: e.target.value ? Number(e.target.value) : undefined })}
                       />
+                      <select
+                        aria-label={`Currency for item ${idx + 1}`}
+                        value={p.currency}
+                        onChange={e => updateProduct(p.id, { currency: e.target.value as 'INR' | 'AED' | 'USD' | 'GBP' | '' })}
+                        className="rounded border border-zinc-800 bg-zinc-950 p-2 text-xs text-zinc-100"
+                      >
+                        <option value="AED">AED</option>
+                        <option value="USD">USD</option>
+                        <option value="GBP">GBP</option>
+                        <option value="INR">INR</option>
+                        <option value="">Unspecified</option>
+                      </select>
                     </div>
 
                     <textarea
@@ -1145,7 +1234,7 @@ export default function GuardianAgentPage() {
                           type="checkbox"
                           checked={p.labelComplete}
                           onChange={e => updateProduct(p.id, { labelComplete: e.target.checked })}
-                          className="rounded border-zinc-700 bg-zinc-900 text-emerald-500"
+                          className="rounded border-zinc-700 bg-zinc-900 text-[#059669]"
                         />
                         Label is complete and readable
                       </label>
@@ -1155,7 +1244,10 @@ export default function GuardianAgentPage() {
 
                 <button
                   type="button"
-                  onClick={() => setProducts(curr => [...curr, blankProduct()])}
+                  onClick={() => {
+                    setApproveSave(false)
+                    setProducts(curr => [...curr, blankProduct(currency)])
+                  }}
                   className="rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-bold text-zinc-200 hover:border-white/30 transition cursor-pointer"
                 >
                   + Add Another Evidence Record
@@ -1170,7 +1262,7 @@ export default function GuardianAgentPage() {
         <section className="rounded-3xl p-[1px] bg-gradient-to-b from-emerald-500/35 via-white/10 to-zinc-900/90 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
           <div className="rounded-[23px] bg-[#080B0F]/95 p-6 sm:p-7 backdrop-blur-xl space-y-5">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-black text-emerald-400">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#059669]/20 border border-[#10B981]/35 text-xs font-black text-[#10B981]">
                 3
               </span>
               <h2 className="text-lg font-bold text-white">Execution Authorization &amp; Launch</h2>
@@ -1182,7 +1274,7 @@ export default function GuardianAgentPage() {
                   type="checkbox"
                   checked={approveSave}
                   onChange={e => setApproveSave(e.target.checked)}
-                  className="mt-1 rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
+                  className="mt-1 rounded border-zinc-700 bg-zinc-900 text-[#059669] focus:ring-0"
                 />
                 <div className="text-xs">
                   <span className="font-semibold text-zinc-200 block">
@@ -1244,7 +1336,7 @@ export default function GuardianAgentPage() {
           <section ref={resultsSectionRef} aria-live="polite" className="space-y-6 pt-4 border-t border-white/10">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
-                <span className="text-xs font-mono text-emerald-400 uppercase tracking-widest">
+                <span className="text-xs font-mono text-[#10B981] uppercase tracking-widest">
                   Autonomous Plan Completed
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1">
@@ -1253,7 +1345,7 @@ export default function GuardianAgentPage() {
               </div>
               <div className="text-right text-xs font-mono text-zinc-400 bg-black/60 border border-white/10 rounded-xl px-3.5 py-2">
                 <p>Run: <strong className="text-white">{result.runId.slice(0, 8)}</strong></p>
-                <p>Source: <strong className="text-emerald-300">{result.sourceMode}</strong></p>
+                <p>Source: <strong className="text-[#D1FAE5]">{result.sourceMode}</strong></p>
               </div>
             </div>
 
@@ -1263,9 +1355,9 @@ export default function GuardianAgentPage() {
                 <div className="text-[10px] font-mono uppercase text-zinc-500">Screened</div>
                 <div className="text-2xl font-black text-white mt-0.5">{result.products.length}</div>
               </div>
-              <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/20 p-4">
-                <div className="text-[10px] font-mono uppercase text-emerald-300">Safe Candidates</div>
-                <div className="text-2xl font-black text-emerald-400 mt-0.5">{result.shortlist.length}</div>
+              <div className="rounded-2xl border border-emerald-500/35 bg-[#071710]/80 p-4">
+                <div className="text-[10px] font-mono uppercase text-[#D1FAE5]">Safe Candidates</div>
+                <div className="text-2xl font-black text-[#10B981] mt-0.5">{result.shortlist.length}</div>
               </div>
               <div className="rounded-2xl border border-rose-500/35 bg-rose-950/20 p-4">
                 <div className="text-[10px] font-mono uppercase text-rose-300">Cannot Eat</div>
@@ -1289,7 +1381,7 @@ export default function GuardianAgentPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
                 {result.plan.map((stepDesc, sIdx) => (
                   <div key={sIdx} className="flex items-start gap-2.5 text-zinc-300 bg-black/55 p-3 rounded-xl border border-white/10">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#10B981] mt-0.5 flex-shrink-0" />
                     <span>{stepDesc}</span>
                   </div>
                 ))}
@@ -1332,10 +1424,10 @@ export default function GuardianAgentPage() {
             )}
 
             {/* Shortlist Card */}
-            <div className="rounded-xl border border-emerald-900/60 bg-emerald-950/20 p-5 space-y-3">
+            <div className="rounded-xl border border-emerald-900/60 bg-[#071710]/80 p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-emerald-300 flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <h3 className="text-sm font-bold text-[#D1FAE5] flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#10B981]" />
                   Verified Candidate Shortlist ({result.shortlist.length})
                 </h3>
                 <span className="text-xs text-zinc-400 font-mono">
@@ -1349,64 +1441,43 @@ export default function GuardianAgentPage() {
                     const matched = result.products.find(p => p.id === id)
                     const prodName = matched?.name || id
                     return (
-                      <div key={id} className="rounded-xl bg-zinc-900/90 border border-emerald-500/40 p-4 space-y-2.5 text-xs shadow-md">
+                      <div key={id} className="rounded-xl bg-zinc-900/90 border border-[#10B981]/45 p-4 space-y-2.5 text-xs shadow-md">
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <strong className="text-zinc-100 font-bold text-sm block">{prodName}</strong>
                             {matched?.price !== null && matched?.price !== undefined && (
-                              <p className="text-emerald-400 text-xs font-mono font-bold mt-0.5">
+                              <p className="text-[#10B981] text-xs font-mono font-bold mt-0.5">
                                 {matched.price} {matched.currency}
                               </p>
                             )}
                           </div>
-                          <span className="text-[10px] uppercase font-bold text-emerald-400 bg-emerald-950/90 px-2 py-0.5 rounded border border-emerald-800 shrink-0">
+                          <span className="text-[10px] uppercase font-bold text-[#10B981] bg-emerald-950/90 px-2 py-0.5 rounded border border-emerald-800 shrink-0">
                             Verified Candidate
                           </span>
                         </div>
 
-                        {/* GO TO PRODUCT / BUY LINKS */}
+                        {/* GO TO PRODUCT / BUY LINKS (Region-aware by currency) */}
                         <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-zinc-800">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1 mr-1">
-                            <ShoppingBag className="w-3 h-3 text-emerald-400" /> Go to Product:
+                            <ShoppingBag className="w-3 h-3 text-[#10B981]" /> Go to Product:
                           </span>
-                          <a
-                            href={`https://blinkit.com/s/?q=${encodeURIComponent(prodName)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded bg-yellow-400/10 hover:bg-yellow-400/20 text-yellow-300 border border-yellow-400/30 px-2 py-0.5 text-[10px] font-bold transition"
-                          >
-                            Blinkit <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
-                          <a
-                            href={`https://www.zeptonow.com/search?q=${encodeURIComponent(prodName)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-0.5 text-[10px] font-bold transition"
-                          >
-                            Zepto <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
-                          <a
-                            href={`https://www.bigbasket.com/ps/?q=${encodeURIComponent(prodName)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2 py-0.5 text-[10px] font-bold transition"
-                          >
-                            BigBasket <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
-                          <a
-                            href={`https://www.amazon.in/s?k=${encodeURIComponent(prodName)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded bg-orange-500/10 hover:bg-orange-500/20 text-orange-300 border border-orange-500/30 px-2 py-0.5 text-[10px] font-bold transition"
-                          >
-                            Amazon <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
+                          {getLocalizedRetailerLinks(prodName, currency).map(store => (
+                            <a
+                              key={store.label}
+                              href={store.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold transition hover:opacity-90 ${store.colorClass}`}
+                            >
+                              {store.label} <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          ))}
                           {matched?.sourceUrl && (
                             <a
                               href={matched.sourceUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold transition"
+                              className="inline-flex items-center gap-1 rounded bg-[#059669]/15 hover:bg-[#059669]/25 text-[#D1FAE5] border border-[#10B981]/35 px-2 py-0.5 text-[10px] font-bold transition"
                             >
                               Source Data <ExternalLink className="w-2.5 h-2.5" />
                             </a>
@@ -1468,7 +1539,7 @@ export default function GuardianAgentPage() {
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                               isCandidate
-                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                                ? 'bg-emerald-950 text-[#D1FAE5] border border-emerald-800'
                                 : isExcluded
                                 ? 'bg-rose-950 text-rose-300 border border-rose-800'
                                 : 'bg-amber-950 text-amber-300 border border-amber-800'
@@ -1488,49 +1559,28 @@ export default function GuardianAgentPage() {
                         ))}
                       </div>
 
-                      {/* GO TO PRODUCT / BUY LINKS */}
+                      {/* GO TO PRODUCT / BUY LINKS (Region-aware by currency) */}
                       <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-zinc-800/60">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1 mr-1">
-                          <ShoppingBag className="w-3 h-3 text-emerald-400" /> Go to Product:
+                          <ShoppingBag className="w-3 h-3 text-[#10B981]" /> Go to Product:
                         </span>
-                        <a
-                          href={`https://blinkit.com/s/?q=${encodeURIComponent(p.name)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded bg-yellow-400/10 hover:bg-yellow-400/20 text-yellow-300 border border-yellow-400/30 px-2 py-0.5 text-[10px] font-bold transition"
-                        >
-                          Blinkit <ExternalLink className="w-2.5 h-2.5" />
-                        </a>
-                        <a
-                          href={`https://www.zeptonow.com/search?q=${encodeURIComponent(p.name)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-0.5 text-[10px] font-bold transition"
-                        >
-                          Zepto <ExternalLink className="w-2.5 h-2.5" />
-                        </a>
-                        <a
-                          href={`https://www.bigbasket.com/ps/?q=${encodeURIComponent(p.name)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2 py-0.5 text-[10px] font-bold transition"
-                        >
-                          BigBasket <ExternalLink className="w-2.5 h-2.5" />
-                        </a>
-                        <a
-                          href={`https://www.amazon.in/s?k=${encodeURIComponent(p.name)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded bg-orange-500/10 hover:bg-orange-500/20 text-orange-300 border border-orange-500/30 px-2 py-0.5 text-[10px] font-bold transition"
-                        >
-                          Amazon <ExternalLink className="w-2.5 h-2.5" />
-                        </a>
+                        {getLocalizedRetailerLinks(p.name, p.currency || currency).map(store => (
+                          <a
+                            key={store.label}
+                            href={store.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold transition hover:opacity-90 ${store.colorClass}`}
+                          >
+                            {store.label} <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        ))}
                         {p.sourceUrl && (
                           <a
                             href={p.sourceUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold transition"
+                            className="inline-flex items-center gap-1 rounded bg-[#059669]/15 hover:bg-[#059669]/25 text-[#D1FAE5] border border-[#10B981]/35 px-2 py-0.5 text-[10px] font-bold transition"
                           >
                             Source Data <ExternalLink className="w-2.5 h-2.5" />
                           </a>
@@ -1554,7 +1604,7 @@ export default function GuardianAgentPage() {
                     <div>
                       <span className={`font-bold uppercase text-[10px] px-1.5 py-0.5 rounded mr-2 ${
                         s.status === 'completed'
-                          ? 'bg-emerald-950 text-emerald-300'
+                          ? 'bg-emerald-950 text-[#D1FAE5]'
                           : s.status === 'failed'
                           ? 'bg-rose-950 text-rose-300'
                           : 'bg-zinc-800 text-zinc-400'
@@ -1586,6 +1636,8 @@ export default function GuardianAgentPage() {
             </div>
           </section>
         )}
+        </>
+        )}
 
       </main>
 
@@ -1595,7 +1647,7 @@ export default function GuardianAgentPage() {
           <div className="relative w-full max-w-lg rounded-2xl border border-zinc-700 bg-zinc-950 p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Camera className="w-5 h-5 text-emerald-400" />
+                <Camera className="w-5 h-5 text-[#10B981]" />
                 <h3 className="text-sm font-bold text-white">Capture Food Package Label</h3>
               </div>
               <button
@@ -1629,8 +1681,8 @@ export default function GuardianAgentPage() {
                     className="h-full w-full object-cover"
                   />
                   {/* Framing Crosshair Overlay */}
-                  <div className="absolute inset-6 border-2 border-dashed border-emerald-400/60 rounded-lg pointer-events-none flex flex-col justify-between p-2">
-                    <span className="text-[10px] uppercase font-mono tracking-wider text-emerald-400 bg-black/60 px-1.5 py-0.5 rounded self-start">
+                  <div className="absolute inset-6 border-2 border-dashed border-[#10B981]/60 rounded-lg pointer-events-none flex flex-col justify-between p-2">
+                    <span className="text-[10px] uppercase font-mono tracking-wider text-[#10B981] bg-black/60 px-1.5 py-0.5 rounded self-start">
                       Align Ingredients & Allergen Box
                     </span>
                     <span className="text-[10px] font-mono text-zinc-400 bg-black/60 px-1.5 py-0.5 rounded self-end">
@@ -1652,7 +1704,7 @@ export default function GuardianAgentPage() {
                   <button
                     type="button"
                     onClick={capturePhoto}
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black px-4 py-2.5 text-xs font-bold transition shadow-lg shadow-emerald-500/20"
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-[#059669] text-white px-4 py-2.5 text-xs font-bold transition shadow-lg shadow-emerald-500/20"
                   >
                     <Camera className="w-4 h-4 text-black" />
                     Snap Photo & Extract Evidence

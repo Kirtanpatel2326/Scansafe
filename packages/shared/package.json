@@ -1,0 +1,7 @@
+{
+  "name": "@scansafe/shared",
+  "version": "2.1.0",
+  "private": true,
+  "main": "index.ts",
+  "types": "index.ts"
+}

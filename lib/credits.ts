@@ -1,5 +1,5 @@
 import { createAdminClient } from "./supabase-server";
-import { getScanPack, CREDIT_COSTS, evaluateFreeTrial } from "./plans";
+import { getScanPack, getSubscriptionDurationDays, CREDIT_COSTS, evaluateFreeTrial } from "./plans";
 
 export type CreditAction = 
   | "purchase"
@@ -76,6 +76,44 @@ export interface OperationSaveResult {
   message?: string;
 }
 
+export async function enforceSubscriptionExpiry(userId: string): Promise<{
+  subscriptionExpired: boolean;
+}> {
+  if (!userId) return { subscriptionExpired: false };
+  try {
+    const adminClient = createAdminClient();
+    const { data: profile } = await adminClient
+      .from("profiles")
+      .select("plan, plan_type, plan_expires_at, scan_credits")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (!profile) return { subscriptionExpired: false };
+
+    // Time-bound subscriptions expire cleanly when plan_expires_at passes
+    if (profile.plan_expires_at) {
+      const expiresMs = new Date(profile.plan_expires_at).getTime();
+      if (Number.isFinite(expiresMs) && expiresMs <= Date.now()) {
+        await adminClient
+          .from("profiles")
+          .update({
+            plan: "free",
+            plan_type: "free",
+            plan_expires_at: null,
+            scan_credits: 0,
+          })
+          .eq("id", userId);
+        return { subscriptionExpired: true };
+      }
+    }
+
+    return { subscriptionExpired: false };
+  } catch {
+    // Graceful no-op if plan_expires_at column is not migrated yet
+    return { subscriptionExpired: false };
+  }
+}
+
 export async function enforceFreeTrialExpiry(
   userId: string,
   userCreatedAt?: string | null
@@ -83,6 +121,8 @@ export async function enforceFreeTrialExpiry(
   if (!userId || !userCreatedAt) {
     return { expired: false, expiresAt: null, daysRemaining: 0 };
   }
+
+  await enforceSubscriptionExpiry(userId);
 
   const adminClient = createAdminClient();
   const { data: profile } = await adminClient
@@ -858,6 +898,32 @@ export async function fulfillOrderPayment(
 
     if (!rpcData || !rpcData.success) {
       return { success: false, error: rpcData?.error || "Order fulfillment failed" };
+    }
+
+    // Apply bounded subscription expiration & exact tier metadata when fulfilling recurring/period packs
+    const pack = getScanPack(packId);
+    const durationDays = pack ? getSubscriptionDurationDays(pack) : null;
+    if (pack && durationDays) {
+      try {
+        const { data: orderRow } = await adminClient
+          .from("payment_orders")
+          .select("user_id")
+          .eq("id", orderId)
+          .maybeSingle();
+        if (orderRow?.user_id) {
+          const expiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+          await adminClient
+            .from("profiles")
+            .update({
+              plan: pack.tier || "pro",
+              plan_type: pack.id,
+              plan_expires_at: expiresAt,
+            })
+            .eq("id", orderRow.user_id);
+        }
+      } catch {
+        // Non-fatal if plan_expires_at column hasn't been migrated yet
+      }
     }
 
     return {

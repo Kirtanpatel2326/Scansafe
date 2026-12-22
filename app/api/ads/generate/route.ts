@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { generateViralAd, VIRAL_PRODUCT_PRESETS } from '@/lib/ad-generator'
+import { requireAdminUser } from '@/lib/admin-auth'
 import { z } from 'zod'
 
 const GenerateAdSchema = z.object({
@@ -13,6 +14,11 @@ const GenerateAdSchema = z.object({
 })
 
 export async function POST(req: Request) {
+  const auth = await requireAdminUser(req)
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status })
+  }
+
   try {
     let body = {}
     try {
@@ -63,7 +69,12 @@ export async function POST(req: Request) {
   }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await requireAdminUser(req)
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status })
+  }
+
   return NextResponse.json({
     success: true,
     presets: VIRAL_PRODUCT_PRESETS

@@ -118,9 +118,9 @@ export default function LanguageSwitcher() {
   return (
     <div className="relative flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5 text-zinc-300">
       {updating ? (
-        <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+        <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#10B981]" />
       ) : (
-        <Globe className="w-3.5 h-3.5 text-emerald-400" />
+        <Globe className="w-3.5 h-3.5 text-[#10B981]" />
       )}
       <select
         value={selectedLang}

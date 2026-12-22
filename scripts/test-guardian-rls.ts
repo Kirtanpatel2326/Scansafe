@@ -283,19 +283,22 @@ async function main() {
     let mockSaveCalled = false
     const res = await runGuardianAutonomousAgent(
       {
-        goal: 'Peanut-free cookies under 100',
+        goal: 'Find cookies up to 100 INR',
         constraints: ['peanut'],
+        budget: 100,
+        currency: 'INR',
         approvedActions: ['save_shortlist'],
         products: [
           {
             id: 'cookie_1',
             name: 'Oat Cookie',
             ingredients: 'oats, honey, raisins',
-            allergenStatement: 'Contains: none declared',
+            allergenStatement: 'No declared major allergens on package.',
             labelComplete: true,
             evidenceSource: 'Verified test package',
             price: 50,
-            currency: 'INR'
+            currency: 'INR',
+            categoriesDeclared: ['cookies']
           }
         ]
       },
@@ -308,6 +311,7 @@ async function main() {
       }
     )
 
+    assert(res.shortlist.length === 1, `Expected 1 verified candidate, got ${res.shortlist.length}`)
     assert(mockSaveCalled, 'Mock save was not triggered')
     assert(res.saved === false, 'CRITICAL INCONSISTENCY: failed save reported saved: true!')
     assert(res.retrievalErrors.some(e => e.includes('Failed to persist shortlist')), 'Error was not logged in response')

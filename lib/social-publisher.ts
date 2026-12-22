@@ -7,6 +7,8 @@
  * 3. Unified Webhook Bridge (Zapier, Make.com, N8N, or Ayrshare for 1-click posting without OAuth overhead)
  */
 
+import { fetchBoundedRemoteBuffer, MAX_REMOTE_MEDIA_BYTES, validateSafeExternalUrl } from './network-security'
+
 export interface PublishRequest {
   adId: string
   title: string
@@ -47,11 +49,15 @@ export async function publishToInstagramReels(
   igUserId: string
 ): Promise<PublishResult> {
   try {
+    await validateSafeExternalUrl(videoUrl)
+
     // Step 1: Create media container for REELS
     const containerRes = await fetch(
-      `https://graph.facebook.com/v19.0/${igUserId}/media`,
+      `https://graph.facebook.com/v19.0/${encodeURIComponent(igUserId)}/media`,
       {
         method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           media_type: 'REELS',
@@ -183,21 +189,24 @@ export async function publishToYouTubeShorts(
       throw new Error('YouTube did not return a resumable upload location URL.')
     }
 
-    // Fetch video stream from storage and pipe to YouTube
-    const videoStreamRes = await fetch(videoUrl)
-    if (!videoStreamRes.ok) {
-      throw new Error('Unable to download generated video to pipe to YouTube.')
-    }
+    // Download media via SSRF-safe bounded stream (strict HTTPS + 64 MB cap, no unbounded arrayBuffer)
+    const { buffer: videoBuffer } = await fetchBoundedRemoteBuffer(
+      videoUrl,
+      MAX_REMOTE_MEDIA_BYTES,
+      30000
+    )
 
-    const videoBuffer = await videoStreamRes.arrayBuffer()
+    await validateSafeExternalUrl(uploadUrl)
 
     const uploadRes = await fetch(uploadUrl, {
       method: 'PUT',
+      redirect: 'error',
+      signal: AbortSignal.timeout(45000),
       headers: {
         'Content-Type': 'video/mp4',
         'Content-Length': videoBuffer.byteLength.toString()
       },
-      body: videoBuffer
+      body: new Uint8Array(videoBuffer)
     })
 
     const uploadData = await uploadRes.json()
@@ -241,8 +250,11 @@ export async function publishViaWebhook(
   }
 ): Promise<PublishResult> {
   try {
-    const res = await fetch(webhookUrl, {
+    const safeWebhook = await validateSafeExternalUrl(webhookUrl)
+    const res = await fetch(safeWebhook.toString(), {
       method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         source: 'ScanSafe Viral Studio',

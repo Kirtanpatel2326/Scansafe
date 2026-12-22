@@ -123,22 +123,22 @@ export default function ReviewerPortalPage() {
   }
 
   return (
-    <div className="min-h-screen bg-black text-white selection:bg-emerald-500 selection:text-black">
+    <div className="min-h-screen bg-black text-white selection:bg-[#059669] selection:text-white">
       <Header />
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-850 pb-6 mb-8">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-widest text-emerald-400">
+              <span className="text-xs font-black uppercase tracking-widest text-[#10B981]">
                 Authorized Governance
               </span>
-              <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded font-mono font-bold">
+              <span className="text-[10px] bg-[#059669]/25 text-[#D1FAE5] border border-[#10B981]/35 px-2 py-0.5 rounded font-mono font-bold">
                 Reviewer Portal
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-white mt-1 flex items-center gap-2.5">
-              <ShieldCheck className="w-7 h-7 text-emerald-400" /> Label Correction Queue
+              <ShieldCheck className="w-7 h-7 text-[#10B981]" /> Label Correction Queue
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 mt-1">
               Verify community corrections against physical packaging photos. All approvals create immutable version snapshots for instant rollback.
@@ -154,15 +154,15 @@ export default function ReviewerPortalPage() {
         </div>
 
         {actionSuccess && (
-          <div className="mb-6 rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-4 text-xs text-emerald-300 font-bold flex items-center gap-2">
-            <Check className="w-4 h-4 text-emerald-400" />
+          <div className="mb-6 rounded-xl border border-[#10B981]/45 bg-[#071710]/90 p-4 text-xs text-[#D1FAE5] font-bold flex items-center gap-2">
+            <Check className="w-4 h-4 text-[#10B981]" />
             <span>{actionSuccess}</span>
           </div>
         )}
 
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3">
-            <RefreshCw className="w-8 h-8 text-emerald-400 animate-spin" />
+            <RefreshCw className="w-8 h-8 text-[#10B981] animate-spin" />
             <p className="text-xs text-zinc-400">Loading reviewer queue...</p>
           </div>
         ) : errorMsg ? (
@@ -179,7 +179,7 @@ export default function ReviewerPortalPage() {
           </div>
         ) : corrections.length === 0 ? (
           <div className="rounded-2xl border border-zinc-850 bg-zinc-950/40 p-12 text-center flex flex-col items-center justify-center gap-3">
-            <ShieldCheck className="w-14 h-14 text-emerald-400/80 mb-2" />
+            <ShieldCheck className="w-14 h-14 text-[#10B981]/80 mb-2" />
             <h3 className="text-lg font-bold text-white">Review Queue is Clear!</h3>
             <p className="text-xs text-zinc-400 max-w-md">
               There are no pending user corrections awaiting human verification. All current catalog formulations are up-to-date with original evidence.
@@ -210,7 +210,7 @@ export default function ReviewerPortalPage() {
                         {corr.product_name}
                       </h3>
                       <span className="text-xs text-zinc-400">
-                        Target Field: <strong className="text-emerald-400 capitalize">{corr.field_name.replace('_', ' ')}</strong>
+                        Target Field: <strong className="text-[#10B981] capitalize">{corr.field_name.replace('_', ' ')}</strong>
                       </span>
                     </div>
 
@@ -233,8 +233,8 @@ export default function ReviewerPortalPage() {
                     </div>
 
                     {/* Corrected Value */}
-                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/10 p-4">
-                      <span className="text-[10px] font-bold uppercase text-emerald-400 tracking-wider block mb-2">
+                    <div className="rounded-xl border border-[#10B981]/35 bg-emerald-950/10 p-4">
+                      <span className="text-[10px] font-bold uppercase text-[#10B981] tracking-wider block mb-2">
                         Proposed Correction (User Provenance)
                       </span>
                       <pre className="text-xs font-mono text-emerald-200 bg-black/60 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap max-h-56">

@@ -1,0 +1,293 @@
+[
+  {
+    "id": "midnight_snacks_kurkure_maggi",
+    "name": "Masala Puffs & 2-Min Instant Noodles",
+    "shortTitle": "Midnight Snack Audit",
+    "category": "Packaged Snacks & Noodles",
+    "type": "use_case",
+    "hookAngle": "Think your late-night masala snack is vegetarian-safe? Read the fine print.",
+    "frontClaims": ["Masala Crunch", "100% Vegetarian Dot", "2-Min Goodness"],
+    "ocrIngredientsLine": "Refined Wheat Flour (Maida), Palm Olein Oil, Onion & Garlic Powder, Flavour Enhancer E631, TBHQ E319, Acidity Regulator E330, Artificial Flavour",
+    "dietaryAlerts": {
+      "jain": { "status": "AVOID", "label": "NOT JAIN", "reason": "Contains Onion & Garlic Powder" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "No egg or albumen detected" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E631", "reason": "E631 source may be non-vegan" }
+    },
+    "flaggedIngredients": [
+      { "name": "Flavour Enhancer E631", "status": "AVOID", "detail": "Disodium Inosinate synthetic umami booster" },
+      { "name": "TBHQ Antioxidant E319", "status": "AVOID", "detail": "Petroleum-derived preservative in fried snacks" },
+      { "name": "Onion & Garlic Powder", "status": "CAUTION", "detail": "Hidden root spices failing strict Jain check" }
+    ],
+    "healthScore": 29,
+    "comparisonScore": 24,
+    "smartSwap": {
+      "name": "Roasted Makhana & Millet Noodles",
+      "score": 92,
+      "whyBetter": "Jain-friendly, 100% Vegan, zero TBHQ & zero E631"
+    },
+    "scanSafeFeatureHighlighted": "ScanSafe 2.0 OCR + Jain, Eggless & Vegan Alerts",
+    "trustPoint": "ScanSafe 2.0 decodes 500+ hidden E-numbers & dietary flags in 2 seconds.",
+    "demoScenes": []
+  },
+  {
+    "id": "digestive_biscuits_greenwashing",
+    "name": "High-Fiber Digestive Biscuits",
+    "shortTitle": "Digestive Biscuits",
+    "category": "Biscuits & Bakery",
+    "type": "use_case",
+    "hookAngle": "Your healthy digestive biscuit is mostly maida, palm oil, and emulsifiers.",
+    "frontClaims": ["High Fiber Whole Wheat", "Zero Added Preservatives", "Heart Friendly"],
+    "ocrIngredientsLine": "Refined Wheat Flour (Maida 56%), Palm Oil, Sugar, Invert Syrup, Whole Wheat Flour 14%, Emulsifier E471, Maltodextrin, INS 211",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "No onion, garlic, or root extracts" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg lecithin or albumen" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E471", "reason": "E471 mono-diglycerides may be dairy/animal" }
+    },
+    "flaggedIngredients": [
+      { "name": "Refined Wheat Flour (Maida)", "status": "AVOID", "detail": "Primary base masked behind whole wheat claims" },
+      { "name": "Palm Oil & Invert Syrup", "status": "AVOID", "detail": "Spikes blood glucose alongside saturated fats" },
+      { "name": "Emulsifier E471 & INS 211", "status": "CAUTION", "detail": "Ambiguous vegan status emulsifier" }
+    ],
+    "healthScore": 28,
+    "smartSwap": {
+      "name": "100% Stone-Ground Millet Cookies",
+      "score": 91,
+      "whyBetter": "Verified Vegan, Jain-safe, zero maida, zero palm oil"
+    },
+    "scanSafeFeatureHighlighted": "Greenwashing Exposer + Vegan E-Code Check",
+    "trustPoint": "ScanSafe 2.0 reconciles front-pack claims against real chemical ingredients.",
+    "demoScenes": []
+  },
+  {
+    "id": "brown_bread_caramel",
+    "name": "Commercial Brown Bread",
+    "shortTitle": "Brown Bread",
+    "category": "Bread & Staples",
+    "type": "use_case",
+    "hookAngle": "Most store-bought brown bread is white maida bread dyed brown.",
+    "frontClaims": ["100% Whole Grain Look", "Soft & Fresh Daily", "Family Breakfast"],
+    "ocrIngredientsLine": "Refined Wheat Flour (Maida 75%), Water, Sugar, Caramel Color INS 150d, Palm Olein, E472e, Calcium Propionate 282, Yeast",
+    "dietaryAlerts": {
+      "jain": { "status": "CAUTION", "label": "YEAST ALERT", "reason": "Fermented yeast flagged for strict Jain" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "No egg glaze or wash detected" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E472e", "reason": "Dough conditioner E472e needs source check" }
+    },
+    "flaggedIngredients": [
+      { "name": "Caramel Color INS 150d", "status": "AVOID", "detail": "Artificial dye used to mimic whole wheat color" },
+      { "name": "Refined Flour (Maida 75%)", "status": "AVOID", "detail": "First ingredient despite brown bread branding" },
+      { "name": "Preservative 282 & E472e", "status": "CAUTION", "detail": "Gut-irritating stabilizer and ambiguous fat" }
+    ],
+    "healthScore": 22,
+    "smartSwap": {
+      "name": "100% Whole Atta Unbleached Loaf",
+      "score": 94,
+      "whyBetter": "Zero caramel dye, zero maida, verified 100% Vegan"
+    },
+    "scanSafeFeatureHighlighted": "Front-vs-Back Claim & Dietary Verifier",
+    "trustPoint": "255/255 clinical safety scenarios verified with zero AI hallucination.",
+    "demoScenes": []
+  },
+  {
+    "id": "packaged_fruit_juice",
+    "name": "100% Real Mixed Fruit Juice",
+    "shortTitle": "Packaged Fruit Juice",
+    "category": "Beverages",
+    "type": "use_case",
+    "hookAngle": "This 100% real fruit juice actually contains less than 15% fruit.",
+    "frontClaims": ["Made From Real Fruit", "Immunity Support", "No Added Colors"],
+    "ocrIngredientsLine": "Water, Reconstituted Fruit Concentrate 12%, Liquid Glucose, Sodium Benzoate INS 211, Ascorbic Acid E300, Carmine E120 Trace",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "Fruit base free from root extracts" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg-derived clarifying agents" },
+      "vegan": { "status": "AVOID", "label": "CHECK E120", "reason": "Red dye / clarifying agents flagged" }
+    },
+    "flaggedIngredients": [
+      { "name": "Benzoate + Ascorbic Acid", "status": "AVOID", "detail": "Chemical synergy risk under warm storage" },
+      { "name": "Liquid Glucose Concentrate", "status": "AVOID", "detail": "24g free sugars per glass with zero fiber" },
+      { "name": "Nature-Identical Flavour", "status": "CAUTION", "detail": "Synthetic aroma masking diluted pulp" }
+    ],
+    "healthScore": 31,
+    "smartSwap": {
+      "name": "Fresh Cold-Pressed Whole Fruit",
+      "score": 96,
+      "whyBetter": "100% Jain, Eggless & Vegan with intact natural fiber"
+    },
+    "scanSafeFeatureHighlighted": "Chemical Synergy + Vegan Dye Alert",
+    "trustPoint": "ScanSafe 2.0 flags multi-additive interactions & hidden non-vegan dyes.",
+    "demoScenes": []
+  },
+  {
+    "id": "bakery_glaze_pastry",
+    "name": "Packaged Eggless Chocolate Muffin",
+    "shortTitle": "Packaged Muffin",
+    "category": "Bakery & Cakes",
+    "type": "use_case",
+    "hookAngle": "Says Eggless on the box — yet hidden E-numbers fail Vegan & strict checks.",
+    "frontClaims": ["100% Eggless Bakery", "Rich Belgian Cocoa", "Soft & Moist"],
+    "ocrIngredientsLine": "Refined Flour, Sugar, Whey Solids, Palm Fat, Lysozyme E1105 Trace, Mono-Diglycerides E471, Shellac Glaze E904, INS 202",
+    "dietaryAlerts": {
+      "jain": { "status": "CAUTION", "label": "NOT STRICT JAIN", "reason": "Contains commercial yeast & E904" },
+      "eggless": { "status": "AVOID", "label": "EGG ENZYME E1105", "reason": "Lysozyme E1105 is egg-white derived" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN", "reason": "Contains Whey, E904 Shellac & E1105" }
+    },
+    "flaggedIngredients": [
+      { "name": "Lysozyme E1105 Enzyme", "status": "AVOID", "detail": "Derived from egg whites despite front claim" },
+      { "name": "Shellac Glaze E904", "status": "AVOID", "detail": "Insect-derived resin coating" },
+      { "name": "Whey Solids & Palm Fat", "status": "CAUTION", "detail": "Dairy protein plus refined saturated fat" }
+    ],
+    "healthScore": 19,
+    "smartSwap": {
+      "name": "Dates, Almond & Pure Cocoa Bite",
+      "score": 95,
+      "whyBetter": "Verified 100% Eggless, Vegan & Jain-friendly"
+    },
+    "scanSafeFeatureHighlighted": "ScanSafe 2.0 Eggless, Jain & Vegan Matrix",
+    "trustPoint": "Instantly catches hidden egg enzymes (E1105) and insect glazes (E904).",
+    "demoScenes": []
+  },
+  {
+    "id": "protein_bar_hidden_syrups",
+    "name": "Zero-Sugar Clean Protein Bar",
+    "shortTitle": "Zero-Sugar Protein Bar",
+    "category": "Fitness & Protein",
+    "type": "use_case",
+    "hookAngle": "Eating a zero-sugar protein bar daily? Look at what replaced the sugar.",
+    "frontClaims": ["20g Protein", "Zero Added Sugar", "Clean Keto Fuel"],
+    "ocrIngredientsLine": "Whey Protein Isolate, Maltitol Syrup, Fractionated Palm Kernel Oil, Polydextrose, Soy Lecithin E322, Sucralose INS 955",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "No root extracts or onion/garlic" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg protein or albumen" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN", "reason": "Contains Whey Dairy Isolate" }
+    },
+    "flaggedIngredients": [
+      { "name": "Maltitol & Polydextrose", "status": "CAUTION", "detail": "Sugar alcohols causing bloating & GI spikes" },
+      { "name": "Palm Kernel Coating Oil", "status": "AVOID", "detail": "Hydrogenated fat for glossy chocolate coat" },
+      { "name": "Sucralose INS 955", "status": "CAUTION", "detail": "Artificial sweetener impacting gut flora" }
+    ],
+    "healthScore": 34,
+    "smartSwap": {
+      "name": "Pea, Almond & Date Protein Bar",
+      "score": 90,
+      "whyBetter": "100% Vegan, Eggless & Jain with zero sucralose"
+    },
+    "scanSafeFeatureHighlighted": "Hidden Sweetener & Vegan Protein Scanner",
+    "trustPoint": "Spot whey, sugar alcohols & palm fats before your post-workout bite.",
+    "demoScenes": []
+  },
+  {
+    "id": "kids_breakfast_cereal",
+    "name": "Vitamin-Fortified Kids Cereal",
+    "shortTitle": "Kids Breakfast Cereal",
+    "category": "Breakfast Cereals",
+    "type": "use_case",
+    "hookAngle": "Is your kid's breakfast cereal secretly dessert in disguise?",
+    "frontClaims": ["10 Essential Vitamins", "Whole Grain Energy", "Smart Morning"],
+    "ocrIngredientsLine": "Refined Corn Flour, Sugar 38%, Corn Syrup, Hydrogenated Palm Oil, Vitamin D3 Lanolin, Synthetic Dyes INS 129 & 102, BHT 321",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "Free from onion, garlic & root starch" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "No egg-based binders detected" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN D3", "reason": "Vitamin D3 is sheep-wool lanolin sourced" }
+    },
+    "flaggedIngredients": [
+      { "name": "Refined Sugar 38%", "status": "AVOID", "detail": "Higher sugar density than chocolate pastry" },
+      { "name": "Synthetic Dyes INS 129/102", "status": "AVOID", "detail": "Artificial colors flagged for kids focus" },
+      { "name": "Lanolin D3 & BHT 321", "status": "CAUTION", "detail": "Animal-wool vitamin & synthetic stabilizer" }
+    ],
+    "healthScore": 18,
+    "smartSwap": {
+      "name": "Rolled Oats, Chia & Berry Bowl",
+      "score": 97,
+      "whyBetter": "100% Vegan, Jain & Eggless with zero synthetic dyes"
+    },
+    "scanSafeFeatureHighlighted": "Pediatric Dye & Non-Vegan D3 Alert",
+    "trustPoint": "Built for families who want real nutrition, not cartoon-box promises.",
+    "demoScenes": []
+  },
+  {
+    "id": "barcode_free_ocr_scanner",
+    "name": "ScanSafe 2.0 Barcode-Free OCR Engine",
+    "shortTitle": "ScanSafe 2.0 OCR",
+    "category": "ScanSafe Core Feature",
+    "type": "feature",
+    "hookAngle": "Other food apps fail when local Indian snacks have no barcode in their database.",
+    "frontClaims": ["Any Local Pack", "Imported Snacks", "Zero App Download"],
+    "ocrIngredientsLine": "SCANSAFE 2.0 LIVE OCR: Extracts printed ingredients in 2s -> Checks 500+ E-numbers -> Verifies Jain, Eggless & Vegan safety.",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN CHECK", "reason": "Flags onion, garlic, potato & yeast" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS CHECK", "reason": "Catches albumen, lysozyme & E1105" },
+      "vegan": { "status": "SAFE", "label": "VEGAN CHECK", "reason": "Flags dairy, E120, E471, E631 & E904" }
+    },
+    "flaggedIngredients": [
+      { "name": "Barcode-Free Camera OCR", "status": "SAFE", "detail": "Reads exact printed ingredient list in 2s" },
+      { "name": "Jain / Eggless / Vegan Rules", "status": "SAFE", "detail": "Instant cultural & dietary safety cards" },
+      { "name": "255/255 Clinical Benchmarks", "status": "SAFE", "detail": "Zero-hallucination deterministic checks" }
+    ],
+    "healthScore": 96,
+    "smartSwap": {
+      "name": "Scan Any Product Anywhere",
+      "score": 98,
+      "whyBetter": "Works even when barcode apps return Product Not Found"
+    },
+    "scanSafeFeatureHighlighted": "ScanSafe 2.0 Barcode-Free Camera Vision",
+    "trustPoint": "Works on local kirana snacks, imported packs & bakery boxes instantly.",
+    "demoScenes": []
+  },
+  {
+    "id": "zero_sugar_energy_drink",
+    "name": "Zero-Sugar Ultra Energy Drink",
+    "shortTitle": "Zero-Sugar Energy Drink",
+    "category": "Energy Drinks",
+    "type": "use_case",
+    "hookAngle": "Zero calories on the can, yet 4 chemical triggers hide inside.",
+    "frontClaims": ["Zero Sugar", "Zero Calories", "Maximum Focus"],
+    "ocrIngredientsLine": "Carbonated Water, Citric Acid, Taurine 1000mg, Caffeine 150mg, Acesulfame-K E950, Sucralose E955, Sodium Benzoate E211",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "No root extracts or animal spice" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg-derived ingredients" },
+      "vegan": { "status": "SAFE", "label": "VEGAN", "reason": "Synthetic taurine & sweeteners only" }
+    },
+    "flaggedIngredients": [
+      { "name": "Acesulfame-K + Sucralose", "status": "AVOID", "detail": "Dual artificial sweetener blend" },
+      { "name": "Sodium Benzoate INS 211", "status": "AVOID", "detail": "Preservative paired with citric/ascorbic acids" },
+      { "name": "150mg Caffeine + Taurine", "status": "CAUTION", "detail": "High stimulant load with spike warning" }
+    ],
+    "healthScore": 25,
+    "smartSwap": {
+      "name": "Sparkling Matcha & Coconut Water",
+      "score": 93,
+      "whyBetter": "Clean focus with zero artificial sweeteners"
+    },
+    "scanSafeFeatureHighlighted": "Beverage Additive & Sweetener Audit",
+    "trustPoint": "Know every synthetic sweetener and preservative before the first sip.",
+    "demoScenes": []
+  },
+  {
+    "id": "flavored_yogurt_cup",
+    "name": "Fruit-Flavored Probiotic Yogurt",
+    "shortTitle": "Flavored Yogurt Cup",
+    "category": "Dairy & Gut Health",
+    "type": "use_case",
+    "hookAngle": "That healthy gut yogurt cup hides 4 teaspoons of sugar and synthetic red dye.",
+    "frontClaims": ["Live Probiotics", "Real Strawberry Swirl", "Low Fat"],
+    "ocrIngredientsLine": "Toned Milk, Fruit Prep (Sugar Syrup 65%, Strawberry), Modified Corn Starch E1422, Pectin, Cochineal Red E120 / E124",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "Dairy & fruit base without root starch" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg thickeners used" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN", "reason": "Contains Dairy Milk & Red Dye E120" }
+    },
+    "flaggedIngredients": [
+      { "name": "Fruit Prep (65% Sugar Syrup)", "status": "AVOID", "detail": "Candied sugar paste rather than fresh berries" },
+      { "name": "Red Dye E120 / INS 124", "status": "AVOID", "detail": "Beetle/synthetic colorant for berry hue" },
+      { "name": "Modified Starch E1422", "status": "CAUTION", "detail": "Processed thickener replacing real dairy" }
+    ],
+    "healthScore": 33,
+    "smartSwap": {
+      "name": "Plain Plant Curd + Fresh Berries",
+      "score": 97,
+      "whyBetter": "100% Vegan, Jain & Eggless with zero added sugar"
+    },
+    "scanSafeFeatureHighlighted": "Hidden Sugar & E120 Dye Breakdown",
+    "trustPoint": "Expose hidden sugar syrups and insect dyes inside low-fat dairy labels.",
+    "demoScenes": []
+  }
+]

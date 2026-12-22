@@ -23,8 +23,19 @@ export const ConstraintEnum = z.enum([
 ])
 export type Constraint = z.infer<typeof ConstraintEnum>
 
-export const CurrencyEnum = z.enum(['INR', 'AED', 'USD'])
+export const CurrencyEnum = z.enum(['INR', 'AED', 'USD', 'GBP'])
 export type Currency = z.infer<typeof CurrencyEnum>
+
+export const BudgetStatusEnum = z.enum([
+  'NOT_APPLICABLE',
+  'WITHIN_BUDGET',
+  'OVER_BUDGET',
+  'PRICE_MISSING',
+  'PRICE_INVALID',
+  'CURRENCY_MISMATCH',
+  'CURRENCY_UNVERIFIED'
+])
+export type BudgetStatus = z.infer<typeof BudgetStatusEnum>
 
 export const SourceTypeEnum = z.enum([
   'USER_UPLOADED_LABEL',
@@ -149,7 +160,8 @@ export const ProductEvidenceSchema = z.object({
   evidenceLimitations: z.array(z.string()).default([]),
   sourceUrl: z.string().max(1000).optional(),
   price: z.number().finite().nonnegative().max(100000).optional(),
-  currency: CurrencyEnum.default('INR'),
+  // No silent 'INR' default: missing currency MUST remain undefined so verifier flags CURRENCY_UNVERIFIED
+  currency: CurrencyEnum.optional(),
   gtin: z.string().trim().max(50).optional(),
   retrievedAt: z.string().optional(),
   sugarsPer100g: z.number().finite().nonnegative().optional(),
@@ -197,6 +209,7 @@ export const EvaluatedProductSchema = z.object({
   sourceType: z.string(),
   verificationStatus: z.string().optional(),
   allergenStatus: AllergenStatusEnum,
+  budgetStatus: BudgetStatusEnum.optional(),
   goalRelevanceStatus: GoalRelevanceStatusEnum.optional(),
   categoryMatch: z.boolean().optional(),
   status: z.enum(['candidate', 'excluded', 'needs_review']),
@@ -206,6 +219,8 @@ export const EvaluatedProductSchema = z.object({
   allergenHits: z.array(z.string()),
   precautionaryNotice: z.boolean(),
   conflictingClaims: z.boolean(),
+  unverifiedClaims: z.array(z.string()).optional(),
+  ambiguousDisclosures: z.array(z.string()).optional(),
   uncertaintyScore: z.number().min(0).max(1),
   evidenceLimitations: z.array(z.string()).optional(),
   sourceUrl: z.string().optional(),
@@ -219,6 +234,7 @@ export const AutonomousAgentRequestSchema = z.object({
   goal: z.string().trim().min(5).max(1000),
   constraints: z.array(ConstraintEnum).min(1).max(15),
   budget: z.number().positive().finite().max(100000).optional(),
+  budgetOperator: z.enum(['lt', 'lte']).default('lte'),
   currency: CurrencyEnum.default('INR'),
   maxResults: z.number().int().min(1).max(20).default(5),
   allowInternalCatalog: z.boolean().default(true),

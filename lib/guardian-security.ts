@@ -22,13 +22,32 @@ if (!rateLimitTable.guardianActiveRuns) {
 
 export function extractClientIdentifier(request: Request, userId?: string): string {
   if (userId) return `user:${userId}`
+
+  // Prefer platform-set proxy IP headers over client-spoofable leftmost X-Forwarded-For
+  const vercelIp = request.headers.get('x-vercel-forwarded-for')
+  if (vercelIp) {
+    const clean = vercelIp.split(',').map((s) => s.trim()).filter(Boolean).pop()
+    if (clean) return `ip:${clean}`
+  }
+
+  const cfIp = request.headers.get('cf-connecting-ip')
+  if (cfIp && cfIp.trim()) {
+    return `ip:${cfIp.trim()}`
+  }
+
+  const realIp = request.headers.get('x-real-ip')
+  if (realIp && realIp.trim()) {
+    return `ip:${realIp.trim()}`
+  }
+
+  // Last resort: use the rightmost hop appended by the nearest proxy rather than index 0
   const forwarded = request.headers.get('x-forwarded-for')
   if (forwarded) {
-    const firstIp = forwarded.split(',')[0].trim()
-    if (firstIp) return `ip:${firstIp}`
+    const hops = forwarded.split(',').map((s) => s.trim()).filter(Boolean)
+    const lastHop = hops[hops.length - 1]
+    if (lastHop) return `ip:${lastHop}`
   }
-  const realIp = request.headers.get('x-real-ip')
-  if (realIp) return `ip:${realIp.trim()}`
+
   return 'ip:127.0.0.1'
 }
 

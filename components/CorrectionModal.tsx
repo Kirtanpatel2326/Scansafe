@@ -147,7 +147,7 @@ export function CorrectionModal({
         <div className="flex items-start justify-between border-b border-zinc-850 pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-emerald-400">
+              <span className="text-xs font-black uppercase tracking-wider text-[#10B981]">
                 Community Provenance
               </span>
               <span className="text-[10px] bg-zinc-800 text-zinc-400 px-2 py-0.5 rounded font-mono">
@@ -171,7 +171,7 @@ export function CorrectionModal({
 
         {submitSuccess ? (
           <div className="flex flex-col items-center justify-center py-12 text-center gap-3">
-            <CheckCircle className="w-12 h-12 text-emerald-400 animate-bounce" />
+            <CheckCircle className="w-12 h-12 text-[#10B981] animate-bounce" />
             <h3 className="text-base font-bold text-white">Correction Submitted!</h3>
             <p className="text-xs text-zinc-400 max-w-md">
               Your submission has been queued for human reviewer verification against original packaging photos. Thank you for making ScanSafe trustworthy!

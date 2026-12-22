@@ -1,12 +1,11 @@
-import { createClient, createAdminClient } from '@/lib/supabase-server'
+import { getRequestSupabaseClient, createAdminClient } from '@/lib/supabase-server'
 import { enforceFreeTrialExpiry } from '@/lib/credits'
 import { evaluateFreeTrial } from '@/lib/plans'
 import { NextResponse } from 'next/server'
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
-    const supabase = await createClient()
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    const { user, authError } = await getRequestSupabaseClient(request)
     
     if (authError || !user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -14,19 +13,18 @@ export async function POST() {
 
     const adminClient = createAdminClient()
     
-    // Check if profile exists
-    const { data: profile, error: fetchError } = await adminClient
+    const { data: fullProfile } = await adminClient
       .from('profiles')
-      .select('id')
+      .select('id, email, full_name, plan, plan_type, scan_credits, dietary_profile')
       .eq('id', user.id)
       .maybeSingle()
 
-    if (!profile) {
+    if (!fullProfile) {
       const email = user.email || ''
       const fullName = user.user_metadata?.full_name || email.split('@')[0] || 'User'
       const initialTrial = evaluateFreeTrial('free', user.created_at)
 
-      let { error: insertError } = await adminClient.from('profiles').insert({
+      const { error: insertError } = await adminClient.from('profiles').insert({
         id: user.id,
         email: email,
         full_name: fullName,
@@ -41,16 +39,31 @@ export async function POST() {
       return NextResponse.json({
         success: true,
         freeTrialExpired: initialTrial.expired,
-        daysRemaining: initialTrial.daysRemaining
+        daysRemaining: initialTrial.daysRemaining,
+        profile: {
+          id: user.id,
+          email,
+          full_name: fullName,
+          plan: 'free',
+          plan_type: 'free',
+          scan_credits: initialTrial.expired ? 0 : 5,
+          dietary_profile: null,
+        }
       })
     }
 
     const trialStatus = await enforceFreeTrialExpiry(user.id, user.created_at)
+    const { data: syncedProfile } = await adminClient
+      .from('profiles')
+      .select('id, email, full_name, plan, plan_type, scan_credits, dietary_profile')
+      .eq('id', user.id)
+      .maybeSingle()
 
     return NextResponse.json({
       success: true,
       freeTrialExpired: trialStatus.expired,
-      daysRemaining: trialStatus.daysRemaining
+      daysRemaining: trialStatus.daysRemaining,
+      profile: syncedProfile || fullProfile
     })
   } catch (err: any) {
     console.error('Profile ensure error:', err)

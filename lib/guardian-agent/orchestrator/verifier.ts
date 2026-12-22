@@ -1,9 +1,50 @@
 import {
   Constraint,
+  Currency,
+  BudgetStatus,
   ProductEvidence,
   EvaluatedProduct,
-  AllergenStatus
+  AllergenStatus,
+  GoalRelevanceStatus
 } from './types'
+
+const SUPPORTED_CURRENCIES = new Set<string>(['INR', 'AED', 'USD', 'GBP'])
+
+export function toMinorCurrencyUnits(amount: number): number {
+  return Math.round(amount * 100)
+}
+
+export const AMBIGUOUS_DISCLOSURE_PATTERNS: Array<{
+  pattern: RegExp
+  label: string
+  affects: Constraint[]
+  reason: string
+}> = [
+  {
+    pattern: /\bspices?\s*(?:and|&)\s*condiments?\b/i,
+    label: 'Spices & Condiments',
+    affects: ['swaminarayan', 'jain', 'mustard', 'celery'],
+    reason: 'Undisclosed spice blends can contain onion, garlic, or hing powder without separate listing.'
+  },
+  {
+    pattern: /\bnatural\s+flavou?r(?:s|ing)?\b|\bnature[- ]identical\s+flavou?r(?:s|ing)?\b/i,
+    label: 'Natural / Nature-Identical Flavours',
+    affects: ['swaminarayan', 'jain', 'halal'],
+    reason: 'Flavour carriers or extracts may contain ethanol, dairy, allium, or animal-derived notes.'
+  },
+  {
+    pattern: /\b(?:ins|e)\s*-?\s*(?:631|627|635)\b|disodium\s+(?:inosinate|guanylate|5'-?ribonucleotides)/i,
+    label: 'Flavour Enhancer (INS/E 631, 627, 635)',
+    affects: ['swaminarayan', 'jain', 'halal'],
+    reason: 'Origin (plant, yeast/microbial, or fish/meat) is unspecified on the label.'
+  },
+  {
+    pattern: /\b(?:ins|e)\s*-?\s*471\b|mono[- ]?and\s+diglycerides/i,
+    label: 'Emulsifier INS/E 471',
+    affects: ['swaminarayan', 'jain', 'halal'],
+    reason: 'Mono- and diglycerides may be plant-based or animal-fat derived unless certified.'
+  }
+]
 
 export const COMPREHENSIVE_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
   peanut: ['peanut', 'peanuts', 'groundnut', 'groundnuts', 'arachis', 'monkey nut', 'goober'],
@@ -79,6 +120,13 @@ function matchesActiveIngredient(text: string, term: string): boolean {
   const re = new RegExp(`(^|[^a-z0-9])${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'ig')
   for (const match of text.matchAll(re)) {
     const preceding = text.slice(Math.max(0, (match.index ?? 0) - 30), match.index).toLowerCase()
+    // Non-dairy plant/nut/fruit butters (e.g., cocoa butter, shea butter, peanut butter) are not milk butter
+    if (
+      term.toLowerCase() === 'butter' &&
+      /(?:cocoa|cacao|shea|peanut|almond|cashew|hazelnut|walnut|pecan|pistachio|sunflower|sesame|pumpkin|soy|soya|coconut|apple|mango|kokum|illipe|sal|nut|seed|body)\s*$/i.test(preceding)
+    ) {
+      continue
+    }
     // Check if directly preceded by negative assertion
     const isNegated = /(?:free from|no|without|does not contain|contains no|0%|zero)\s*$/.test(preceding)
     // Check if hyphenated -free suffix
@@ -91,7 +139,9 @@ function matchesActiveIngredient(text: string, term: string): boolean {
 export function evaluateDeterministicSafety(
   product: ProductEvidence,
   constraints: Constraint[],
-  budget?: number
+  budget?: number,
+  requestedCurrency?: Currency,
+  budgetOperator: 'lt' | 'lte' = 'lte'
 ): EvaluatedProduct {
   const ingredients = product.ingredients || ''
   const allergenStatement = product.allergenStatement || ''
@@ -113,23 +163,26 @@ export function evaluateDeterministicSafety(
     /(?:may contain|traces of|shared (?:equipment|facility|line)|(?:manufactured|processed|made|produced|packaged|handled) (?:on|in)|cross.contact)/i.test(segment)
   )
   let precautionaryNotice = false
+  let precautionarySpecific = false
   for (const seg of precautionarySegments) {
     const mentionedTypes = (Object.keys(COMPREHENSIVE_ALLERGEN_ALIASES) as Constraint[]).filter(c =>
       COMPREHENSIVE_ALLERGEN_ALIASES[c].some(alias => termIn(seg, alias))
     )
     if (!mentionedTypes.length) {
-      // Unspecified cross-contact ("made in facility with allergens") -> fail-closed review
+      // Unspecified cross-contact ("made in facility with allergens") -> conservative NEEDS_REVIEW
       precautionaryNotice = true
-      break
+      continue
     }
     if (mentionedTypes.some(t => constraints.includes(t))) {
       precautionaryNotice = true
+      precautionarySpecific = true
       break
     }
   }
 
-  // 3. Contradictory / Negative claim analysis
+  // 3. Contradictory vs unverified "free-from" claim analysis
   let conflictingClaims = false
+  const unverifiedClaims: string[] = []
   for (const constraint of constraints) {
     const aliases = COMPREHENSIVE_ALLERGEN_ALIASES[constraint] || [constraint]
     const hasFreeFromClaim = aliases.some(alias => {
@@ -138,11 +191,20 @@ export function evaluateDeterministicSafety(
     })
     const hasDirectIngredient = aliases.some(alias => matchesActiveIngredient(ingredients, alias))
     if (hasFreeFromClaim && hasDirectIngredient) {
-      // High risk contradiction: packaging claims "free from X" yet lists X in ingredients
+      // True high-risk contradiction: packaging claims "free from X" yet lists X in ingredients
       conflictingClaims = true
     } else if (hasFreeFromClaim && !hasDirectIngredient) {
-      // Free-from claim needs independent verification
+      // Unverified free-from claim: still conservative (needs review) & explicitly distinguished
       conflictingClaims = true
+      unverifiedClaims.push(`Unverified free-from claim for ${constraint}`)
+    }
+  }
+
+  // 3b. Ambiguous FSSAI / GCC ingredient disclosures
+  const ambiguousDisclosures: string[] = []
+  for (const amb of AMBIGUOUS_DISCLOSURE_PATTERNS) {
+    if (amb.pattern.test(ingredients) && amb.affects.some(a => constraints.includes(a))) {
+      ambiguousDisclosures.push(`${amb.label}: ${amb.reason}`)
     }
   }
 
@@ -171,6 +233,31 @@ export function evaluateDeterministicSafety(
     }
   }
 
+  // 4b. Canonical Budget & Currency Enforcement (integer minor units, zero silent relabeling)
+  let budgetStatus: BudgetStatus = 'NOT_APPLICABLE'
+  if (budget !== undefined) {
+    if (typeof budget !== 'number' || !Number.isFinite(budget) || budget <= 0) {
+      throw new Error('Invalid budget constraint: budget must be a positive finite number.')
+    }
+    if (product.price === undefined || product.price === null) {
+      budgetStatus = 'PRICE_MISSING'
+    } else if (typeof product.price !== 'number' || !Number.isFinite(product.price) || product.price < 0) {
+      budgetStatus = 'PRICE_INVALID'
+    } else if (!product.currency || !SUPPORTED_CURRENCIES.has(product.currency)) {
+      budgetStatus = 'CURRENCY_UNVERIFIED'
+    } else if (requestedCurrency && product.currency !== requestedCurrency) {
+      budgetStatus = 'CURRENCY_MISMATCH'
+    } else if (
+      budgetOperator === 'lt'
+        ? toMinorCurrencyUnits(product.price) >= toMinorCurrencyUnits(budget)
+        : toMinorCurrencyUnits(product.price) > toMinorCurrencyUnits(budget)
+    ) {
+      budgetStatus = 'OVER_BUDGET'
+    } else {
+      budgetStatus = 'WITHIN_BUDGET'
+    }
+  }
+
   // 5. Determine Allergen Classification Status
   let allergenStatus: AllergenStatus = 'NO_RESTRICTED_TOKENS_DETECTED'
   if (allergenHits.length > 0) {
@@ -187,42 +274,69 @@ export function evaluateDeterministicSafety(
     reasons.push(`Excluded (CONTAINS): Detected explicit restricted allergens: ${[...new Set(allergenHits)].join(', ')}.`)
   }
   if (precautionaryNotice) {
-    reasons.push('Needs Review (MAY CONTAIN): Precautionary cross-contact warning detected for restricted dietary criteria.')
+    reasons.push('Excluded (MAY CONTAIN): Precautionary cross-contact warning detected for restricted dietary criteria.')
   }
   if (conflictingClaims) {
-    reasons.push('Needs Review (CONFLICTING): Unverified or contradictory "free-from" marketing claim detected. Negative claims do not prove safety.')
+    if (unverifiedClaims.length > 0 && allergenHits.length === 0) {
+      reasons.push(`Needs Review (UNVERIFIED FREE-FROM): ${unverifiedClaims.join('; ')}. Negative claims do not prove safety without verified evidence.`)
+    } else {
+      reasons.push('Needs Review (CONFLICTING): Unverified or contradictory "free-from" marketing claim detected. Negative claims do not prove safety.')
+    }
+  }
+  for (const ambReason of ambiguousDisclosures) {
+    reasons.push(`Needs Review (AMBIGUOUS INGREDIENT): ${ambReason}`)
   }
   if (!product.labelComplete || !ingredients.trim() || !allergenStatement.trim()) {
     reasons.push('Needs Review (UNKNOWN): Packaging label or allergen declaration is incomplete or partially unreadable. Absence of declarations does not prove safety.')
   }
-  if (budget !== undefined && product.price === undefined) {
-    reasons.push('Needs Review: Product price is unavailable; budget constraint cannot be verified.')
-  }
-  if (budget !== undefined && product.price !== undefined && product.price > budget) {
-    reasons.push(`Excluded: Price (${product.price} ${product.currency}) exceeds user budget constraint (${budget} ${product.currency}).`)
+  if (budgetStatus === 'PRICE_MISSING') {
+    reasons.push('Needs Review (PRICE_MISSING): Product price is unavailable; budget constraint cannot be verified.')
+  } else if (budgetStatus === 'PRICE_INVALID') {
+    reasons.push('Excluded (PRICE_INVALID): Negative or non-finite price rejected.')
+  } else if (budgetStatus === 'CURRENCY_UNVERIFIED') {
+    reasons.push('Needs Review (CURRENCY_UNVERIFIED): Product currency is missing or unsupported; budget cannot be verified.')
+  } else if (budgetStatus === 'CURRENCY_MISMATCH') {
+    reasons.push(`Needs Review (CURRENCY_MISMATCH): Product is priced in ${product.currency}, not requested currency ${requestedCurrency}. ScanSafe never silently relabels currencies.`)
+  } else if (budgetStatus === 'OVER_BUDGET') {
+    reasons.push(`Excluded (OVER_BUDGET): Price (${product.price} ${product.currency}) exceeds user budget constraint (${budget} ${requestedCurrency || product.currency}).`)
   }
 
-  // Compute status & uncertainty score
+  // Compute canonical safety status & uncertainty score
   let status: 'candidate' | 'excluded' | 'needs_review'
   let uncertaintyScore = 0
 
-  if (allergenHits.length > 0) {
-    status = 'excluded'
-    uncertaintyScore = 0.05
-  } else if (budget !== undefined && product.price !== undefined && product.price > budget) {
+  if (
+    allergenHits.length > 0 ||
+    precautionarySpecific ||
+    budgetStatus === 'OVER_BUDGET' ||
+    budgetStatus === 'PRICE_INVALID'
+  ) {
     status = 'excluded'
     uncertaintyScore = 0.05
   } else if (
     precautionaryNotice ||
     conflictingClaims ||
     isStale ||
+    ambiguousDisclosures.length > 0 ||
     !product.labelComplete ||
     !ingredients.trim() ||
     !allergenStatement.trim() ||
-    (budget !== undefined && product.price === undefined)
+    budgetStatus === 'PRICE_MISSING' ||
+    budgetStatus === 'CURRENCY_MISMATCH' ||
+    budgetStatus === 'CURRENCY_UNVERIFIED'
   ) {
     status = 'needs_review'
-    uncertaintyScore = !product.labelComplete ? 0.85 : conflictingClaims ? 0.80 : isStale ? 0.70 : precautionaryNotice ? 0.65 : 0.45
+    uncertaintyScore = !product.labelComplete
+      ? 0.85
+      : conflictingClaims
+      ? 0.80
+      : ambiguousDisclosures.length > 0
+      ? 0.72
+      : isStale
+      ? 0.70
+      : precautionaryNotice
+      ? 0.65
+      : 0.45
   } else {
     status = 'candidate'
     if (product.sourceType === 'OPEN_FOOD_FACTS_CROWDSOURCED' || product.verificationStatus === 'CROWDSOURCED_COMMUNITY') {
@@ -237,26 +351,81 @@ export function evaluateDeterministicSafety(
     }
   }
 
+  const safePrice =
+    typeof product.price === 'number' && Number.isFinite(product.price) && product.price >= 0
+      ? product.price
+      : null
+
   return {
     id: product.id,
     name: product.name,
     brand: product.brand,
-    price: product.price ?? null,
-    currency: product.currency,
+    price: safePrice,
+    currency: (product.currency && SUPPORTED_CURRENCIES.has(product.currency) ? product.currency : requestedCurrency || 'INR') as Currency,
     evidenceSource: product.evidenceSource,
     sourceType: product.sourceType,
     verificationStatus: product.verificationStatus,
     allergenStatus,
+    budgetStatus,
     status,
     reasons,
     allergenHits: [...new Set(allergenHits)],
     precautionaryNotice,
     conflictingClaims,
+    unverifiedClaims: unverifiedClaims.length > 0 ? unverifiedClaims : undefined,
+    ambiguousDisclosures: ambiguousDisclosures.length > 0 ? ambiguousDisclosures : undefined,
     uncertaintyScore,
-    evidenceLimitations: product.evidenceLimitations,
+    evidenceLimitations: limitations,
     sourceUrl: product.sourceUrl,
+    gtin: product.gtin,
     retrievedAt: product.retrievedAt
   }
+}
+
+/**
+ * Single Canonical Decision Merger used by orchestrator, browser fallback, API, and /championship.
+ * Strictly forbids overwriting a deterministic verifier rejection or needs_review with 'candidate'.
+ */
+export function combineSafetyAndGoalStatus(
+  safetyEval: EvaluatedProduct,
+  goalStatus: GoalRelevanceStatus | undefined,
+  hasSourceConflict: boolean,
+  budget?: number
+): 'candidate' | 'excluded' | 'needs_review' {
+  // 1. Source conflicts or conflicting free-from claims always stay conservative
+  if (hasSourceConflict || safetyEval.allergenStatus === 'CONFLICTING') {
+    return 'needs_review'
+  }
+  // 2. Hard exclusions from EITHER deterministic safety OR budget/price OR goal relevance
+  // Note: unspecified precautionary statements set safetyEval.status = 'needs_review' (NOT excluded),
+  // whereas specific restricted allergen cross-contact sets safetyEval.status = 'excluded'.
+  if (
+    safetyEval.allergenStatus === 'CONTAINS' ||
+    safetyEval.budgetStatus === 'OVER_BUDGET' ||
+    safetyEval.budgetStatus === 'PRICE_INVALID' ||
+    safetyEval.status === 'excluded' ||
+    goalStatus === 'EXCLUDED'
+  ) {
+    return 'excluded'
+  }
+  // 3. Any unresolved uncertainty / missing evidence / missing price / currency mismatch
+  if (
+    safetyEval.status === 'needs_review' ||
+    goalStatus === 'NEEDS_REVIEW' ||
+    (budget !== undefined && safetyEval.budgetStatus !== 'WITHIN_BUDGET')
+  ) {
+    return 'needs_review'
+  }
+  // 4. Candidacy requires explicit verifier pass AND goal match
+  if (
+    safetyEval.status === 'candidate' &&
+    safetyEval.allergenStatus === 'NO_RESTRICTED_TOKENS_DETECTED' &&
+    (budget === undefined || safetyEval.budgetStatus === 'WITHIN_BUDGET') &&
+    (goalStatus === undefined || goalStatus === 'MATCH')
+  ) {
+    return 'candidate'
+  }
+  return 'needs_review'
 }
 
 /**

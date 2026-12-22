@@ -1,44 +1,36 @@
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
+import { createClient, createAdminClient } from '@/lib/supabase-server'
+import { isAuthorizedAdminUser } from '@/lib/admin-auth'
 import { redirect } from 'next/navigation'
 import AdminDashboardClient from '@/components/AdminDashboardClient'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminDashboard() {
-  const cookieStore = await cookies()
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!, // Admin client bypasses RLS
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll()
-        },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          } catch {
-            // Can be ignored if called from a Server Component
-          }
-        },
-      },
-    }
-  )
-  
-  // Verify user is logged in
-  const { data: { user } } = await supabase.auth.getUser()
+  // 1. Authenticate caller via standard session client (ANON key) first
+  const sessionClient = await createClient()
+  const { data: { user } } = await sessionClient.auth.getUser()
   if (!user) {
     redirect('/auth')
   }
 
-  // Security check: Verify if the user is an admin.
-  const adminEmails = ['kirtanpatel2326@gmail.com']
-  const isAdmin = user.email && adminEmails.includes(user.email.toLowerCase())
-  
-  // Load initial datasets using service role client
+  // 2. Enforce strict server-side admin check BEFORE querying any privileged table
+  const isAdmin = await isAuthorizedAdminUser(user)
+  if (!isAdmin) {
+    return (
+      <AdminDashboardClient
+        initialUsers={[]}
+        initialScans={[]}
+        initialPageViews={[]}
+        initialPendingPayments={[]}
+        initialBlacklist={[]}
+        isAdmin={false}
+      />
+    )
+  }
+
+  // 3. Only load service-role telemetry & user records for verified administrators
+  const supabase = createAdminClient()
+
   const { data: usersList } = await supabase
     .from('profiles')
     .select('*')
@@ -70,7 +62,7 @@ export default async function AdminDashboard() {
       initialPageViews={pageViewsList || []}
       initialPendingPayments={pendingPaymentsList || []}
       initialBlacklist={blacklistList || []}
-      isAdmin={!!isAdmin}
+      isAdmin={true}
     />
   )
 }

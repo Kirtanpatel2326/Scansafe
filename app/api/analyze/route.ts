@@ -11,6 +11,7 @@ import {
   enforceFreeTrialExpiry
 } from "@/lib/credits";
 import { CREDIT_COSTS } from "@/lib/plans";
+import { estimateAiCallCostUsd, logStructuredEvent } from "@/lib/telemetry";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import axios from "axios";
@@ -73,6 +74,7 @@ function checkRateLimit(ip: string): boolean {
 }
 
 export async function POST(request: Request) {
+  const startedAt = Date.now();
   let activeReservationOpId: string | null = null;
   let currentUserId: string | null = null;
   let activeWorkerId: string | null = null;
@@ -304,7 +306,7 @@ export async function POST(request: Request) {
         .from("products_cache")
         .select("*")
         .eq("barcode", barcode)
-        .eq("schema_version", "2.0")
+        .in("schema_version", ["2.0", "2.1.0"])
         .maybeSingle();
 
       if (cachedProduct && cachedProduct.raw_data) {
@@ -483,34 +485,42 @@ export async function POST(request: Request) {
               enriched.image_url = offImageUrl;
             }
 
-            // Save ONLY neutral facts to shared products_cache (never user profile data or private images)
+            // Populate shared products_cache ONLY from Open Food Facts if no canonical record already exists (never clobber reviewed records)
             const adminClient = createAdminClient();
-            await adminClient
+            const { data: existingCatalogRow } = await adminClient
               .from("products_cache")
-              .upsert({
-                barcode,
-                product_name: offName,
-                brand: offBrand,
-                raw_data: {
-                  product_name: enriched.product_name,
-                  brand: enriched.brand,
-                  panel_status: enriched.panel_status,
-                  description: enriched.description,
-                  ingredients: enriched.ingredients,
-                  additives: enriched.additives,
-                  allergens_declared: enriched.allergens_declared,
-                  nutrition_facts: enriched.nutrition_facts,
-                  upf_score: enriched.upf_score,
-                  upf_reason: enriched.upf_reason,
-                  glycemic_index_estimate: enriched.glycemic_index_estimate,
-                  glycemic_reason: enriched.glycemic_reason,
-                  recommendations: enriched.recommendations,
-                  alternatives_detailed: enriched.alternatives_detailed
-                },
-                schema_version: "2.0",
-                source: "openfoodfacts",
-                updated_at: new Date().toISOString()
-              }, { onConflict: "barcode" });
+              .select("barcode")
+              .eq("barcode", barcode)
+              .maybeSingle();
+
+            if (!existingCatalogRow) {
+              await adminClient
+                .from("products_cache")
+                .insert({
+                  barcode,
+                  product_name: offName,
+                  brand: offBrand,
+                  raw_data: {
+                    product_name: enriched.product_name,
+                    brand: enriched.brand,
+                    panel_status: enriched.panel_status,
+                    description: enriched.description,
+                    ingredients: enriched.ingredients,
+                    additives: enriched.additives,
+                    allergens_declared: enriched.allergens_declared,
+                    nutrition_facts: enriched.nutrition_facts,
+                    upf_score: enriched.upf_score,
+                    upf_reason: enriched.upf_reason,
+                    glycemic_index_estimate: enriched.glycemic_index_estimate,
+                    glycemic_reason: enriched.glycemic_reason,
+                    recommendations: enriched.recommendations,
+                    alternatives_detailed: enriched.alternatives_detailed
+                  },
+                  schema_version: "2.1.0",
+                  source: "openfoodfacts",
+                  updated_at: new Date().toISOString()
+                });
+            }
 
             // Apply user preferences dynamically for current user
             const personalizedAnalysis = applyPreferences(enriched, finalPrefs);
@@ -735,47 +745,53 @@ export async function POST(request: Request) {
 
     const scanId = finalScanData.id;
 
-    // If barcode was provided and panel was extracted, cache neutral raw facts (strictly excluding user image & personalized preferences)
+    // Shared catalog protection: ordinary user label uploads stay strictly private in user's `scans` table
+    // and never overwrite or poison the global `products_cache` / `product_cache` catalog. Only verified
+    // reviewers/admins (or explicit editorial approval via /api/admin/reviews) may update shared catalog rows.
     if (barcode && baseAnalysis.panel_status === "extracted") {
       try {
-        await adminClient
-          .from("products_cache")
-          .upsert({
-            barcode,
-            product_name: baseAnalysis.product_name,
-            brand: baseAnalysis.brand,
-            raw_data: {
-              product_name: baseAnalysis.product_name,
-              brand: baseAnalysis.brand,
-              panel_status: baseAnalysis.panel_status,
-              description: baseAnalysis.description,
-              ingredients: baseAnalysis.ingredients,
-              additives: baseAnalysis.additives,
-              allergens_declared: baseAnalysis.allergens_declared,
-              nutrition_facts: baseAnalysis.nutrition_facts,
-              upf_score: baseAnalysis.upf_score,
-              upf_reason: baseAnalysis.upf_reason,
-              glycemic_index_estimate: baseAnalysis.glycemic_index_estimate,
-              glycemic_reason: baseAnalysis.glycemic_reason,
-              recommendations: baseAnalysis.recommendations,
-              alternatives_detailed: baseAnalysis.alternatives_detailed
-            },
-            schema_version: "2.0",
-            source: "ocr",
-            updated_at: new Date().toISOString()
-          }, { onConflict: "barcode" });
-      } catch (cacheErr) {
-        // Fallback to older product_cache table or ignore non-fatal cache write
-        try {
+        const { data: reviewerProfile } = await adminClient
+          .from("profiles")
+          .select("role, is_reviewer")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        const canUpdateSharedCatalog =
+          reviewerProfile?.is_reviewer === true ||
+          reviewerProfile?.role === "admin" ||
+          reviewerProfile?.role === "reviewer";
+
+        if (canUpdateSharedCatalog) {
           await adminClient
-            .from("product_cache")
+            .from("products_cache")
             .upsert({
               barcode,
-              result_json: baseAnalysis
+              product_name: baseAnalysis.product_name,
+              brand: baseAnalysis.brand,
+              raw_data: {
+                product_name: baseAnalysis.product_name,
+                brand: baseAnalysis.brand,
+                panel_status: baseAnalysis.panel_status,
+                description: baseAnalysis.description,
+                ingredients: baseAnalysis.ingredients,
+                additives: baseAnalysis.additives,
+                allergens_declared: baseAnalysis.allergens_declared,
+                nutrition_facts: baseAnalysis.nutrition_facts,
+                upf_score: baseAnalysis.upf_score,
+                upf_reason: baseAnalysis.upf_reason,
+                glycemic_index_estimate: baseAnalysis.glycemic_index_estimate,
+                glycemic_reason: baseAnalysis.glycemic_reason,
+                recommendations: baseAnalysis.recommendations,
+                alternatives_detailed: baseAnalysis.alternatives_detailed
+              },
+              review_status: "verified",
+              schema_version: "2.1.0",
+              source: "reviewer_ocr",
+              updated_at: new Date().toISOString()
             }, { onConflict: "barcode" });
-        } catch {
-          // Non-fatal
         }
+      } catch {
+        // Non-fatal shared catalog check
       }
     }
 
@@ -799,10 +815,20 @@ export async function POST(request: Request) {
         }
       }
       activeReservationOpId = null;
+      const latencyMs = Date.now() - startedAt;
+      const modelUsed = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+      logStructuredEvent("analyze_completed", {
+        endpoint: "/api/analyze",
+        model: modelUsed,
+        latencyMs,
+        estimatedCostUsd: estimateAiCallCostUsd(modelUsed, false),
+        status: "ok",
+      });
 
       return NextResponse.json({
         success: true,
-        analysis: personalizedAnalysis,
+        analysis_version: "2.1.0",
+        analysis: { ...personalizedAnalysis, analysis_version: "2.1.0" },
         scanId,
         source: "gemini_vision",
         remainingCredits: finalization.newBalance
@@ -829,6 +855,12 @@ export async function POST(request: Request) {
     }
 
     const isPaymentRequired = error?.response?.status === 402 || error?.message?.includes('402');
+    logStructuredEvent("analyze_failed", {
+      endpoint: "/api/analyze",
+      latencyMs: Date.now() - startedAt,
+      status: "error",
+      code: isPaymentRequired ? 402 : 500,
+    });
 
     return NextResponse.json({
       error: isPaymentRequired ? "AI_CREDITS_DEPLETED" : "ANALYSIS_FAILED",

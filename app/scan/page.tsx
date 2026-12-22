@@ -583,7 +583,7 @@ export default function ScanPage() {
 
   if (loadingSession) {
     return (
-      <div className="relative min-h-screen bg-[#050608] text-white flex flex-col items-center justify-center overflow-hidden">
+      <div className="relative min-h-screen bg-[#040B08] text-white flex flex-col items-center justify-center overflow-hidden">
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 opacity-45"
@@ -593,8 +593,8 @@ export default function ScanPage() {
           }}
         />
         <div className="relative z-10 flex flex-col items-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 shadow-[0_0_30px_rgba(16,185,129,0.2)]">
-            <RefreshCw className="w-6 h-6 text-emerald-400 animate-spin" />
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#10B981]/35 bg-[#059669]/15 shadow-[0_0_30px_rgba(16,185,129,0.2)]">
+            <RefreshCw className="w-6 h-6 text-[#10B981] animate-spin" />
           </div>
           <span className="text-zinc-400 text-xs mt-4 font-bold uppercase tracking-[0.18em]">
             Validating clinical session...
@@ -628,7 +628,7 @@ export default function ScanPage() {
   ]
 
   return (
-    <div className="relative min-h-screen bg-[#050608] text-white selection:bg-emerald-500 selection:text-black overflow-x-clip">
+    <div className="relative min-h-screen bg-[#040B08] text-white selection:bg-[#059669] selection:text-white overflow-x-clip">
       {/* Tech dot-grid backdrop & ambient floating orbs matching /auth */}
       <div
         aria-hidden="true"
@@ -642,7 +642,7 @@ export default function ScanPage() {
         aria-hidden="true"
         animate={{ scale: [1, 1.08, 1], opacity: [0.16, 0.24, 0.16] }}
         transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
-        className="pointer-events-none fixed -top-36 -left-32 h-[420px] w-[420px] rounded-full bg-emerald-500/20 blur-[130px]"
+        className="pointer-events-none fixed -top-36 -left-32 h-[420px] w-[420px] rounded-full bg-[#059669]/25 blur-[130px]"
       />
       <motion.div
         aria-hidden="true"
@@ -663,7 +663,7 @@ export default function ScanPage() {
             className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between mb-7 pb-6 border-b border-zinc-800/80"
           >
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300 mb-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-[#059669]/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#D1FAE5] mb-3">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 Clinical Toxicology Workspace
               </div>
@@ -672,7 +672,7 @@ export default function ScanPage() {
                 <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 bg-clip-text text-transparent">
                   ULTRA
                 </span>
-                <Sparkles className="w-6 h-6 text-emerald-400" />
+                <Sparkles className="w-6 h-6 text-[#10B981]" />
               </h1>
               <p className="text-zinc-400 text-xs sm:text-sm mt-1.5 max-w-xl leading-relaxed">
                 Food Toxicology Audit, Personalized Allergen Analytics, &amp; Deep Marketplace Alternative Sourcing.
@@ -693,7 +693,7 @@ export default function ScanPage() {
                   <div className="w-[1px] h-4 bg-zinc-800" />
                   <span>
                     Available Credits:{' '}
-                    <strong className={`font-black text-sm ${freeTrial.expired ? 'text-rose-400' : 'text-emerald-400'}`}>
+                    <strong className={`font-black text-sm ${freeTrial.expired ? 'text-rose-400' : 'text-[#10B981]'}`}>
                       {displayedCredits}
                     </strong>
                     {freeTrial.isFreePlan && (
@@ -707,7 +707,7 @@ export default function ScanPage() {
                   <div className="w-[1px] h-4 bg-zinc-800" />
                   <Link
                     href="/pricing"
-                    className="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-emerald-300 font-bold hover:bg-emerald-500/25 transition"
+                    className="rounded-lg bg-[#059669]/20 border border-[#10B981]/35 px-2.5 py-1 text-[#D1FAE5] font-bold hover:bg-emerald-500/25 transition"
                   >
                     {freeTrial.expired ? 'Upgrade Plan' : '+ Refill Pack'}
                   </Link>
@@ -724,7 +724,7 @@ export default function ScanPage() {
                 <div className="w-[1px] h-4 bg-zinc-800" />
                 <Link
                   href="/auth"
-                  className="rounded-lg bg-emerald-500 px-3 py-1 text-black font-black hover:bg-emerald-400 transition"
+                  className="rounded-lg bg-emerald-500 px-3 py-1 text-black font-black hover:bg-[#10B981] transition"
                 >
                   Sign In to Scan
                 </Link>
@@ -757,7 +757,7 @@ export default function ScanPage() {
                     }}
                     className={`relative flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
                       isActive
-                        ? 'text-emerald-300'
+                        ? 'text-[#D1FAE5]'
                         : 'text-zinc-400 hover:text-zinc-100'
                     } ${tab.locked ? 'opacity-50' : ''}`}
                   >
@@ -765,12 +765,12 @@ export default function ScanPage() {
                       <motion.span
                         layoutId="scanWorkspaceTab"
                         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                        className="absolute inset-0 rounded-xl bg-emerald-500/15 border border-emerald-500/35 shadow-[0_0_20px_rgba(16,185,129,0.12)]"
+                        className="absolute inset-0 rounded-xl bg-[#059669]/20 border border-emerald-500/35 shadow-[0_0_20px_rgba(16,185,129,0.12)]"
                       />
                     )}
                     <Icon
                       className={`relative z-10 w-4 h-4 ${
-                        tab.id === 'compare' ? 'text-emerald-400' : isActive ? 'text-emerald-400' : ''
+                        tab.id === 'compare' ? 'text-[#10B981]' : isActive ? 'text-[#10B981]' : ''
                       }`}
                     />
                     <span className="relative z-10">{tab.label}</span>
@@ -822,7 +822,7 @@ export default function ScanPage() {
                           {(errorMsg.toLowerCase().includes('credit') || errorMsg.toLowerCase().includes('pack')) && (
                             <Link
                               href="/pricing"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs transition"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-[#059669] text-white font-bold text-xs transition"
                             >
                               Refill Scan Credits
                             </Link>
@@ -848,7 +848,7 @@ export default function ScanPage() {
                   className="max-w-2xl mx-auto w-full rounded-3xl p-[1px] bg-gradient-to-b from-emerald-500/35 via-zinc-800/70 to-zinc-900/90 shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
                 >
                   <div className="rounded-[23px] bg-[#0B0D10]/95 backdrop-blur-2xl p-8 py-14 text-center">
-                    <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 shadow-[0_0_30px_rgba(16,185,129,0.18)]">
+                    <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#10B981]/35 bg-[#059669]/15 text-[#10B981] shadow-[0_0_30px_rgba(16,185,129,0.18)]">
                       <Camera className="w-7 h-7" />
                     </div>
                     <h3 className="text-2xl font-black tracking-tight text-white mb-2">Scan Food Ingredients</h3>
@@ -858,7 +858,7 @@ export default function ScanPage() {
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                       <Link
                         href="/auth"
-                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-7 py-3 text-sm font-black text-black hover:brightness-110 transition shadow-[0_0_24px_rgba(16,185,129,0.3)] cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-300 px-7 py-3 text-sm font-black text-black hover:brightness-110 transition shadow-[0_0_24px_rgba(16,185,129,0.3)] cursor-pointer"
                       >
                         Sign In to Scan
                       </Link>
@@ -876,13 +876,13 @@ export default function ScanPage() {
                   >
                     <div className="rounded-[15px] bg-[#0B0D10]/95 backdrop-blur-xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3.5">
                       <div className="flex items-center gap-3.5">
-                        <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.12)] shrink-0">
+                        <div className="w-11 h-11 rounded-xl bg-[#059669]/15 border border-emerald-500/25 flex items-center justify-center text-[#10B981] shadow-[0_0_20px_rgba(16,185,129,0.12)] shrink-0">
                           <ScanBarcode className="w-5 h-5" />
                         </div>
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <h4 className="text-sm font-bold text-white">Scan Barcode / Reviewed Catalog</h4>
-                            <span className="text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-mono font-bold">
+                            <span className="text-[10px] bg-[#059669]/20 text-[#D1FAE5] border border-[#10B981]/35 px-2 py-0.5 rounded-full font-mono font-bold">
                               0 Credits
                             </span>
                           </div>
@@ -897,7 +897,7 @@ export default function ScanPage() {
                         type="button"
                         onClick={() => setIsBarcodeModalOpen(true)}
                         disabled={isLookingUpBarcode}
-                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:brightness-110 text-black text-xs font-black transition shadow-[0_0_20px_rgba(16,185,129,0.22)] shrink-0 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-300 hover:brightness-110 text-black text-xs font-black transition shadow-[0_0_20px_rgba(16,185,129,0.22)] shrink-0 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                       >
                         <ScanBarcode className="w-4 h-4 stroke-[2.5]" />
                         {isLookingUpBarcode ? 'Looking up...' : 'Scan Barcode'}
@@ -946,7 +946,7 @@ export default function ScanPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-1 border border-zinc-850 rounded-2xl p-6 bg-zinc-950/10 self-start">
               <h3 className="text-base font-bold text-white mb-4 uppercase tracking-wider flex items-center gap-2">
-                <ChefHat className="w-5 h-5 text-emerald-400" /> New Composition
+                <ChefHat className="w-5 h-5 text-[#10B981]" /> New Composition
               </h3>
               
               <form onSubmit={handleComposeMeal} className="flex flex-col gap-4">
@@ -973,7 +973,7 @@ export default function ScanPage() {
                             key={s.id}
                             className={`rounded-xl border p-3 transition text-xs ${
                               isSelected
-                                ? 'bg-emerald-950/20 border-emerald-500 text-emerald-350'
+                                ? 'bg-[#071710]/80 border-emerald-500 text-emerald-350'
                                 : 'bg-zinc-900/50 border-zinc-850 text-zinc-300'
                             }`}
                           >
@@ -1029,7 +1029,7 @@ export default function ScanPage() {
                 <button
                   type="submit"
                   disabled={selectedScanIds.length === 0 || compositing}
-                  className="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-3.5 rounded-xl text-sm transition disabled:bg-zinc-850 disabled:text-zinc-500 cursor-pointer"
+                  className="w-full bg-emerald-500 hover:bg-[#059669] text-white font-bold py-3.5 rounded-xl text-sm transition disabled:bg-zinc-850 disabled:text-zinc-500 cursor-pointer"
                 >
                   {compositing ? 'Analyzing Composite Meal...' : `Analyze Combined Items (${selectedScanIds.length})`}
                 </button>
@@ -1042,7 +1042,7 @@ export default function ScanPage() {
                 <div className="rounded-2xl border border-zinc-800 bg-zinc-950/40 p-6 flex flex-col gap-6">
                   <div className="flex justify-between items-center border-b border-zinc-850 pb-4">
                     <div>
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Analysis Result</span>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-[#10B981]">Analysis Result</span>
                       <h3 className="text-xl font-bold text-white mt-1">{composedMeal.meal_name}</h3>
                     </div>
                     {composedMeal.id && (
@@ -1052,7 +1052,7 @@ export default function ScanPage() {
                         rel="noopener noreferrer"
                         className="bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-zinc-300 text-xs font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5"
                       >
-                        <FileText className="w-4 h-4 text-emerald-400" /> Export PDF
+                        <FileText className="w-4 h-4 text-[#10B981]" /> Export PDF
                       </a>
                     )}
                   </div>
@@ -1061,14 +1061,14 @@ export default function ScanPage() {
                     <div className="flex flex-wrap gap-2">
                       {composedMeal.quantity_breakdown.map((q: any, idx: number) => (
                         <span key={idx} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300">
-                          <span className="font-bold text-emerald-400">{q.quantity}</span> {q.name}
+                          <span className="font-bold text-[#10B981]">{q.quantity}</span> {q.name}
                         </span>
                       ))}
                     </div>
                   )}
 
                   <div className="flex items-center gap-4 bg-zinc-900/40 border border-zinc-850 p-4 rounded-xl">
-                    <div className="h-16 w-16 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-full flex flex-col items-center justify-center shrink-0">
+                    <div className="h-16 w-16 bg-[#059669]/15 text-[#10B981] border border-emerald-500/20 rounded-full flex flex-col items-center justify-center shrink-0">
                       <span className="text-lg font-black">{composedMeal.health_score}</span>
                       <span className="text-[8px] uppercase font-bold text-zinc-500 tracking-wider">Score</span>
                     </div>
@@ -1143,7 +1143,7 @@ export default function ScanPage() {
                                 href={`/api/export-pdf?mealId=${meal.id}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="bg-zinc-800 hover:bg-zinc-750 p-1.5 rounded-lg text-emerald-400 transition"
+                                className="bg-zinc-800 hover:bg-zinc-750 p-1.5 rounded-lg text-[#10B981] transition"
                                 title="Print Report"
                               >
                                 <FileText className="w-3.5 h-3.5" />
@@ -1168,7 +1168,7 @@ export default function ScanPage() {
             {/* Primary Profile Settings */}
             <div className="rounded-2xl border border-zinc-850 bg-zinc-950/15 p-6">
               <h3 className="text-base font-bold text-white mb-6 uppercase tracking-wider flex items-center gap-2">
-                <Users className="w-5 h-5 text-emerald-400" /> Primary Health Profile
+                <Users className="w-5 h-5 text-[#10B981]" /> Primary Health Profile
               </h3>
 
               <form onSubmit={handleSaveProfileSettings} className="flex flex-col gap-5">
@@ -1235,7 +1235,7 @@ export default function ScanPage() {
                           onClick={togglePref}
                           className={`flex items-center gap-2 rounded-xl border p-3 text-left transition cursor-pointer ${
                             isSelected 
-                              ? 'bg-emerald-950/20 border-emerald-500 text-emerald-350' 
+                              ? 'bg-[#071710]/80 border-emerald-500 text-emerald-350' 
                               : 'bg-zinc-900/40 border-zinc-850 text-zinc-400'
                           }`}
                         >
@@ -1254,7 +1254,7 @@ export default function ScanPage() {
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-3 rounded-xl text-sm transition"
+                  className="w-full bg-emerald-500 hover:bg-[#059669] text-white font-bold py-3 rounded-xl text-sm transition"
                 >
                   {savingProfile ? 'Updating dietary rules...' : 'Save Settings'}
                 </button>
@@ -1408,7 +1408,7 @@ export default function ScanPage() {
                   {/* Safe verdict */}
                   <div>
                     <div className="flex justify-between text-xs font-bold mb-1.5">
-                      <span className="text-emerald-400">Safe & Clean</span>
+                      <span className="text-[#10B981]">Safe & Clean</span>
                       <span>{safetyStats.safe} items</span>
                     </div>
                     <div className="w-full bg-zinc-900 rounded-full h-2">
@@ -1443,7 +1443,7 @@ export default function ScanPage() {
                       <div className="flex items-center gap-3">
                         <span className={`text-[10px] font-bold uppercase tracking-wider rounded-full border px-2 py-0.5 ${
                           scan.safety_level === 'safe' 
-                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
+                            ? 'bg-[#059669]/15 text-[#10B981] border-emerald-500/20' 
                             : scan.safety_level === 'moderate' 
                             ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' 
                             : 'bg-rose-500/10 text-rose-400 border-rose-500/20'

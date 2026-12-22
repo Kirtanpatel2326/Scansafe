@@ -1,0 +1,854 @@
+[
+  {
+    "id": "clip_05_noodles_1431",
+    "filename": "Initial_Scene_-_2026-06-22_202606221431.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4",
+    "productName": "2-Minute Instant Noodles",
+    "shortTitle": "Instant Noodles",
+    "category": "Noodles & Ready Meals",
+    "healthScore": 31,
+    "hookAngle": "Think instant noodles are a harmless quick meal? Flip the pack in the aisle.",
+    "dietaryAlerts": {
+      "jain": { "status": "AVOID", "label": "NOT JAIN", "reason": "Contains Onion & Garlic Powder" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "No egg or albumen detected" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E631", "reason": "E631 enhancer may be non-vegan" }
+    },
+    "flaggedIngredients": [
+      { "name": "Flavour Enhancer E631", "status": "AVOID", "detail": "Disodium Inosinate synthetic booster" },
+      { "name": "TBHQ Antioxidant E319", "status": "AVOID", "detail": "Petroleum-derived fried oil preservative" },
+      { "name": "Excessive Sodium & Maida", "status": "CAUTION", "detail": "820mg sodium per single serve pack" }
+    ],
+    "smartSwap": {
+      "name": "Whole Grain Millet Noodles",
+      "score": 92,
+      "whyBetter": "Jain-friendly, Vegan, zero TBHQ & zero E631"
+    },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 0.0, "end": 4.2 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 4.5, "end": 8.2 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 14.8 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 15.4, "end": 17.2 },
+    "phoneBox": { "x": 182, "y": 495, "w": 730, "h": 1185, "angleDeg": -6.0, "driftX": 24, "driftY": -24 },
+    "stepCaptions": [
+      "Step 1: Pick Any Packaged Food",
+      "Step 2: Scan Label — No Barcode",
+      "Step 3: Check Score & Jain/Vegan",
+      "Step 4: Pick Clean Smart Swap"
+    ]
+  },
+  {
+    "id": "clip_06_biscuits_1146",
+    "filename": "Initial_Scene_-_2026-06-24_202606241146.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-24_202606241146.mp4",
+    "productName": "Parle-G Glucose Biscuits",
+    "shortTitle": "Glucose Biscuits",
+    "category": "Biscuits & Tea Snacks",
+    "healthScore": 28,
+    "hookAngle": "Giving glucose biscuits with evening tea? Check the hidden sugar and palm oil.",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "No onion, garlic, or root starch" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg lecithin detected" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E471", "reason": "Emulsifier E471 needs source check" }
+    },
+    "flaggedIngredients": [
+      { "name": "Invert Sugar Syrup", "status": "AVOID", "detail": "Rapid blood-sugar spike filler" },
+      { "name": "Refined Palm Oil", "status": "AVOID", "detail": "High saturated fat & E471 emulsifiers" },
+      { "name": "Refined Wheat Flour", "status": "CAUTION", "detail": "Bleached maida primary ingredient" }
+    ],
+    "smartSwap": {
+      "name": "Stone-Ground Millet Cookies",
+      "score": 91,
+      "whyBetter": "Zero maida, zero palm oil, 100% Vegan"
+    },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-24_202606241146.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-24_202606241146.mp4", "start": 8.0, "end": 12.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-24_202606241146.mp4", "start": 16.0, "end": 17.8 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-24_202606241146.mp4", "start": 18.0, "end": 20.0 },
+    "phoneBox": { "x": 115, "y": 95, "w": 815, "h": 1730, "angleDeg": 2.5, "driftX": 0, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Check Everyday Biscuits",
+      "Step 2: Snap Ingredient List",
+      "Step 3: Instant ScanSafe 2.0 Score",
+      "Step 4: Switch to Clean Swap"
+    ]
+  },
+  {
+    "id": "clip_08_iphone_install_1709",
+    "filename": "Initial_Scene_-_2026-06-25_202606251709.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-25_202606251709.mp4",
+    "productName": "ScanSafe 2.0 iPhone Instant Web App",
+    "shortTitle": "ScanSafe 2.0 iPhone Setup",
+    "category": "App Onboarding",
+    "healthScore": 96,
+    "hookAngle": "Think ScanSafe is not on the App Store? Install it on iPhone in four quick taps.",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN CHECK", "reason": "Instant onion/garlic/root filter" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS CHECK", "reason": "Flags albumen & E1105" },
+      "vegan": { "status": "SAFE", "label": "VEGAN CHECK", "reason": "Flags dairy, E120, E471, E631" }
+    },
+    "flaggedIngredients": [
+      { "name": "Barcode-Free Camera OCR", "status": "SAFE", "detail": "Reads any printed pack in 2 seconds" },
+      { "name": "Jain, Eggless & Vegan Rules", "status": "SAFE", "detail": "One-tap dietary safety breakdown" },
+      { "name": "Zero App Store Download", "status": "SAFE", "detail": "Runs directly via scansafe.co.in" }
+    ],
+    "smartSwap": {
+      "name": "ScanSafe 2.0 Home Screen App",
+      "score": 98,
+      "whyBetter": "Always ready in your pocket at scansafe.co.in"
+    },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-25_202606251709.mp4", "start": 0.0, "end": 4.2 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-25_202606251709.mp4", "start": 4.2, "end": 7.6 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-25_202606251709.mp4", "start": 9.8, "end": 13.8 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-25_202606251709.mp4", "start": 13.8, "end": 15.6 },
+    "phoneBox": { "x": 300, "y": 465, "w": 540, "h": 1060, "angleDeg": 0, "driftX": 0, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Open Safari at scansafe.co.in",
+      "Step 2: Tap Share & Add to Home",
+      "Step 3: Instant ScanSafe 2.0 OCR",
+      "Step 4: Scan Any Pack in 2 Secs"
+    ]
+  },
+  {
+    "id": "clip_15_horlicks_1926",
+    "filename": "Initial_Scene_-_2026-07-04_202607041926.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-04_202607041926.mp4",
+    "productName": "Commercial Malt Milk Drink",
+    "shortTitle": "Malt Milk Drink",
+    "category": "Kids Health Drinks",
+    "healthScore": 28,
+    "hookAngle": "Doctor recommended and mom approved? Look at the glucose syrup hiding inside.",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "Malted barley & wheat base" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg protein detected" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN", "reason": "Contains Skimmed Milk Solids" }
+    },
+    "flaggedIngredients": [
+      { "name": "Liquid Glucose Syrup", "status": "AVOID", "detail": "High-glycemic sugar base over real milk" },
+      { "name": "Refined Sugar & Malt Extract", "status": "AVOID", "detail": "Over 32g added sugars per 100g" },
+      { "name": "Artificial Flavouring", "status": "CAUTION", "detail": "Synthetic vanilla & caramel additives" }
+    ],
+    "smartSwap": {
+      "name": "Unsweetened Ragi & Almond Mix",
+      "score": 94,
+      "whyBetter": "Zero glucose syrup, Jain & Vegan friendly"
+    },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-04_202607041926.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-04_202607041926.mp4", "start": 5.5, "end": 9.8 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-04_202607041926.mp4", "start": 10.2, "end": 14.5 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-04_202607041926.mp4", "start": 15.0, "end": 18.5 },
+    "phoneBox": { "x": 220, "y": 240, "w": 660, "h": 1460, "angleDeg": -1.5, "driftX": 20, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Flip the Health Drink Jar",
+      "Step 2: Scan Label via Camera OCR",
+      "Step 3: 28/100 + Non-Vegan Check",
+      "Step 4: Switch to Clean Ragi Mix"
+    ]
+  },
+  {
+    "id": "clip_17_bourbon_kitkat_1530",
+    "filename": "Initial_Scene_-_2026-07-08_202607081530.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-08_202607081530.mp4",
+    "productName": "Chocolate Wafer vs Bourbon Biscuits",
+    "shortTitle": "Tea Break Snacks",
+    "category": "Chocolates & Biscuits",
+    "healthScore": 36,
+    "hookAngle": "Which tea-break snack is cleaner — chocolate wafer or cream bourbon?",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "No onion, garlic, or root powder" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "100% eggless green dot" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN", "reason": "Contains Milk Solids & E471" }
+    },
+    "flaggedIngredients": [
+      { "name": "Sugar & Glucose Syrup", "status": "AVOID", "detail": "42% total sugars in cream filling" },
+      { "name": "Hydrogenated Palm Oil", "status": "AVOID", "detail": "Ultra-processed saturated fat" },
+      { "name": "Artificial Vanillin & E471", "status": "CAUTION", "detail": "Synthetic aroma & emulsifier" }
+    ],
+    "smartSwap": {
+      "name": "70% Dark Cocoa Almond Bites",
+      "score": 89,
+      "whyBetter": "Zero palm oil, clean cocoa butter, Vegan"
+    },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-08_202607081530.mp4", "start": 0.0, "end": 4.2 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-08_202607081530.mp4", "start": 6.5, "end": 10.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-08_202607081530.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-08_202607081530.mp4", "start": 17.8, "end": 20.0 },
+    "phoneBox": { "x": 225, "y": 465, "w": 570, "h": 1110, "angleDeg": 3.5, "driftX": 0, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Compare Tea-Time Snacks",
+      "Step 2: Scan Both Packs Live",
+      "Step 3: See Scores & Vegan Flags",
+      "Step 4: Pick the Cleaner Option"
+    ]
+  },
+  {
+    "id": "clip_01_logo_intro_1107",
+    "filename": "Initial_Scene_-_2026-06-22_202606221107.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221107.mp4",
+    "productName": "ScanSafe 2.0 Vision Brand Intro",
+    "shortTitle": "ScanSafe 2.0 Vision",
+    "category": "Brand Feature",
+    "healthScore": 96,
+    "hookAngle": "Stop guessing packaged food labels — decode every E-number in two seconds.",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN CHECK", "reason": "Instant root & onion/garlic alert" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS CHECK", "reason": "Catches albumen & E1105" },
+      "vegan": { "status": "SAFE", "label": "VEGAN CHECK", "reason": "Detects E120, E631 & dairy" }
+    },
+    "flaggedIngredients": [
+      { "name": "Barcode-Free Camera OCR", "status": "SAFE", "detail": "Reads any local or imported pack" },
+      { "name": "255 Clinical Safety Tests", "status": "SAFE", "detail": "Zero-hallucination ingredient audit" },
+      { "name": "Smart Swap Recommendations", "status": "SAFE", "detail": "Instant cleaner pantry upgrades" }
+    ],
+    "smartSwap": { "name": "ScanSafe 2.0 Live Scanner", "score": 98, "whyBetter": "Works free at scansafe.co.in" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-25_202606251709.mp4", "start": 0.0, "end": 4.0 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221217.mp4", "start": 2.0, "end": 6.5 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221217.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 15.4, "end": 18.0 },
+    "phoneBox": { "x": 215, "y": 405, "w": 635, "h": 1165, "angleDeg": 0, "driftX": 0, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Open ScanSafe 2.0",
+      "Step 2: Snap Any Food Label",
+      "Step 3: Instant Score & Alerts",
+      "Step 4: Choose Clean Smart Swaps"
+    ]
+  },
+  {
+    "id": "clip_02_lays_chips_1217",
+    "filename": "Initial_Scene_-_2026-06-22_202606221217.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221217.mp4",
+    "productName": "Packaged Potato Chips",
+    "shortTitle": "Potato Chips Audit",
+    "category": "Salty Snacks",
+    "healthScore": 24,
+    "hookAngle": "Think classic salted or masala chips are just potatoes and salt?",
+    "dietaryAlerts": {
+      "jain": { "status": "AVOID", "label": "NOT JAIN", "reason": "Potato tuber + onion/garlic" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg derivatives" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E621", "reason": "Check flavour enhancer origin" }
+    },
+    "flaggedIngredients": [
+      { "name": "Maltodextrin & Dextrose", "status": "CAUTION", "detail": "Hidden high-glycemic starch fillers" },
+      { "name": "Flavour Enhancer E621", "status": "AVOID", "detail": "Synthetic MSG taste booster" },
+      { "name": "Refined Palmolein Oil", "status": "AVOID", "detail": "Deep-fried industrial seed oil" }
+    ],
+    "smartSwap": { "name": "Cold-Pressed Banana Chips", "score": 88, "whyBetter": "Coconut oil fried, zero E621" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-25_202606251709.mp4", "start": 0.0, "end": 4.0 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221217.mp4", "start": 4.0, "end": 8.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221217.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 15.5, "end": 18.0 },
+    "phoneBox": { "x": 215, "y": 405, "w": 635, "h": 1165, "angleDeg": 0, "driftX": 0, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Grab Your Snack Pack",
+      "Step 2: Flip & Scan Back Label",
+      "Step 3: E621 & Jain/Vegan Alerts",
+      "Step 4: Pick Clean Smart Swap"
+    ]
+  },
+  {
+    "id": "clip_03_centrum_gummies_1353",
+    "filename": "Initial_Scene_-_2026-06-22_202606221353.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221353.mp4",
+    "productName": "Vitamin Multivitamin Gummies",
+    "shortTitle": "Vitamin Gummies",
+    "category": "Supplements",
+    "healthScore": 35,
+    "hookAngle": "Daily multivitamin gummies could contain hidden gelatin and glucose syrup.",
+    "dietaryAlerts": {
+      "jain": { "status": "AVOID", "label": "NOT JAIN", "reason": "May contain animal gelatin" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "No egg protein detected" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN D3", "reason": "Lanolin D3 / gelatin base" }
+    },
+    "flaggedIngredients": [
+      { "name": "Glucose Syrup & Sucrose", "status": "AVOID", "detail": "Sugar candy base before vitamins" },
+      { "name": "Vitamin D3 (Lanolin)", "status": "AVOID", "detail": "Non-vegan sheep wool derivative" },
+      { "name": "Synthetic Color INS 129", "status": "CAUTION", "detail": "Artificial food dye" }
+    ],
+    "smartSwap": { "name": "Plant-Based Pectin Multi", "score": 93, "whyBetter": "100% Vegan, Jain & Eggless pectin" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-25_202606251709.mp4", "start": 0.0, "end": 4.0 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221353.mp4", "start": 1.0, "end": 6.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221353.mp4", "start": 8.0, "end": 13.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-24_202606241146.mp4", "start": 18.0, "end": 20.0 },
+    "phoneBox": { "x": 215, "y": 405, "w": 635, "h": 1165, "angleDeg": 0, "driftX": 0, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Check Your Supplements",
+      "Step 2: Scan Bottle Ingredient List",
+      "Step 3: Catch Non-Vegan D3 & Sugar",
+      "Step 4: Switch to Clean Pectin"
+    ]
+  },
+  {
+    "id": "clip_04_cornflakes_1406",
+    "filename": "Initial_Scene_-_2026-06-22_202606221406.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221406.mp4",
+    "productName": "Almond & Honey Corn Flakes",
+    "shortTitle": "Corn Flakes Audit",
+    "category": "Breakfast Cereals",
+    "healthScore": 42,
+    "hookAngle": "Honey almond corn flakes for breakfast? Look at the invert sugar syrup.",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "Corn grits & almond base" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg derivatives" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN", "reason": "Contains Honey & Lanolin D3" }
+    },
+    "flaggedIngredients": [
+      { "name": "Invert Sugar Syrup", "status": "AVOID", "detail": "Processed liquid sugar coating" },
+      { "name": "Malt Extract & Sugar", "status": "CAUTION", "detail": "High-GI morning glucose spike" },
+      { "name": "Vitamin D3 (Animal)", "status": "AVOID", "detail": "Non-vegan fortification source" }
+    ],
+    "smartSwap": { "name": "Steel-Cut Oats & Almonds", "score": 96, "whyBetter": "100% Vegan, Jain & zero invert syrup" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-24_202606241146.mp4", "start": 0.0, "end": 4.2 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221406.mp4", "start": 2.0, "end": 7.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221406.mp4", "start": 10.0, "end": 14.5 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 15.5, "end": 18.0 },
+    "phoneBox": { "x": 195, "y": 420, "w": 665, "h": 1150, "angleDeg": -2.0, "driftX": 0, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Check Breakfast Cereals",
+      "Step 2: Scan Side-Box Ingredients",
+      "Step 3: 42/100 + Non-Vegan Alert",
+      "Step 4: Upgrade to Clean Oats"
+    ]
+  },
+  {
+    "id": "clip_07_bournvita_1908",
+    "filename": "Initial_Scene_-_2026-06-24_202606241908.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-24_202606241908.mp4",
+    "productName": "Chocolate Malt Health Drink",
+    "shortTitle": "Chocolate Malt Drink",
+    "category": "Kids Beverages",
+    "healthScore": 24,
+    "hookAngle": "Mixing chocolate malt powder in your kid's milk? Check the first ingredient.",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "Cocoa & barley malt extract" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg protein" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E471", "reason": "Check emulsifiers & D3 source" }
+    },
+    "flaggedIngredients": [
+      { "name": "Sugar (50%+ by Weight)", "status": "AVOID", "detail": "Half the jar is refined sugar" },
+      { "name": "Caramel Color INS 150c", "status": "AVOID", "detail": "Synthetic ammonia caramel dye" },
+      { "name": "Maltodextrin & Liquid Glucose", "status": "CAUTION", "detail": "High-GI refined starch fillers" }
+    ],
+    "smartSwap": { "name": "Raw Cacao & Date Powder", "score": 95, "whyBetter": "Zero refined sugar, 100% Vegan & Jain" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-24_202606241908.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-24_202606241908.mp4", "start": 6.0, "end": 10.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-24_202606241908.mp4", "start": 14.0, "end": 18.0 },
+    "phoneBox": { "x": 165, "y": 450, "w": 680, "h": 1100, "angleDeg": -3.2, "driftX": 30, "driftY": -30 },
+    "stepCaptions": [
+      "Step 1: Read Kids Drink Labels",
+      "Step 2: Snap Ingredient Order",
+      "Step 3: 50% Sugar & Dye Exposed",
+      "Step 4: Pick Clean Cacao Swap"
+    ]
+  },
+  {
+    "id": "clip_09_4taps_sari_1208",
+    "filename": "Initial_Scene_-_2026-06-26_202606261208.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-26_202606261208.mp4",
+    "productName": "ScanSafe 2.0 Zero-Download Web Scanner",
+    "shortTitle": "Zero-Download Scanner",
+    "category": "App Onboarding",
+    "healthScore": 96,
+    "hookAngle": "No App Store download needed — use ScanSafe 2.0 right from Safari in 4 taps.",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN FILTER", "reason": "One-tap Jain profile" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS FILTER", "reason": "Catches hidden egg enzymes" },
+      "vegan": { "status": "SAFE", "label": "VEGAN FILTER", "reason": "Flags all non-vegan E-codes" }
+    },
+    "flaggedIngredients": [
+      { "name": "Instant Safari / Chrome PWA", "status": "SAFE", "detail": "Zero storage space required" },
+      { "name": "Live OCR Ingredient Vision", "status": "SAFE", "detail": "Works on local & imported packs" },
+      { "name": "Clinical Safety Verification", "status": "SAFE", "detail": "255/255 safety benchmarks passing" }
+    ],
+    "smartSwap": { "name": "Add scansafe.co.in to Home", "score": 98, "whyBetter": "Scan smarter in 2 seconds anytime" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-26_202606261208.mp4", "start": 0.0, "end": 4.2 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-26_202606261208.mp4", "start": 8.0, "end": 12.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-26_202606261208.mp4", "start": 12.5, "end": 16.5 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-25_202606251709.mp4", "start": 13.8, "end": 15.6 },
+    "phoneBox": { "x": 225, "y": 420, "w": 635, "h": 1140, "angleDeg": 0, "driftX": 0, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Open scansafe.co.in",
+      "Step 2: Add to Home Screen",
+      "Step 3: Enable Jain/Vegan Filters",
+      "Step 4: Scan Any Kitchen Pack"
+    ]
+  },
+  {
+    "id": "clip_10_pantry_challenge_1320",
+    "filename": "Initial_Scene_-_2026-06-28_202606281320.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-28_202606281320.mp4",
+    "productName": "Live Kitchen Pantry Audit",
+    "shortTitle": "Live Pantry Audit",
+    "category": "Pantry Challenge",
+    "healthScore": 27,
+    "hookAngle": "Auditing an Indian kitchen pantry in 30 seconds — how many snacks actually pass?",
+    "dietaryAlerts": {
+      "jain": { "status": "AVOID", "label": "NOT JAIN", "reason": "Noodle seasoning hides onion/garlic" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "All scanned packs eggless" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E471", "reason": "Biscuit emulsifiers need check" }
+    },
+    "flaggedIngredients": [
+      { "name": "Palm Oil & Invert Syrup", "status": "AVOID", "detail": "Found across 3 out of 4 pantry snacks" },
+      { "name": "Flavour Enhancer E631", "status": "AVOID", "detail": "Hidden in savoury masala packs" },
+      { "name": "Synthetic Antioxidants", "status": "CAUTION", "detail": "TBHQ E319 in fried noodles" }
+    ],
+    "smartSwap": { "name": "Roasted Makhana & Millet Pantry", "score": 93, "whyBetter": "Jain, Eggless & Vegan clean upgrades" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-28_202606281320.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-28_202606281320.mp4", "start": 6.0, "end": 10.5 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-28_202606281320.mp4", "start": 20.0, "end": 24.0 },
+    "phoneBox": { "x": 165, "y": 450, "w": 680, "h": 1100, "angleDeg": -3.2, "driftX": 30, "driftY": -30 },
+    "stepCaptions": [
+      "Step 1: Open Your Snack Shelf",
+      "Step 2: Scan Each Pack Live",
+      "Step 3: Catch Additives & Jain Flags",
+      "Step 4: Swap Out Worst Offenders"
+    ]
+  },
+  {
+    "id": "clip_11_tiffin_box_2204",
+    "filename": "Initial_Scene_-_2026-06-29_202606292204.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-29_202606292204.mp4",
+    "productName": "Kids School Tiffin Snacks",
+    "shortTitle": "School Tiffin Audit",
+    "category": "Kids Nutrition",
+    "healthScore": 25,
+    "hookAngle": "Packing packaged snacks in your child's school tiffin? Scan what is really inside.",
+    "dietaryAlerts": {
+      "jain": { "status": "CAUTION", "label": "CHECK SPICES", "reason": "Verify seasoning root powder" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "No egg lecithin detected" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E471", "reason": "Check bakery emulsifier source" }
+    },
+    "flaggedIngredients": [
+      { "name": "Synthetic Dyes INS 102/129", "status": "AVOID", "detail": "Artificial colors linked to hyperactivity" },
+      { "name": "Liquid Glucose & Maida", "status": "AVOID", "detail": "Mid-morning sugar crash trigger" },
+      { "name": "TBHQ Preservative E319", "status": "CAUTION", "detail": "Synthetic oil stabilizer" }
+    ],
+    "smartSwap": { "name": "Homemade Besan Chilla & Nuts", "score": 96, "whyBetter": "100% Jain, Eggless & Vegan fuel" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-29_202606292204.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-29_202606292204.mp4", "start": 7.0, "end": 11.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-29_202606292204.mp4", "start": 11.5, "end": 15.5 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-29_202606292204.mp4", "start": 16.0, "end": 19.0 },
+    "phoneBox": { "x": 225, "y": 420, "w": 635, "h": 1140, "angleDeg": 0, "driftX": 0, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Check School Tiffin Packs",
+      "Step 2: Scan Label in 2 Seconds",
+      "Step 3: Flag Dyes & Dietary Alerts",
+      "Step 4: Pack Clean Smart Swaps"
+    ]
+  },
+  {
+    "id": "clip_12_peanut_butter_2140",
+    "filename": "Initial_Scene_-_2026-06-30_202606302140.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-30_202606302140.mp4",
+    "productName": "Commercial Peanut Butter Comparison",
+    "shortTitle": "Peanut Butter Audit",
+    "category": "Fitness & Spreads",
+    "healthScore": 44,
+    "hookAngle": "Does your high-protein peanut butter secretly hide hydrogenated palm oil and sugar?",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "Roasted peanuts & plant oil" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "100% plant-based spread" },
+      "vegan": { "status": "SAFE", "label": "VEGAN", "reason": "No dairy or animal additives" }
+    },
+    "flaggedIngredients": [
+      { "name": "Hydrogenated Rapeseed/Palm", "status": "AVOID", "detail": "Stabilizer oil preventing natural separation" },
+      { "name": "Added Cane Sugar", "status": "CAUTION", "detail": "Unnecessary added sweetness" },
+      { "name": "Nature-Identical Flavour", "status": "CAUTION", "detail": "Synthetic chocolate flavouring" }
+    ],
+    "smartSwap": { "name": "100% Roasted Unsweetened PB", "score": 97, "whyBetter": "Single ingredient: 100% peanuts" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-30_202606302140.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-30_202606302140.mp4", "start": 6.5, "end": 10.5 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-30_202606302140.mp4", "start": 11.5, "end": 15.5 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-30_202606302140.mp4", "start": 16.5, "end": 19.5 },
+    "phoneBox": { "x": 225, "y": 420, "w": 635, "h": 1140, "angleDeg": 0, "driftX": 0, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Compare Peanut Butters",
+      "Step 2: Scan Both Jar Labels",
+      "Step 3: Spot Hydrogenated Oils",
+      "Step 4: Pick 100% Peanut Jar"
+    ]
+  },
+  {
+    "id": "clip_13_ketchup_1828",
+    "filename": "Initial_Scene_-_2026-07-01_202607011828.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-01_202607011828.mp4",
+    "productName": "Packaged Tomato Ketchup",
+    "shortTitle": "Tomato Ketchup",
+    "category": "Sauces & Condiments",
+    "healthScore": 30,
+    "hookAngle": "Looks healthy because it says real tomatoes — check the sugar and onion powder.",
+    "dietaryAlerts": {
+      "jain": { "status": "AVOID", "label": "NOT JAIN", "reason": "Contains Onion & Garlic Powder" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg ingredients" },
+      "vegan": { "status": "SAFE", "label": "VEGAN", "reason": "Plant-derived spices & thickeners" }
+    },
+    "flaggedIngredients": [
+      { "name": "High Fructose Sugar Base", "status": "AVOID", "detail": "More sugar than tomato paste" },
+      { "name": "Onion & Garlic Powder", "status": "AVOID", "detail": "Fails strict Jain dietary check" },
+      { "name": "Modified Starch E1422", "status": "CAUTION", "detail": "Thickener replacing real tomatoes" }
+    ],
+    "smartSwap": { "name": "No-Onion No-Garlic Date Sauce", "score": 93, "whyBetter": "100% Jain, Vegan & zero refined sugar" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-01_202607011828.mp4", "start": 0.0, "end": 4.2 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-01_202607011828.mp4", "start": 6.0, "end": 10.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-01_202607011828.mp4", "start": 15.0, "end": 18.5 },
+    "phoneBox": { "x": 165, "y": 450, "w": 680, "h": 1100, "angleDeg": -3.2, "driftX": 30, "driftY": -30 },
+    "stepCaptions": [
+      "Step 1: Pick Any Sauce Bottle",
+      "Step 2: Scan Back Label Live",
+      "Step 3: Flag Onion/Garlic & Sugar",
+      "Step 4: Switch to Clean Jain Sauce"
+    ]
+  },
+  {
+    "id": "clip_14_midnight_snacks_1442",
+    "filename": "Initial_Scene_-_2026-07-03_202607031442.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-03_202607031442.mp4",
+    "productName": "Kurkure Masala Munch & Noodles",
+    "shortTitle": "Midnight Masala Snacks",
+    "category": "Packaged Snacks",
+    "healthScore": 29,
+    "hookAngle": "Eaten these after 10 PM? Scan the back label before opening the pack.",
+    "dietaryAlerts": {
+      "jain": { "status": "AVOID", "label": "NOT JAIN", "reason": "Contains Onion & Garlic Powder" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg protein detected" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E631", "reason": "E631 source needs verification" }
+    },
+    "flaggedIngredients": [
+      { "name": "Flavour Enhancer E631", "status": "AVOID", "detail": "Synthetic umami enhancer" },
+      { "name": "Acidity Regulator E330", "status": "CAUTION", "detail": "Paired with refined palm olein" },
+      { "name": "Onion & Garlic Powder", "status": "AVOID", "detail": "Fails Jain dietary profile" }
+    ],
+    "smartSwap": { "name": "Roasted Makhana & Rock Salt", "score": 94, "whyBetter": "Jain, Eggless, Vegan & zero E631" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-03_202607031442.mp4", "start": 0.0, "end": 4.2 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-03_202607031442.mp4", "start": 9.5, "end": 13.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 15.5, "end": 18.0 },
+    "phoneBox": { "x": 165, "y": 450, "w": 680, "h": 1100, "angleDeg": -3.2, "driftX": 30, "driftY": -30 },
+    "stepCaptions": [
+      "Step 1: Midnight Craving Check",
+      "Step 2: Snap Back Label via OCR",
+      "Step 3: 29/100 + NOT JAIN Alert",
+      "Step 4: Pick Roasted Makhana"
+    ]
+  },
+  {
+    "id": "clip_16_gym_protein_1728",
+    "filename": "Initial_Scene_-_2026-07-07_202607071728.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-07_202607071728.mp4",
+    "productName": "Post-Workout Whey Protein Tub",
+    "shortTitle": "Whey Protein Audit",
+    "category": "Fitness & Supplements",
+    "healthScore": 46,
+    "hookAngle": "Drinking a post-workout scoop every day? Check for sucralose and thickener gums.",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "No onion, garlic, or root starch" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Milk whey, no egg albumen" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN", "reason": "Dairy Whey Isolate base" }
+    },
+    "flaggedIngredients": [
+      { "name": "Sucralose INS 955 & Ace-K", "status": "CAUTION", "detail": "Dual artificial sweetener blend" },
+      { "name": "Xanthan & Guar Gum", "status": "CAUTION", "detail": "Thickening gums causing bloating" },
+      { "name": "Soy Lecithin E322", "status": "SAFE", "detail": "Plant emulsifier" }
+    ],
+    "smartSwap": { "name": "Unflavored Isolate / Pea Protein", "score": 94, "whyBetter": "Zero sucralose, zero artificial gums" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-07_202607071728.mp4", "start": 0.0, "end": 4.2 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-07_202607071728.mp4", "start": 5.5, "end": 9.8 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-07_202607071728.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-07_202607071728.mp4", "start": 16.0, "end": 18.8 },
+    "phoneBox": { "x": 225, "y": 420, "w": 635, "h": 1140, "angleDeg": 0, "driftX": 0, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Check Your Protein Tub",
+      "Step 2: Scan Fine-Print Additives",
+      "Step 3: Spot Sucralose & Vegan Flag",
+      "Step 4: Pick Clean Unflavored Scoop"
+    ]
+  },
+  {
+    "id": "clip_18_maggi_yippee_1913",
+    "filename": "Initial_Scene_-_2026-07-10_202607101913.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-10_202607101913.mp4",
+    "productName": "Maggi vs Yippee Noodle Showdown",
+    "shortTitle": "Maggi vs Yippee",
+    "category": "Instant Noodles",
+    "healthScore": 29,
+    "hookAngle": "Maggi versus Yippee — which instant noodle actually scores better on ScanSafe?",
+    "dietaryAlerts": {
+      "jain": { "status": "AVOID", "label": "NOT JAIN", "reason": "Both contain Onion & Garlic" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Both 100% eggless" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E631", "reason": "E631/E627 enhancer check" }
+    },
+    "flaggedIngredients": [
+      { "name": "Refined Wheat Maida & Palm Oil", "status": "AVOID", "detail": "80% fried noodle cake base" },
+      { "name": "Flavour Enhancer E631 / E627", "status": "AVOID", "detail": "Synthetic tastemaker boosters" },
+      { "name": "Onion & Garlic Powder", "status": "AVOID", "detail": "Fails strict Jain check" }
+    ],
+    "smartSwap": { "name": "Non-Fried Jowar Noodles", "score": 91, "whyBetter": "Air-dried millet, zero E631, Jain option" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-10_202607101913.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-10_202607101913.mp4", "start": 6.5, "end": 10.5 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-10_202607101913.mp4", "start": 16.0, "end": 18.8 },
+    "phoneBox": { "x": 165, "y": 450, "w": 680, "h": 1100, "angleDeg": -3.2, "driftX": 30, "driftY": -30 },
+    "stepCaptions": [
+      "Step 1: Compare Both Noodle Packs",
+      "Step 2: Scan Both Tastemakers",
+      "Step 3: 29/100 + NOT JAIN Flag",
+      "Step 4: Switch to Millet Noodles"
+    ]
+  },
+  {
+    "id": "clip_19_grocery_200_1227",
+    "filename": "Initial_Scene_-_2026-07-12_202607121227.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-12_202607121227.mp4",
+    "productName": "Rs.200 Everyday Grocery Basket",
+    "shortTitle": "Rs.200 Basket Check",
+    "category": "Supermarket Challenge",
+    "healthScore": 35,
+    "hookAngle": "We scanned 5 everyday Indian groceries for 200 rupees — the scores shocked us.",
+    "dietaryAlerts": {
+      "jain": { "status": "CAUTION", "label": "MIXED JAIN", "reason": "Noodles fail; biscuits pass" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "All 5 items eggless" },
+      "vegan": { "status": "AVOID", "label": "DAIRY & DYES", "reason": "Milk chocolate & Red 40 flagged" }
+    },
+    "flaggedIngredients": [
+      { "name": "Sting Energy (Red 40)", "status": "AVOID", "detail": "Lowest score in basket at 24/100" },
+      { "name": "Maggi Noodles (E631/TBHQ)", "status": "AVOID", "detail": "35/100 synthetic enhancer" },
+      { "name": "Real Fruit Juice (70/100)", "status": "SAFE", "detail": "Highest scorer in the Rs.200 cart" }
+    ],
+    "smartSwap": { "name": "Cold-Pressed Juice & Makhana", "score": 92, "whyBetter": "Cleaner basket under Rs.200" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-12_202607121227.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-12_202607121227.mp4", "start": 8.0, "end": 12.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-12_202607121227.mp4", "start": 16.5, "end": 19.0 },
+    "phoneBox": { "x": 165, "y": 450, "w": 680, "h": 1100, "angleDeg": -3.2, "driftX": 30, "driftY": -30 },
+    "stepCaptions": [
+      "Step 1: Rs.200 Grocery Cart",
+      "Step 2: Scan Every Pack Live",
+      "Step 3: Instant Health & Dietary Rank",
+      "Step 4: Keep Only Clean Picks"
+    ]
+  },
+  {
+    "id": "clip_20_tea_time_1913",
+    "filename": "Initial_Scene_-_2026-07-13_202607131913.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-13_202607131913.mp4",
+    "productName": "Tea Time Biscuits & Cookies",
+    "shortTitle": "Tea Time Audit",
+    "category": "Biscuits & Bakery",
+    "healthScore": 32,
+    "hookAngle": "Tea-time challenge: which Indian biscuit hides the least palm oil and sugar?",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "No onion, garlic, or root starch" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg derivatives" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN", "reason": "Milk solids & E471 emulsifiers" }
+    },
+    "flaggedIngredients": [
+      { "name": "Refined Wheat & Palm Oil", "status": "AVOID", "detail": "Over 65% of biscuit weight" },
+      { "name": "Invert Sugar & Glucose", "status": "AVOID", "detail": "Dual hidden sugars" },
+      { "name": "Emulsifier INS 471", "status": "CAUTION", "detail": "Ambiguous vegan fat ester" }
+    ],
+    "smartSwap": { "name": "Roasted Oats & Almond Biscotti", "score": 90, "whyBetter": "Zero palm oil, 100% Vegan & Jain" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-13_202607131913.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-13_202607131913.mp4", "start": 8.0, "end": 12.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-13_202607131913.mp4", "start": 15.5, "end": 18.5 },
+    "phoneBox": { "x": 165, "y": 450, "w": 680, "h": 1100, "angleDeg": -3.2, "driftX": 30, "driftY": -30 },
+    "stepCaptions": [
+      "Step 1: Pick Tea-Time Biscuits",
+      "Step 2: Scan Back Label Instant",
+      "Step 3: 32/100 + Vegan Check",
+      "Step 4: Switch to Clean Biscotti"
+    ]
+  },
+  {
+    "id": "clip_21_grocery_ep2_0934",
+    "filename": "Initial_Scene_-_2026-07-16_202607160934.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-16_202607160934.mp4",
+    "productName": "Supermarket Spreads & Sauces",
+    "shortTitle": "Spreads & Sauces",
+    "category": "Condiments",
+    "healthScore": 34,
+    "hookAngle": "Testing everyday sauces and breakfast spreads with ScanSafe 2.0 in the aisle.",
+    "dietaryAlerts": {
+      "jain": { "status": "AVOID", "label": "NOT JAIN", "reason": "Garlic & onion extracts in sauces" },
+      "eggless": { "status": "CAUTION", "label": "CHECK MAYO", "reason": "Verify egg/milk solids" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN", "reason": "Dairy whey & thickeners" }
+    },
+    "flaggedIngredients": [
+      { "name": "Liquid Glucose & Palm Oil", "status": "AVOID", "detail": "Replaces real fruit/nut base" },
+      { "name": "Preservative INS 211", "status": "AVOID", "detail": "Sodium benzoate chemical stabilizer" },
+      { "name": "Onion & Garlic Extracts", "status": "CAUTION", "detail": "Fails strict Jain dietary check" }
+    ],
+    "smartSwap": { "name": "Cold-Pressed Seed Tahini", "score": 95, "whyBetter": "100% Jain, Eggless & Vegan" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-16_202607160934.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-16_202607160934.mp4", "start": 8.0, "end": 12.0 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-16_202607160934.mp4", "start": 15.5, "end": 18.5 },
+    "phoneBox": { "x": 165, "y": 450, "w": 680, "h": 1100, "angleDeg": -3.2, "driftX": 30, "driftY": -30 },
+    "stepCaptions": [
+      "Step 1: Pick Everyday Spreads",
+      "Step 2: Scan Label in Seconds",
+      "Step 3: Check Jain, Eggless & Vegan",
+      "Step 4: Pick Clean Whole-Seed Swap"
+    ]
+  },
+  {
+    "id": "clip_22_checkout_kurkure_2055",
+    "filename": "Initial_Scene_-_2026-07-17_202607172055.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-17_202607172055.mp4",
+    "productName": "Checkout Snack Basket Audit",
+    "shortTitle": "Checkout Snack Audit",
+    "category": "Packaged Snacks",
+    "healthScore": 28,
+    "hookAngle": "Before you hit the supermarket billing counter, run a 2-second ScanSafe check.",
+    "dietaryAlerts": {
+      "jain": { "status": "AVOID", "label": "NOT JAIN", "reason": "Onion & garlic masala seasoning" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "100% eggless snack pack" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E631", "reason": "Flavour enhancer E631 flagged" }
+    },
+    "flaggedIngredients": [
+      { "name": "Flavour Enhancer E631", "status": "AVOID", "detail": "Disodium Inosinate taste booster" },
+      { "name": "Palmolein Oil & Maltodextrin", "status": "AVOID", "detail": "High-GI refined oil & starch" },
+      { "name": "Onion & Garlic Powder", "status": "CAUTION", "detail": "Fails Jain dietary profile" }
+    ],
+    "smartSwap": { "name": "Roasted Foxnuts (Makhana)", "score": 94, "whyBetter": "Jain, Vegan & zero artificial E-codes" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-17_202607172055.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-17_202607172055.mp4", "start": 6.5, "end": 10.5 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-17_202607172055.mp4", "start": 15.0, "end": 18.5 },
+    "phoneBox": { "x": 165, "y": 450, "w": 680, "h": 1100, "angleDeg": -3.2, "driftX": 30, "driftY": -30 },
+    "stepCaptions": [
+      "Step 1: Pause Before Checkout",
+      "Step 2: Scan Snack Pack Live",
+      "Step 3: 28/100 + NOT JAIN Flag",
+      "Step 4: Swap Before You Pay"
+    ]
+  },
+  {
+    "id": "clip_23_chocolate_200_1102",
+    "filename": "Initial_Scene_-_2026-07-18_202607181102.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-18_202607181102.mp4",
+    "productName": "Milk Chocolate Bars",
+    "shortTitle": "Chocolate Bar Audit",
+    "category": "Chocolates & Sweets",
+    "healthScore": 37,
+    "hookAngle": "Testing popular Indian chocolate bars — which one isn't mostly sugar and palm fat?",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "Cocoa & milk solids base" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg lecithin detected" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN", "reason": "Milk solids & E476/E442" }
+    },
+    "flaggedIngredients": [
+      { "name": "Refined Sugar (55%)", "status": "AVOID", "detail": "Listed #1 before cocoa butter" },
+      { "name": "Fractionated Vegetable Fat", "status": "AVOID", "detail": "Palm fat replacing cocoa butter" },
+      { "name": "Emulsifier E476 & Vanillin", "status": "CAUTION", "detail": "Synthetic emulsifier & flavour" }
+    ],
+    "smartSwap": { "name": "75% Single-Origin Dark Bar", "score": 90, "whyBetter": "100% Vegan, Jain & pure cocoa butter" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-18_202607181102.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-18_202607181102.mp4", "start": 6.5, "end": 10.5 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-18_202607181102.mp4", "start": 15.0, "end": 18.5 },
+    "phoneBox": { "x": 165, "y": 450, "w": 680, "h": 1100, "angleDeg": -3.2, "driftX": 30, "driftY": -30 },
+    "stepCaptions": [
+      "Step 1: Pick Your Chocolate Bar",
+      "Step 2: Snap Wrapper Ingredients",
+      "Step 3: 37/100 + Non-Vegan Check",
+      "Step 4: Switch to 75% Dark Cocoa"
+    ]
+  },
+  {
+    "id": "clip_24_gym_bars_1104",
+    "filename": "Initial_Scene_-_2026-07-21_202607211104.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-21_202607211104.mp4",
+    "productName": "Zero-Sugar Protein Bars",
+    "shortTitle": "Gym Protein Bar",
+    "category": "Fitness & Protein",
+    "healthScore": 34,
+    "hookAngle": "Zero sugar on the gym protein bar wrapper? Look at the maltitol and palm kernel oil.",
+    "dietaryAlerts": {
+      "jain": { "status": "SAFE", "label": "JAIN SAFE", "reason": "No root extracts detected" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg protein" },
+      "vegan": { "status": "AVOID", "label": "NON-VEGAN", "reason": "Contains Whey & Collagen/Milk" }
+    },
+    "flaggedIngredients": [
+      { "name": "Maltitol & Polydextrose", "status": "CAUTION", "detail": "Sugar alcohols causing GI bloating" },
+      { "name": "Palm Kernel Coating Oil", "status": "AVOID", "detail": "Hydrogenated chocolate coat fat" },
+      { "name": "Sucralose INS 955", "status": "CAUTION", "detail": "Intense synthetic sweetener" }
+    ],
+    "smartSwap": { "name": "Pea, Almond & Date Bar", "score": 92, "whyBetter": "100% Vegan, Jain & zero sucralose" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-21_202607211104.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-21_202607211104.mp4", "start": 6.0, "end": 10.5 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-21_202607211104.mp4", "start": 11.0, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-21_202607211104.mp4", "start": 15.5, "end": 18.5 },
+    "phoneBox": { "x": 225, "y": 420, "w": 635, "h": 1140, "angleDeg": 0, "driftX": 0, "driftY": 0 },
+    "stepCaptions": [
+      "Step 1: Check Gym Protein Bars",
+      "Step 2: Scan Wrapper Fine Print",
+      "Step 3: Catch Maltitol & Whey",
+      "Step 4: Pick Clean Vegan Bar"
+    ]
+  },
+  {
+    "id": "clip_25_noodle_showdown_1807",
+    "filename": "Initial_Scene_-_2026-07-22_202607221807.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-22_202607221807.mp4",
+    "productName": "Supermarket Noodle Showdown",
+    "shortTitle": "Noodle Showdown",
+    "category": "Instant Noodles",
+    "healthScore": 26,
+    "hookAngle": "The supermarket noodle showdown — which pack actually passes ScanSafe 2.0?",
+    "dietaryAlerts": {
+      "jain": { "status": "AVOID", "label": "NOT JAIN", "reason": "Onion & garlic in masala mix" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg noodles detected" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E631", "reason": "E631/E627 enhancer check" }
+    },
+    "flaggedIngredients": [
+      { "name": "Maida & Refined Palm Oil", "status": "AVOID", "detail": "Fried ultra-processed noodle base" },
+      { "name": "TBHQ E319 & E631", "status": "AVOID", "detail": "Synthetic antioxidant & flavour" },
+      { "name": "Onion & Garlic Powder", "status": "CAUTION", "detail": "Fails strict Jain dietary check" }
+    ],
+    "smartSwap": { "name": "Baked Millet & Herb Noodles", "score": 92, "whyBetter": "Zero TBHQ, zero maida, Jain option" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-22_202607221807.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-22_202607221807.mp4", "start": 6.5, "end": 10.5 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 15.5, "end": 18.0 },
+    "phoneBox": { "x": 165, "y": 450, "w": 680, "h": 1100, "angleDeg": -3.2, "driftX": 30, "driftY": -30 },
+    "stepCaptions": [
+      "Step 1: Compare Noodle Packs",
+      "Step 2: Scan Back Label Live",
+      "Step 3: 26/100 + NOT JAIN Alert",
+      "Step 4: Switch to Baked Millet"
+    ]
+  },
+  {
+    "id": "clip_26_masala_oats_1810",
+    "filename": "Initial_Scene_-_2026-07-27_202607271810.mp4",
+    "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-27_202607271810.mp4",
+    "productName": "Packaged Masala Oats",
+    "shortTitle": "Masala Oats Audit",
+    "category": "Breakfast & Oats",
+    "healthScore": 45,
+    "hookAngle": "Think packaged masala oats are clean? Check the maltodextrin and palm oil.",
+    "dietaryAlerts": {
+      "jain": { "status": "AVOID", "label": "NOT JAIN", "reason": "Dehydrated Onion & Garlic" },
+      "eggless": { "status": "SAFE", "label": "EGGLESS", "reason": "Zero egg derivatives" },
+      "vegan": { "status": "CAUTION", "label": "CHECK E631", "reason": "Check masala flavour enhancer" }
+    },
+    "flaggedIngredients": [
+      { "name": "Maltodextrin & Corn Starch", "status": "AVOID", "detail": "High-GI thickeners in seasoning" },
+      { "name": "Palm Oil & Sodium 980mg", "status": "CAUTION", "detail": "High sodium & refined oil" },
+      { "name": "Onion & Garlic Flakes", "status": "AVOID", "detail": "Fails Jain dietary check" }
+    ],
+    "smartSwap": { "name": "Plain Rolled Oats + Fresh Tadka", "score": 97, "whyBetter": "100% Jain, Vegan & zero maltodextrin" },
+    "presenterHook": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-27_202607271810.mp4", "start": 0.0, "end": 4.5 },
+    "povScan": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-07-27_202607271810.mp4", "start": 6.5, "end": 10.5 },
+    "povPhone": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 10.5, "end": 15.0 },
+    "swapAction": { "clipPath": "/Users/kirtanpatel/Desktop/ads/Initial_Scene_-_2026-06-22_202606221431.mp4", "start": 15.5, "end": 18.0 },
+    "phoneBox": { "x": 165, "y": 450, "w": 680, "h": 1100, "angleDeg": -3.2, "driftX": 30, "driftY": -30 },
+    "stepCaptions": [
+      "Step 1: Check Instant Masala Oats",
+      "Step 2: Snap Ingredient List",
+      "Step 3: 45/100 + NOT JAIN Alert",
+      "Step 4: Switch to Plain Rolled Oats"
+    ]
+  }
+]

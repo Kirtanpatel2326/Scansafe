@@ -26,7 +26,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 const LIVE_SYNERGY_FEED = [
   { label: 'E211 + Ascorbic Acid', risk: 'Benzene Precursor Caught', color: 'text-rose-400', bg: 'bg-rose-500/10 border-rose-500/30', score: 18 },
   { label: 'Zero Sugar + Maltodextrin', risk: 'Greenwashing Flagged (GI 110+)', color: 'text-amber-400', bg: 'bg-amber-500/10 border-amber-500/30', score: 34 },
-  { label: 'Rolled Oats · Whole Grain', risk: 'Verified Clean Label', color: 'text-emerald-400', bg: 'bg-emerald-500/10 border-emerald-500/30', score: 94 },
+  { label: 'Rolled Oats · Whole Grain', risk: 'Verified Clean Label', color: 'text-[#10B981]', bg: 'bg-[#059669]/15 border-[#10B981]/35', score: 94 },
 ]
 
 const GOOGLE_CLIENT_ID =
@@ -204,7 +204,7 @@ export default function AuthPage() {
   const currentFeed = LIVE_SYNERGY_FEED[activeFeedIdx]
 
   return (
-    <div className="relative min-h-screen bg-[#050608] text-white flex items-center justify-center p-4 sm:p-8 selection:bg-emerald-500 selection:text-black overflow-hidden">
+    <div className="relative min-h-screen bg-[#040B08] text-white flex items-center justify-center p-4 sm:p-8 selection:bg-[#059669] selection:text-white overflow-hidden">
       {/* Tech Grid Backdrop */}
       <div
         className="pointer-events-none fixed inset-0 opacity-[0.14]"
@@ -246,9 +246,9 @@ export default function AuthPage() {
       >
         <Link
           href="/"
-          className="inline-flex items-center gap-2 rounded-full border border-zinc-800/90 bg-zinc-900/70 backdrop-blur-md px-4 py-2 text-xs font-bold text-zinc-300 hover:text-white hover:border-emerald-500/50 transition"
+          className="inline-flex items-center gap-2 rounded-full border border-zinc-800/90 bg-zinc-900/70 backdrop-blur-md px-4 py-2 text-xs font-bold text-zinc-300 hover:text-white hover:border-[#10B981]/55 transition"
         >
-          <ArrowLeft className="w-3.5 h-3.5 text-emerald-400" />
+          <ArrowLeft className="w-3.5 h-3.5 text-[#10B981]" />
           Back to ScanSafe
         </Link>
       </motion.div>
@@ -262,7 +262,7 @@ export default function AuthPage() {
           transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
           className="hidden lg:flex lg:col-span-6 flex-col justify-center pr-4"
         >
-          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-[11px] font-bold tracking-wide text-emerald-300 mb-6">
+          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[#10B981]/35 bg-[#059669]/15 px-3.5 py-1.5 text-[11px] font-bold tracking-wide text-[#D1FAE5] mb-6">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
@@ -291,10 +291,10 @@ export default function AuthPage() {
 
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2 text-xs font-bold text-zinc-300 uppercase tracking-wider">
-                <ScanLine className="w-4 h-4 text-emerald-400" />
+                <ScanLine className="w-4 h-4 text-[#10B981]" />
                 Live Chemical Synergy Graph
               </div>
-              <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
+              <span className="text-[10px] font-mono text-[#10B981] bg-[#059669]/15 border border-emerald-500/20 px-2 py-0.5 rounded">
                 0% FALSE POSITIVES
               </span>
             </div>
@@ -356,10 +356,10 @@ export default function AuthPage() {
           {/* Bottom Highlights */}
           <div className="mt-6 flex items-center gap-5 text-xs font-semibold text-zinc-400">
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Published on Zenodo
+              <CheckCircle2 className="w-4 h-4 text-[#10B981]" /> Published on Zenodo
             </span>
             <span className="flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" /> 1-Time Auto Login
+              <ShieldCheck className="w-4 h-4 text-[#10B981]" /> 1-Time Auto Login
             </span>
           </div>
         </motion.div>
@@ -381,9 +381,11 @@ export default function AuthPage() {
                   transition={{ delay: 0.15 }}
                   className="inline-flex items-center justify-center gap-2 mb-2"
                 >
-                  <div className="h-9 w-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shadow-inner shadow-emerald-500/20">
-                    <Sparkles className="w-4.5 h-4.5 text-emerald-400" />
-                  </div>
+                  <img
+                    src="/logo_icon.jpg"
+                    alt="ScanSafe Logo"
+                    className="h-9 w-9 rounded-xl object-cover border border-[#10B981]/35 shadow-inner shadow-emerald-500/20"
+                  />
                   <h1 className="text-3xl font-black tracking-tight text-white">
                     SCAN<span className="bg-gradient-to-r from-emerald-400 to-teal-300 bg-clip-text text-transparent">SAFE</span>
                   </h1>
@@ -442,10 +444,10 @@ export default function AuthPage() {
                     initial={{ opacity: 0, y: -6, height: 0 }}
                     animate={{ opacity: 1, y: 0, height: 'auto' }}
                     exit={{ opacity: 0, y: -6, height: 0 }}
-                    className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 flex gap-2.5 items-start overflow-hidden"
+                    className="mb-4 rounded-xl border border-[#10B981]/35 bg-[#059669]/15 p-3 flex gap-2.5 items-start overflow-hidden"
                   >
-                    <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <span className="text-emerald-300 text-xs font-semibold leading-relaxed">{successMsg}</span>
+                    <CheckCircle className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
+                    <span className="text-[#D1FAE5] text-xs font-semibold leading-relaxed">{successMsg}</span>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -466,7 +468,7 @@ export default function AuthPage() {
                         Full Name
                       </label>
                       <div className="relative group">
-                        <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-zinc-500 group-focus-within:text-emerald-400 transition-colors">
+                        <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-zinc-500 group-focus-within:text-[#10B981] transition-colors">
                           <User className="w-4 h-4" />
                         </span>
                         <input
@@ -486,7 +488,7 @@ export default function AuthPage() {
                     Email Address
                   </label>
                   <div className="relative group">
-                    <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-zinc-500 group-focus-within:text-emerald-400 transition-colors">
+                    <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-zinc-500 group-focus-within:text-[#10B981] transition-colors">
                       <Mail className="w-4 h-4" />
                     </span>
                     <input
@@ -505,7 +507,7 @@ export default function AuthPage() {
                     Password
                   </label>
                   <div className="relative group">
-                    <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-zinc-500 group-focus-within:text-emerald-400 transition-colors">
+                    <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-zinc-500 group-focus-within:text-[#10B981] transition-colors">
                       <Lock className="w-4 h-4" />
                     </span>
                     <input
@@ -568,7 +570,7 @@ export default function AuthPage() {
                     whileTap={{ scale: 0.98 }}
                     type="button"
                     onClick={signInWithGoogle}
-                    className="w-full border border-zinc-700/80 bg-zinc-900/70 hover:bg-zinc-800/90 hover:border-emerald-500/50 text-white font-bold py-3.5 rounded-xl flex items-center justify-center gap-3 transition-all cursor-pointer shadow-sm hover:shadow-[0_0_24px_rgba(16,185,129,0.16)]"
+                    className="w-full border border-zinc-700/80 bg-zinc-900/70 hover:bg-zinc-800/90 hover:border-[#10B981]/55 text-white font-bold py-3.5 rounded-xl flex items-center justify-center gap-3 transition-all cursor-pointer shadow-sm hover:shadow-[0_0_24px_rgba(16,185,129,0.16)]"
                   >
                     <div className="bg-white p-1 rounded-full flex items-center justify-center">
                       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" className="w-4 h-4">
@@ -586,7 +588,7 @@ export default function AuthPage() {
 
               {/* Persistent Auto-Login Assurance Footer */}
               <div className="mt-6 pt-4 border-t border-zinc-800/70 flex items-center justify-center gap-2 text-[11px] font-semibold text-zinc-400">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
                 <span>Sign in once — stays logged in automatically</span>
               </div>
             </div>

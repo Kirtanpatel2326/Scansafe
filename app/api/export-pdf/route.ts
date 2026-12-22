@@ -193,14 +193,14 @@ export async function GET(request: Request) {
           `).join(', ')
           : 'Not parsed'
 
-        const healthScoreDisplay = res.health_score != null ? res.health_score : '--'
+        const healthScoreDisplay = res.health_score != null ? res.health_score : 'N/A'
         const safetyLevel = escapeHtml(res.safety_level || 'insufficient_evidence')
         const upfScore = res.upf_score ? `NOVA Group ${res.upf_score}` : 'Not classified'
 
         dataHtml = `
           <div class="header-main">
             <h1>CLINICAL INGREDIENTS AUDIT REPORT</h1>
-            <p class="subtitle">ScanSafe ULTRA Food Intelligence Analytics</p>
+            <p class="subtitle">ScanSafe 2.0 Guardian Intelligence Analytics</p>
           </div>
 
           <div class="section-grid">
@@ -227,12 +227,12 @@ export async function GET(request: Request) {
             <div class="score-container">
               <div class="score-circle">
                 <span class="score-num">${healthScoreDisplay}</span>
-                <span class="score-lbl">${res.health_score != null ? 'Score / 100' : 'Unrated'}</span>
+                <span class="score-lbl">${res.health_score != null ? 'Score / 100' : 'Unable to calculate'}</span>
               </div>
               <div class="score-summary">
                 <h3>Diagnostic Summary</h3>
                 <p>Safety Evaluation Status: <strong style="text-transform:uppercase;" class="risk-${safetyLevel}">${safetyLevel}</strong></p>
-                <p>${escapeHtml(res.health_score_reason || res.description || 'This product was analyzed by ScanSafe Food Intelligence.')}</p>
+                <p>${escapeHtml(res.health_score == null ? (res.health_score_reason || 'Unable to calculate a reliable score due to incomplete label evidence.') : (res.health_score_reason || res.description || 'This product was analyzed by ScanSafe Food Intelligence.'))}</p>
               </div>
             </div>
           </div>

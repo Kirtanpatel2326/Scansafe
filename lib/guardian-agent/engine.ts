@@ -10,7 +10,8 @@ export const AgentRequestSchema = z.object({
   goal: z.string().trim().min(5).max(1000),
   constraints: z.array(ConstraintEnum).min(1).max(15),
   budget: z.number().positive().finite().max(100000).optional(),
-  currency: z.enum(['INR', 'AED', 'USD']).default('INR'),
+  budgetOperator: z.enum(['lt', 'lte']).default('lte'),
+  currency: z.enum(['INR', 'AED', 'USD', 'GBP']).default('INR'),
   maxResults: z.number().int().min(1).max(20).default(5),
   products: z.array(ProductEvidenceSchema.extend({
     id: z.string().trim().min(1).max(100),
@@ -77,6 +78,7 @@ export async function executeGuardianAgent(request: AgentRequest, tools: ToolCon
       goal: validRequest.goal,
       constraints: validRequest.constraints,
       budget: validRequest.budget,
+      budgetOperator: validRequest.budgetOperator,
       currency: validRequest.currency,
       maxResults: validRequest.maxResults,
       allowInternalCatalog: request.allowInternalCatalog !== undefined
@@ -209,7 +211,9 @@ export async function executeGuardianAgent(request: AgentRequest, tools: ToolCon
   let saved = false
   if (request.approvedActions.includes('save_shortlist')) {
     t = Date.now()
-    if (!tools.saveShortlist) {
+    if (shortlist.length === 0) {
+      trace('save_shortlist', 'skipped', 'Empty shortlist cannot be approved or persisted.', t)
+    } else if (!tools.saveShortlist) {
       trace('save_shortlist', 'skipped', 'Persistent storage unavailable or user not authenticated.', t)
     } else {
       try {

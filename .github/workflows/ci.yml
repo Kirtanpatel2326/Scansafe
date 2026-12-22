@@ -28,7 +28,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   verify:
-    name: Typecheck, Benchmarks & Build
+    name: Typecheck, Lint, Tests, Benchmarks & Build
     needs: security
     runs-on: ubuntu-latest
     steps:
@@ -47,11 +47,24 @@ jobs:
       - name: TypeScript Verification
         run: npx tsc --noEmit
 
+      - name: Lint Verification
+        run: npm run lint
+
+      - name: Core Unit, Regression, Phase 1 & Web-Mobile Parity Suites
+        run: npm test && npm run test:parity
+
       - name: Guardian AI Benchmarks (255 Scenarios)
         run: npm run test:guardian:benchmarks
+
+      - name: Guardian AI Integration & RLS Suites
+        run: npm run test:guardian:integration && npm run test:guardian:rls
 
       - name: Production Build
         run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
+
+      - name: Mobile App TypeScript & Contract Verification
+        working-directory: mobile-app
+        run: npm ci && npx tsc --noEmit && npm run test:contracts

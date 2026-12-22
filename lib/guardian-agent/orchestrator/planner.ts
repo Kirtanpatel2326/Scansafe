@@ -173,14 +173,14 @@ export function stripDietaryQueryModifiers(raw: string, constraints: string[] = 
   let q = raw
     .replace(/^(?:find|search for|search|look for|check|get|buy|locate|compare|recommend)\s+(?:me\s+)?(?:a\s+|an\s+|some\s+)?/i, '')
     .replace(/\([^)]*\)/g, ' ')
-    .replace(/\b(?:under|below|less\s+than|within|max)\s+\d+(?:\.\d+)?\s*(?:inr|aed|usd|rs\.?|rupees?|dirhams?|dollars?)?\b/gi, ' ')
+    .replace(/\b(?:under|below|less\s+than|within|max)\s+\d+(?:\.\d+)?\s*(?:inr|aed|usd|gbp|rs\.?|rupees?|dirhams?|dollars?|pounds?)?\b/gi, ' ')
     .trim()
   for (const c of constraints) {
     const safeC = c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     q = q.replace(new RegExp(`\\b${safeC}(?:[-\\s]?free|[-\\s]?safe)?\\b`, 'gi'), ' ')
   }
   q = q
-    .replace(/\b(?:strict|halal|jain|swaminarayan|low[- ]sugar|sugar[- ]free|vegan|organic|natural|healthy|best|premium|allergy[- ]safe|safe|options|items|products|and|with|without|no|for)\b/gi, ' ')
+    .replace(/\b(?:strict|halal|jain|swaminarayan|low[- ]sugar|sugar[- ]free|eggless|dairyless|nutless|wheatless|friendly|similar|to|vegan|organic|natural|healthy|best|premium|allergy[- ]safe|safe|options|items|products|and|with|without|no|for)\b/gi, ' ')
     .replace(/\b[a-z]+[- ]free\b/gi, ' ')
     .replace(/[^a-zA-Z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')

@@ -5,7 +5,7 @@ import {
   ProductEvidence,
   EvaluatedProduct
 } from './types'
-import { evaluateDeterministicSafety, detectEvidenceConflicts } from './verifier'
+import { evaluateDeterministicSafety, detectEvidenceConflicts, combineSafetyAndGoalStatus } from './verifier'
 import { decomposeUserGoal, evaluateProductGoalRelevanceAsync } from './goal-verifier'
 import { searchInternalReviewedCatalog, searchPublicOpenFoodFacts } from './tools'
 import { searchApprovedCatalog } from '../catalog'
@@ -66,8 +66,8 @@ export async function runGuardianAutonomousAgent(
   if (rawRequest.budget !== undefined && (typeof rawRequest.budget !== 'number' || rawRequest.budget <= 0 || !Number.isFinite(rawRequest.budget))) {
     throw new Error('Invalid agent request: budget must be a positive finite number.')
   }
-  if (rawRequest.currency !== undefined && !['INR', 'AED', 'USD'].includes(rawRequest.currency)) {
-    throw new Error('Invalid agent request: currency must be INR, AED, or USD.')
+  if (rawRequest.currency !== undefined && !['INR', 'AED', 'USD', 'GBP'].includes(rawRequest.currency)) {
+    throw new Error('Invalid agent request: currency must be INR, AED, USD, or GBP.')
   }
   if (rawRequest.maxResults !== undefined) {
     if (typeof rawRequest.maxResults !== 'number' || !Number.isInteger(rawRequest.maxResults) || rawRequest.maxResults < 1 || rawRequest.maxResults > 20) {
@@ -104,6 +104,7 @@ export async function runGuardianAutonomousAgent(
     goal: String(rawRequest.goal).trim(),
     constraints: [...rawRequest.constraints],
     budget: rawRequest.budget,
+    budgetOperator: rawRequest.budgetOperator ?? 'lte',
     currency: rawRequest.currency || 'INR',
     maxResults: rawRequest.maxResults || 5,
     allowInternalCatalog: rawRequest.allowInternalCatalog ?? true,
@@ -459,31 +460,48 @@ export async function runGuardianAutonomousAgent(
       }
     }
 
-    // Dynamic replan on INSUFFICIENT_CANDIDATES: if current tool queue is empty, but we have < 3 candidates
+    // Phase 7 (2.2.1): True Post-Verification Autonomous Replanning
+    // Count ACTUAL verified eligible candidates (NOT raw gathered record count!)
+    // so if 10 products were retrieved and 9 failed verification, Guardian keeps replanning.
     const remainingUnused = permittedTools.filter(item => !executedTools.has(item))
     if (
       toolQueue.length === 0 &&
-      gatheredEvidence.length < (request.maxResults || 3) &&
       remainingUnused.length > 0 &&
       currentPlan.replanCount < MAX_REPLANS
     ) {
-      currentPlan = dynamicReplanAfterToolExecution(currentPlan, {
-        reason: 'INSUFFICIENT_CANDIDATES',
-        exhaustedTool: toolName,
-        remainingTools: remainingUnused,
-        currentCandidatesCount: gatheredEvidence.length,
-        targetCandidateCount: request.maxResults || 5
-      })
-      for (const nextTool of remainingUnused) {
-        if (!toolQueue.includes(nextTool)) toolQueue.push(nextTool)
+      const quickMap = new Map<string, ProductEvidence>()
+      for (const g of gatheredEvidence) {
+        if (g?.id && !quickMap.has(g.id)) quickMap.set(g.id, g)
       }
-      logStep(
-        'retrieve_candidate_evidence',
-        'dynamic_replanner',
-        'completed',
-        currentPlan.replanNotes || 'Replanned to backfill insufficient candidate pool.',
-        t
-      )
+      const uniqueSnapshot = [...quickMap.values()]
+      let verifiedEligibleCount = 0
+      for (const snap of uniqueSnapshot) {
+        const sEval = evaluateDeterministicSafety(snap, request.constraints, request.budget, request.currency, request.budgetOperator)
+        const gEval = await evaluateProductGoalRelevanceAsync(snap, decomposedGoal)
+        if (combineSafetyAndGoalStatus(sEval, gEval.status, false, request.budget) === 'candidate') {
+          verifiedEligibleCount++
+        }
+      }
+      const targetQuota = request.maxResults || 3
+      if (verifiedEligibleCount < targetQuota) {
+        currentPlan = dynamicReplanAfterToolExecution(currentPlan, {
+          reason: 'INSUFFICIENT_CANDIDATES',
+          exhaustedTool: toolName,
+          remainingTools: remainingUnused,
+          currentCandidatesCount: verifiedEligibleCount,
+          targetCandidateCount: targetQuota
+        })
+        for (const nextTool of remainingUnused) {
+          if (!toolQueue.includes(nextTool)) toolQueue.push(nextTool)
+        }
+        logStep(
+          'retrieve_candidate_evidence',
+          'dynamic_replanner',
+          'completed',
+          `Verified only ${verifiedEligibleCount}/${targetQuota} eligible candidate(s) from ${uniqueSnapshot.length} retrieved record(s); replanned to query [${remainingUnused.join(', ')}] without relaxing restrictions.`,
+          t
+        )
+      }
     }
   }
 
@@ -526,7 +544,7 @@ export async function runGuardianAutonomousAgent(
     const sourceConflicts = detectEvidenceConflicts(normalizedEvidence, request.constraints)
 
     for (const item of normalizedEvidence) {
-      const safetyEval = evaluateDeterministicSafety(item, request.constraints, request.budget)
+      const safetyEval = evaluateDeterministicSafety(item, request.constraints, request.budget, request.currency, request.budgetOperator)
       const goalEval = await evaluateProductGoalRelevanceAsync(item, decomposedGoal)
 
       if (sourceConflicts.has(item.id)) {
@@ -537,18 +555,16 @@ export async function runGuardianAutonomousAgent(
         safetyEval.reasons.push(`Needs Review (SOURCE CONFLICT): ${sourceConflicts.get(item.id)}`)
       }
 
-      // Priority 2: Two independent evaluation dimensions.
-      // Shortlisting requires passing BOTH food safety and goal relevance.
-      let combinedStatus: 'candidate' | 'excluded' | 'needs_review' = 'needs_review'
-      if (sourceConflicts.has(item.id) || safetyEval.allergenStatus === 'CONFLICTING') {
-        combinedStatus = 'needs_review'
-      } else if (goalEval.status === 'EXCLUDED' || safetyEval.allergenStatus === 'CONTAINS' || safetyEval.allergenStatus === 'MAY_CONTAIN') {
-        combinedStatus = 'excluded'
-      } else if (safetyEval.allergenStatus === 'NO_RESTRICTED_TOKENS_DETECTED' && goalEval.status === 'MATCH') {
-        combinedStatus = 'candidate'
-      } else {
-        combinedStatus = 'needs_review'
-      }
+      // Single Canonical Decision Merger (Phase 2 P0 Fix):
+      // Strictly preserves hard exclusions (allergens, precautionary, over-budget, invalid price, category exclusion)
+      // and unresolved uncertainty (missing price, currency mismatch/unverified, missing label, stale, ambiguous disclosures).
+      // NEVER overwrites a verifier rejection or needs_review with 'candidate'.
+      const combinedStatus = combineSafetyAndGoalStatus(
+        safetyEval,
+        goalEval.status,
+        sourceConflicts.has(item.id),
+        request.budget
+      )
 
       const evaluated: EvaluatedProduct = {
         ...safetyEval,
@@ -603,7 +619,16 @@ export async function runGuardianAutonomousAgent(
   t = Date.now()
   const approvedActions = request.approvedActions || []
   if (approvedActions.includes('save_shortlist')) {
-    if (context.saveShortlist) {
+    if (shortlist.length === 0) {
+      // Review fix: NEVER call persistence or report saved=true for an empty shortlist
+      logStep(
+        'persist_shortlist_approval',
+        'user_vault_storage',
+        'skipped',
+        'Shortlist save skipped: empty shortlist cannot be approved or persisted.',
+        t
+      )
+    } else if (context.saveShortlist) {
       try {
         await context.saveShortlist(shortlist, runId, request.goal)
         saved = true

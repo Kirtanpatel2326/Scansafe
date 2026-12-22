@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { UniversalEdgeTTS } from 'edge-tts-universal'
 import axios from 'axios'
+import { getRequestSupabaseClient } from '@/lib/supabase-server'
+import { checkGuardianRateLimitShared } from '@/lib/guardian-security'
 
 export const maxDuration = 60 // Allow sufficient budget for long studio TTS generations
 
@@ -86,7 +88,7 @@ async function synthesizeTtsResponse(text: string, rawLang: string, rawVoice: st
         return new NextResponse(new Uint8Array(wavBuffer), {
           headers: {
             'Content-Type': 'audio/wav',
-            'Cache-Control': 'public, max-age=31536000, immutable',
+            'Cache-Control': 'private, max-age=3600',
             'X-ScanSafe-Voice': geminiVoice,
           },
         })
@@ -112,7 +114,7 @@ async function synthesizeTtsResponse(text: string, rawLang: string, rawVoice: st
     return new NextResponse(buffer, {
       headers: {
         'Content-Type': 'audio/mpeg',
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': 'private, max-age=3600',
         'X-ScanSafe-Voice': voice,
       },
     })
@@ -136,7 +138,7 @@ async function synthesizeTtsResponse(text: string, rawLang: string, rawVoice: st
       return new NextResponse(webStream, {
         headers: {
           'Content-Type': 'audio/mpeg',
-          'Cache-Control': 'public, max-age=31536000, immutable',
+          'Cache-Control': 'private, max-age=3600',
           'X-ScanSafe-Voice': 'gTTS',
         },
       })
@@ -148,6 +150,17 @@ async function synthesizeTtsResponse(text: string, rawLang: string, rawVoice: st
 }
 
 export async function GET(request: NextRequest) {
+  const { user, authError } = await getRequestSupabaseClient(request)
+  if (authError || !user) {
+    return NextResponse.json({ error: 'AUTH_REQUIRED', message: 'Authentication required for studio TTS synthesis.' }, { status: 401 })
+  }
+  const rateLimitRes = await checkGuardianRateLimitShared(request, user.id, {
+    routeLabel: 'tts-synthesis',
+    maxRequests: 20,
+    windowMs: 60_000,
+  })
+  if (rateLimitRes) return rateLimitRes
+
   const { searchParams } = new URL(request.url)
   const text = searchParams.get('text') || ''
   const rawLang = searchParams.get('lang') || 'en'
@@ -156,6 +169,17 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const { user, authError } = await getRequestSupabaseClient(request)
+  if (authError || !user) {
+    return NextResponse.json({ error: 'AUTH_REQUIRED', message: 'Authentication required for studio TTS synthesis.' }, { status: 401 })
+  }
+  const rateLimitRes = await checkGuardianRateLimitShared(request, user.id, {
+    routeLabel: 'tts-synthesis',
+    maxRequests: 20,
+    windowMs: 60_000,
+  })
+  if (rateLimitRes) return rateLimitRes
+
   try {
     const body = await request.json().catch(() => ({}))
     const text = typeof body?.text === 'string' ? body.text : ''

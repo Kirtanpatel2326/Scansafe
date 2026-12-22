@@ -1,6 +1,6 @@
 import { createClient, createAdminClient } from "@/lib/supabase-server";
 import { NextResponse } from "next/server";
-import { getScanPack } from "@/lib/plans";
+import { getScanPack, getSubscriptionDurationDays } from "@/lib/plans";
 import { z } from "zod";
 
 const AdminPaymentActionSchema = z.object({
@@ -83,6 +83,23 @@ export async function POST(req: Request) {
       if (!rpcRes || !rpcRes.success) {
         const errMsg = rpcRes?.error || "Failed to approve payment";
         return NextResponse.json({ error: errMsg }, { status: 400 });
+      }
+
+      const durationDays = getSubscriptionDurationDays(pack);
+      if (durationDays && payment.user_id) {
+        try {
+          const expiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+          await adminClient
+            .from("profiles")
+            .update({
+              plan: pack.tier || "pro",
+              plan_type: pack.id,
+              plan_expires_at: expiresAt,
+            })
+            .eq("id", payment.user_id);
+        } catch {
+          // Ignore if plan_expires_at column hasn't been migrated yet
+        }
       }
 
       return NextResponse.json({

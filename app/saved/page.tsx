@@ -120,7 +120,7 @@ export default function SavedProductsPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-850 pb-6 mb-8">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-black uppercase tracking-widest text-emerald-400">
+            <span className="text-xs font-black uppercase tracking-widest text-[#10B981]">
               Shopping Assistant
             </span>
             <span className="text-[10px] bg-zinc-800 text-zinc-400 px-2 py-0.5 rounded font-mono">
@@ -150,7 +150,7 @@ export default function SavedProductsPage() {
             href="/scan"
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-850 hover:bg-zinc-800 text-zinc-200 text-xs font-bold border border-zinc-700 transition"
           >
-            <Camera className="w-4 h-4 text-emerald-400" /> Scan More Foods
+            <Camera className="w-4 h-4 text-[#10B981]" /> Scan More Foods
           </Link>
         </div>
       </div>
@@ -175,8 +175,8 @@ export default function SavedProductsPage() {
             onClick={() => setFilterSafety("safe")}
             className={`px-3 py-1.5 rounded-lg font-bold transition ${
               filterSafety === "safe"
-                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                : "text-zinc-400 hover:text-emerald-400"
+                ? "bg-[#059669]/25 text-[#D1FAE5] border border-[#10B981]/35"
+                : "text-zinc-400 hover:text-[#10B981]"
             }`}
           >
             Nutritionally Favorable
@@ -204,7 +204,7 @@ export default function SavedProductsPage() {
         </div>
 
         {selectedIds.length > 0 && (
-          <span className="text-xs text-emerald-400 font-semibold shrink-0">
+          <span className="text-xs text-[#10B981] font-semibold shrink-0">
             {selectedIds.length}/2 selected for comparison
           </span>
         )}
@@ -213,7 +213,7 @@ export default function SavedProductsPage() {
       {/* Main Content Area */}
       {isLoading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
-          <RefreshCw className="w-8 h-8 text-emerald-400 animate-spin" />
+          <RefreshCw className="w-8 h-8 text-[#10B981] animate-spin" />
           <p className="text-xs text-zinc-400">Loading saved products...</p>
         </div>
       ) : error ? (
@@ -259,7 +259,7 @@ export default function SavedProductsPage() {
                 onClick={() => toggleSelect(item.id)}
                 className={`relative rounded-2xl border p-5 transition cursor-pointer flex flex-col justify-between ${
                   isSelected
-                    ? "border-emerald-500 bg-emerald-950/20 shadow-lg shadow-emerald-500/10"
+                    ? "border-emerald-500 bg-[#071710]/80 shadow-lg shadow-emerald-500/10"
                     : "border-zinc-850 bg-zinc-950/50 hover:border-zinc-700 hover:bg-zinc-900/60"
                 }`}
               >
@@ -275,7 +275,7 @@ export default function SavedProductsPage() {
                   <div
                     className={`w-6 h-6 rounded-lg border flex items-center justify-center transition ${
                       isSelected
-                        ? "bg-emerald-500 border-emerald-400 text-black font-bold"
+                        ? "bg-emerald-500 border-[#10B981] text-black font-bold"
                         : "border-zinc-700 bg-zinc-900/80 text-transparent"
                     }`}
                   >
@@ -316,7 +316,7 @@ export default function SavedProductsPage() {
                   <div className="flex items-center gap-2 mt-4 flex-wrap">
                     {score !== null && score !== undefined && (
                       <span className={`text-xs font-black px-2 py-0.5 rounded-md border ${
-                        score >= 70 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" :
+                        score >= 70 ? "bg-[#059669]/15 text-[#10B981] border-emerald-500/20" :
                         score >= 40 ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
                         "bg-rose-500/10 text-rose-400 border-rose-500/20"
                       }`}>
@@ -354,7 +354,7 @@ export default function SavedProductsPage() {
 
                 <div className="pt-3 mt-3 border-t border-zinc-850/40 flex items-center justify-between text-[11px] text-zinc-500">
                   <span>Saved {new Date(item.created_at).toLocaleDateString()}</span>
-                  <span className="text-emerald-400 font-bold group-hover:underline">
+                  <span className="text-[#10B981] font-bold group-hover:underline">
                     {isSelected ? "Selected" : "Select to compare"}
                   </span>
                 </div>

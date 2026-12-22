@@ -1,0 +1,31 @@
+{
+  "brandName": "ScanSafe",
+  "versionLabel": "SCANSAFE 2.0",
+  "visualMode": "faceless_motion",
+  "websiteUrl": "https://scansafe.co.in",
+  "handle": "@scansafe.co.in",
+  "tagline": "Don't Guess. Know Exactly What You Eat.",
+  "ctaShort": "Scan smarter today at scansafe.co.in",
+  "ctaBio": "Link in bio or visit scansafe.co.in",
+  "targetAudience": "Health-conscious Indian families, Jain/Eggless/Vegan shoppers, parents, and fitness consumers reading packaged food labels",
+  "colors": {
+    "primary": "#10B981",
+    "primaryGlow": "#34D399",
+    "background": "#030507",
+    "surface": "#0B1117",
+    "danger": "#EF4444",
+    "caution": "#F59E0B",
+    "textPrimary": "#FFFFFF",
+    "textMuted": "#94A3B8"
+  },
+  "logoAssets": {
+    "symbolSvg": "public/scansafe-symbol.svg",
+    "logoDark": "public/scansafe-logo-dark.jpg",
+    "logoLight": "public/scansafe-logo-light.jpg"
+  },
+  "voiceStyle": {
+    "geminiVoice": "Aoede",
+    "edgeFallbackVoice": "en-IN-NeerjaNeural",
+    "tone": "Crisp, authoritative yet energetic AI food-intelligence narrator — concise and urgent"
+  }
+}
