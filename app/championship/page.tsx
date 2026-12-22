@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   AlertTriangle,
@@ -43,7 +43,22 @@ import {
   type IsolatedProductScanState,
 } from '@scansafe/shared/analysis/scan-session'
 import { SmartBasketPanel } from '@/components/SmartBasketPanel'
-import { SmartSwapPanel } from '@/components/SmartSwapPanel'
+import { SmartSwapPanel, type ApprovedSwapPayload } from '@/components/SmartSwapPanel'
+import type { SwapProductInput } from '@/lib/guardian-agent/smart-swap-engine'
+import { assessPackagingImageFile, type ImageQualityResult } from '@scansafe/shared/analysis/image-quality'
+import {
+  applyApprovedSwapToBasket,
+  computeBasketTotals,
+  createInitialShoppingSession,
+  loadStoredSession,
+  removeBasketItem,
+  saveStoredSession,
+  switchSessionMode,
+  undoLastReplacement,
+  updateBasketQuantity,
+  type ShoppingSessionMode,
+  type UnifiedShoppingSession,
+} from '@scansafe/shared/analysis/shopping-session'
 import { runGuardianSmartSwap } from '@/lib/guardian-agent/smart-swap-engine'
 import { optimizeSmartBasket } from '@/lib/guardian-agent/basket-optimizer'
 import {
@@ -293,9 +308,72 @@ export default function ChampionshipDemoPage() {
   const [scanShoppingCurrency, setScanShoppingCurrency] = useState<Currency>('AED')
   const [scanConstraints, setScanConstraints] = useState<Constraint[]>(['egg', 'peanut'])
   const [scanBusy, setScanBusy] = useState(false)
+  const [imageQuality, setImageQuality] = useState<ImageQualityResult | null>(null)
   const activeScanAbortRef = useRef<AbortController | null>(null)
   const activeScanReqIdRef = useRef<string>('init')
   const fileRef = useRef<HTMLInputElement>(null)
+
+  // Unified Connected Shopping Session (Scenario E -> F -> G, persisted across browser refresh)
+  const [shoppingSession, setShoppingSession] = useState<UnifiedShoppingSession>(() =>
+    createInitialShoppingSession('LIVE_MODE', 'AED', 100, ['egg', 'peanut'])
+  )
+  const sessionHydratedRef = useRef(false)
+  useEffect(() => {
+    const saved = loadStoredSession()
+    if (saved) {
+      setShoppingSession(saved)
+    }
+    sessionHydratedRef.current = true
+  }, [])
+  useEffect(() => {
+    if (sessionHydratedRef.current) {
+      saveStoredSession(shoppingSession)
+    }
+  }, [shoppingSession])
+
+  const basketTotals = useMemo(() => computeBasketTotals(shoppingSession), [shoppingSession])
+
+  const scannedOriginalForSwap: SwapProductInput | null = useMemo(() => {
+    if (!scanState.name.trim() && !scanState.ingredients.trim()) return null
+    return {
+      id: `scan_${scanState.requestId}`,
+      barcode: scanState.barcode || undefined,
+      name: scanState.name.trim() || 'Scanned Product',
+      brand: scanState.brand.trim() || undefined,
+      ingredients: scanState.ingredients.trim(),
+      allergenStatement: scanState.allergenStatement.trim(),
+      labelComplete: scanState.labelComplete,
+      evidenceSource: scanState.evidenceSource || 'User Scanned / Manual Label',
+      sourceType: 'USER_UPLOADED_LABEL',
+      verificationStatus: scanState.labelComplete ? 'MANUALLY_PROVIDED' : 'UNVERIFIED_COMMUNITY_OCR',
+      evidenceLimitations: scanState.labelComplete ? [] : ['Label completeness not yet confirmed by shopper.'],
+      quantityText: scanState.quantityText || undefined,
+      imageUrl: scanState.imagePreviewUrl || undefined,
+      price: scanState.price ?? undefined,
+      currency: scanState.priceCurrency || undefined,
+      priceProvenance: scanState.price !== null ? 'USER_CONFIRMED_PRICE' : 'PRICE_UNKNOWN',
+    }
+  }, [scanState])
+
+  const handleApproveSwapToBasket = (payload: ApprovedSwapPayload) => {
+    setShoppingSession((prev) => {
+      const res = applyApprovedSwapToBasket(prev, {
+        opId: payload.opId,
+        approvalId: payload.approvalId,
+        original: payload.original,
+        replacement: payload.replacement,
+        replacementPrice: payload.replacementPrice,
+        replacementCurrency: payload.replacementCurrency,
+        priceStatus: payload.priceStatus,
+        priceSource: payload.priceSource,
+      })
+      return res.session
+    })
+  }
+
+  const handleSwapModeChange = (nextMode: ShoppingSessionMode) => {
+    setShoppingSession((prev) => switchSessionMode(prev, nextMode))
+  }
 
   const clearScenarioEProduct = () => {
     activeScanAbortRef.current?.abort()
@@ -303,6 +381,7 @@ export default function ChampionshipDemoPage() {
     const nextId = createScanRequestId('clear')
     activeScanReqIdRef.current = nextId
     setScanBusy(false)
+    setImageQuality(null)
     setScanState(createEmptyScanState(nextId))
   }
 
@@ -528,15 +607,21 @@ export default function ChampionshipDemoPage() {
 
     // Immediately clear ALL previous product-specific evidence (price, currency, name, ingredients, allergens, preview, errors)
     setScanBusy(true)
+    setImageQuality(null)
     setScanState(
       beginNewScanSession(
         reqId,
         null,
-        arabic ? 'جاري قراءة الصورة عبر خادم التحليل...' : 'Uploading label to ScanSafe Vision OCR API...'
+        arabic ? 'جاري فحص جودة الصورة وقراءة الملصق...' : 'Checking image quality & uploading label to ScanSafe Vision OCR API...'
       )
     )
 
     try {
+      // Client-side sharpness / glare / exposure assessment (non-blocking advisory check)
+      assessPackagingImageFile(file).then((q) => {
+        if (activeScanReqIdRef.current === reqId && q) setImageQuality(q)
+      }).catch(() => {})
+
       const reader = new FileReader()
       const dataUrl = await new Promise<string>((resolve, reject) => {
         reader.onload = () => resolve(String(reader.result || ''))
@@ -1426,6 +1511,26 @@ export default function ChampionshipDemoPage() {
               </div>
             </div>
 
+            {imageQuality && (
+              <div
+                className={`rounded-xl border p-3 text-xs space-y-1 ${
+                  imageQuality.status === 'retake'
+                    ? 'border-red-500/40 bg-red-950/25 text-red-200'
+                    : imageQuality.status === 'warn'
+                    ? 'border-amber-500/40 bg-amber-950/25 text-amber-200'
+                    : 'border-emerald-500/40 bg-emerald-950/20 text-emerald-200'
+                }`}
+              >
+                <p className="font-bold">
+                  Image Quality: {imageQuality.status.toUpperCase()} ({imageQuality.metrics.width}×{imageQuality.metrics.height}px · sharpness {imageQuality.metrics.sharpnessScore.toFixed(0)} · glare {Math.round(imageQuality.metrics.glareRatio * 100)}%)
+                </p>
+                <p>{imageQuality.guidance}</p>
+                {imageQuality.issues.map((iss, idx) => (
+                  <p key={idx} className="text-[11px] opacity-90">• {iss}</p>
+                ))}
+              </div>
+            )}
+
             {(scanState.statusMessage || scanState.errorMessage) && (
               <div
                 className={`rounded-xl border p-3 text-xs ${
@@ -1593,20 +1698,49 @@ export default function ChampionshipDemoPage() {
                     <li key={i}>• {r}</li>
                   ))}
                 </ul>
+                {scannedOriginalForSwap && (
+                  <div className="pt-2 border-t border-white/10 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShoppingSession((prev) => ({
+                          ...switchSessionMode(prev, 'LIVE_MODE'),
+                          activeScannedProduct: scannedOriginalForSwap,
+                        }))
+                        setScenario('smart_swap')
+                      }}
+                      className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black px-3.5 py-2 text-xs font-black cursor-pointer"
+                    >
+                      {arabic ? 'ابحث عن بدائل ذكية لهذا المنتج ←' : 'Find Live Smart Swaps for This Product →'}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </section>
         )}
 
-        {/* ==================== SCENARIO F: GUARDIAN SMART SWAP ==================== */}
+        {/* ==================== SCENARIO F: GUARDIAN SMART SWAP 2.0 (CONNECTED E->F->G) ==================== */}
         {scenario === 'smart_swap' && (
-          <SmartSwapPanel key={`swap-${resetKey}`} arabic={arabic} currency="AED" defaultMode="GUIDED_DEMO" />
+          <SmartSwapPanel
+            key={`swap-${resetKey}`}
+            arabic={arabic}
+            currency={shoppingSession.currency}
+            defaultMode={scannedOriginalForSwap ? 'LIVE_PRODUCT' : 'GUIDED_DEMO'}
+            scannedOriginalProduct={scannedOriginalForSwap}
+            onApproveSwapToBasket={handleApproveSwapToBasket}
+            onModeChange={handleSwapModeChange}
+            onRequestScanOriginal={() => setScenario('real_scan')}
+            onOpenBasket={() => setScenario('dubai_mission')}
+            onUndoLastReplacement={() => setShoppingSession((prev) => undoLastReplacement(prev))}
+            canUndo={shoppingSession.replacementHistory.length > 0}
+          />
         )}
 
-        {/* ==================== SCENARIO G: DUBAI FAMILY SHOPPING MISSION ==================== */}
+        {/* ==================== SCENARIO G: LIVE CONNECTED BASKET + DUBAI MISSION ==================== */}
         {scenario === 'dubai_mission' && (() => {
           const missionSwap = runGuardianSmartSwap({
-            runId: 'dubai-mission-230',
+            runId: 'dubai-mission-231',
             mode: 'GUIDED_DEMO',
             originalProduct: SYNTHETIC_SWAP_ORIGINAL_BISCUIT,
             pass1Candidates: SYNTHETIC_SWAP_PASS1,
@@ -1630,52 +1764,164 @@ export default function ChampionshipDemoPage() {
             preferLowSugar: false,
           })
           return (
-            <section className="rounded-3xl border border-emerald-900/50 bg-zinc-950 p-6 space-y-5">
-              <div className="space-y-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-950/20 px-3 py-0.5 text-[10px] font-black uppercase text-amber-200">
-                  {arabic ? 'مهمة تسوق دبي · بيانات اصطناعية معلنة بوضوح' : 'Dubai Family Mission · Labeled Synthetic Demo'}
-                </span>
-                <h2 className="text-xl font-black text-white">
-                  {arabic
-                    ? '“اعثر على ثلاثة بسكويت شوكولاتة مناسبة لعائلتي في دبي بدون بيض أو فول سوداني ضمن AED 100”'
-                    : '“Find three suitable chocolate biscuits for my family in Dubai. Avoid eggs and peanuts. Keep the entire basket within AED 100.”'}
-                </h2>
-                <p className="text-xs text-zinc-400">
-                  {arabic
-                    ? 'تم تفسير الهدف الحقيقي، فحص المنتجات، إزالة المكرر، إعادة التخطيط عند النقص، وبناء سلة العائلة بدقة.'
-                    : 'Runs live through runGuardianSmartSwap + optimizeSmartBasket with zero hardcoded answers — separating unsuitable replacements and staying strictly inside AED 100.'}
-                </p>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/20 p-4">
-                  <p className="text-[10px] uppercase text-emerald-300 font-bold">{arabic ? 'السلة النهائية' : 'Final Basket'}</p>
-                  <p className="text-2xl font-black text-white mt-1">{missionBasket.selected.length} / 3</p>
-                </div>
-                <div className="rounded-2xl border border-zinc-800 bg-black p-4">
-                  <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'الإجمالي' : 'Total Spent'}</p>
-                  <p className="text-2xl font-black text-emerald-400 mt-1">AED {missionBasket.totalSpent.toFixed(2)}</p>
-                </div>
-                <div className="rounded-2xl border border-zinc-800 bg-black p-4">
-                  <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'المتبقي' : 'Remaining'}</p>
-                  <p className="text-2xl font-black text-white mt-1">AED {missionBasket.remainingBudget.toFixed(2)}</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {missionBasket.selected.map((s, idx) => (
-                  <div key={s.productId} className="rounded-2xl border border-emerald-500/40 bg-zinc-900 p-4 space-y-1">
-                    <span className="text-[10px] font-black text-emerald-400 uppercase">#{idx + 1} · AED {s.lineTotal.toFixed(2)}</span>
-                    <p className="text-sm font-bold text-white">{s.name}</p>
-                    <p className="text-[11px] text-zinc-400">{s.evidenceSource}</p>
+            <div className="space-y-6">
+              {/* Connected Persistent Shopping Session Basket */}
+              <section className="rounded-3xl border border-emerald-500/40 bg-zinc-950 p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-950/30 px-3 py-0.5 text-[10px] font-black uppercase text-emerald-300">
+                      {shoppingSession.mode} · Revision #{shoppingSession.revision}
+                    </span>
+                    <h2 className="text-lg font-black text-white mt-1">
+                      {arabic ? 'سلة التسوق المتصلة (محفوظة تلقائيًا)' : 'Connected Shopping Basket (Persisted Across Refresh)'}
+                    </h2>
                   </div>
-                ))}
-              </div>
-              <div className="rounded-2xl border border-zinc-800 bg-black p-4 space-y-1 text-xs text-zinc-300">
-                <p className="text-[10px] font-black uppercase text-emerald-400">{arabic ? 'سجل التنفيذ الفعلي' : 'Actual Execution Events'}</p>
-                {missionSwap.timeline.map((ev) => (
-                  <p key={ev.step}><strong className="text-emerald-400">[{ev.step}]</strong> {ev.message}</p>
-                ))}
-              </div>
-            </section>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    {shoppingSession.replacementHistory.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setShoppingSession((prev) => undoLastReplacement(prev))}
+                        className="rounded-xl border border-zinc-700 hover:border-amber-500/50 px-3 py-1.5 font-bold text-zinc-200 cursor-pointer"
+                      >
+                        {arabic ? 'تراجع عن آخر استبدال' : 'Undo Last Swap'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setScenario('smart_swap')}
+                      className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black px-3 py-1.5 font-black cursor-pointer"
+                    >
+                      {arabic ? 'العودة إلى البدائل الذكية' : 'Back to Smart Swap'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-2xl border border-zinc-800 bg-black p-3.5">
+                    <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'العناصر' : 'Items'}</p>
+                    <p className="text-xl font-black text-white mt-0.5">{basketTotals.totalItems}</p>
+                  </div>
+                  <div className="rounded-2xl border border-zinc-800 bg-black p-3.5">
+                    <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'الإجمالي المؤكد' : 'Verified Total'}</p>
+                    <p className="text-xl font-black text-emerald-400 mt-0.5">{shoppingSession.currency} {basketTotals.verifiedTotal.toFixed(2)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-zinc-800 bg-black p-3.5">
+                    <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'التوفير المؤكد' : 'Verified Savings'}</p>
+                    <p className="text-xl font-black text-emerald-300 mt-0.5">{shoppingSession.currency} {basketTotals.verifiedSavings.toFixed(2)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-zinc-800 bg-black p-3.5">
+                    <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'المتبقي' : 'Remaining'}</p>
+                    <p className="text-xl font-black text-white mt-0.5">{shoppingSession.currency} {basketTotals.remainingBudget.toFixed(2)}</p>
+                  </div>
+                </div>
+
+                {shoppingSession.basket.length === 0 ? (
+                  <p className="text-xs text-zinc-400">
+                    {arabic
+                      ? 'سلتك المتصلة فارغة الآن. اعتمد بديلاً من السيناريو F (Smart Swap) لتحديث هذه السلة فورًا.'
+                      : 'Your connected basket is empty. Approve a replacement in Scenario F (Smart Swap) to populate & persist this basket automatically.'}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {shoppingSession.basket.map((item) => (
+                      <div key={item.productId} className="rounded-xl border border-emerald-500/30 bg-black p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <div>
+                          <p className="font-bold text-white">{item.name}</p>
+                          <p className="text-[11px] text-zinc-400">
+                            {item.unitPrice != null && item.currency ? `${item.currency} ${item.unitPrice.toFixed(2)} each` : 'PRICE_MISSING'} · {item.priceStatus}
+                            {item.replacedFromName ? ` · Replaced "${item.replacedFromName}"` : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setShoppingSession((prev) => updateBasketQuantity(prev, item.productId, -1))}
+                            className="rounded border border-zinc-700 px-2 py-0.5 font-bold text-zinc-200 cursor-pointer"
+                          >
+                            −
+                          </button>
+                          <span className="font-black text-white w-5 text-center">{item.quantity}</span>
+                          <button
+                            type="button"
+                            onClick={() => setShoppingSession((prev) => updateBasketQuantity(prev, item.productId, 1))}
+                            className="rounded border border-zinc-700 px-2 py-0.5 font-bold text-zinc-200 cursor-pointer"
+                          >
+                            +
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShoppingSession((prev) => removeBasketItem(prev, item.productId))}
+                            className="rounded border border-red-500/30 text-red-300 px-2 py-0.5 text-[10px] font-bold cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {shoppingSession.replacementHistory.length > 0 && (
+                  <div className="pt-2 border-t border-zinc-800 space-y-1 text-[11px] text-zinc-400">
+                    <p className="text-[10px] font-bold uppercase text-emerald-400">Replacement History ({shoppingSession.replacementHistory.length})</p>
+                    {shoppingSession.replacementHistory.slice(0, 5).map((r) => (
+                      <p key={r.opId}>
+                        • Replaced <strong>{r.originalName}</strong> → <strong className="text-emerald-300">{r.replacementName}</strong>
+                        {r.savingsAmount !== null && r.currency ? ` (saved ${r.currency} ${r.savingsAmount.toFixed(2)})` : ''} · {r.approvalId}
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* Clearly Labeled Guided Dubai Family Mission Reference Demo */}
+              <section className="rounded-3xl border border-emerald-900/50 bg-zinc-950 p-6 space-y-5">
+                <div className="space-y-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-950/20 px-3 py-0.5 text-[10px] font-black uppercase text-amber-200">
+                    {arabic ? 'مهمة تسوق دبي · بيانات اصطناعية معلنة بوضوح' : 'Dubai Family Mission · Labeled Synthetic Demo'}
+                  </span>
+                  <h2 className="text-xl font-black text-white">
+                    {arabic
+                      ? '“اعثر على ثلاثة بسكويت شوكولاتة مناسبة لعائلتي في دبي بدون بيض أو فول سوداني ضمن AED 100”'
+                      : '“Find three suitable chocolate biscuits for my family in Dubai. Avoid eggs and peanuts. Keep the entire basket within AED 100.”'}
+                  </h2>
+                  <p className="text-xs text-zinc-400">
+                    {arabic
+                      ? 'تم تفسير الهدف الحقيقي، فحص المنتجات، إزالة المكرر، إعادة التخطيط عند النقص، وبناء سلة العائلة بدقة.'
+                      : 'Runs live through runGuardianSmartSwap + optimizeSmartBasket with zero hardcoded answers — separating unsuitable replacements and staying strictly inside AED 100.'}
+                  </p>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/20 p-4">
+                    <p className="text-[10px] uppercase text-emerald-300 font-bold">{arabic ? 'السلة النهائية' : 'Final Basket'}</p>
+                    <p className="text-2xl font-black text-white mt-1">{missionBasket.selected.length} / 3</p>
+                  </div>
+                  <div className="rounded-2xl border border-zinc-800 bg-black p-4">
+                    <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'الإجمالي' : 'Total Spent'}</p>
+                    <p className="text-2xl font-black text-emerald-400 mt-1">AED {missionBasket.totalSpent.toFixed(2)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-zinc-800 bg-black p-4">
+                    <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'المتبقي' : 'Remaining'}</p>
+                    <p className="text-2xl font-black text-white mt-1">AED {missionBasket.remainingBudget.toFixed(2)}</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {missionBasket.selected.map((s, idx) => (
+                    <div key={s.productId} className="rounded-2xl border border-emerald-500/40 bg-zinc-900 p-4 space-y-1">
+                      <span className="text-[10px] font-black text-emerald-400 uppercase">#{idx + 1} · AED {s.lineTotal.toFixed(2)}</span>
+                      <p className="text-sm font-bold text-white">{s.name}</p>
+                      <p className="text-[11px] text-zinc-400">{s.evidenceSource}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="rounded-2xl border border-zinc-800 bg-black p-4 space-y-1 text-xs text-zinc-300">
+                  <p className="text-[10px] font-black uppercase text-emerald-400">{arabic ? 'سجل التنفيذ الفعلي' : 'Actual Execution Events'}</p>
+                  {missionSwap.timeline.map((ev) => (
+                    <p key={ev.step}><strong className="text-emerald-400">[{ev.step}]</strong> {ev.message}</p>
+                  ))}
+                </div>
+              </section>
+            </div>
           )
         })()}
 

@@ -202,13 +202,19 @@ export async function searchPublicOpenFoodFacts(
       }
     }
 
-    return products.slice(0, 5).map((p: any) => {
+    return products.slice(0, 8).map((p: any) => {
       const name = p.product_name || p.product_name_en || 'Packaged Product'
       const brand = p.brands || p.brand_owner || 'Brand'
-      const ingredients = p.ingredients_text || ''
+      const ingredients = p.ingredients_text || p.ingredients_text_en || p.ingredients_text_ar || ''
       const allergens = (p.allergens_tags || []).map((t: string) => t.replace(/^[a-z]+:/i, '')).join(', ')
 
       const sourceUrl = p.url || (p.code ? `https://world.openfoodfacts.org/product/${p.code}` : undefined)
+      const imageUrl = p.image_front_small_url || p.image_front_url || p.image_url || undefined
+      const quantityText = typeof p.quantity === 'string' && p.quantity.trim()
+        ? p.quantity.trim()
+        : (typeof p.product_quantity === 'number' && p.product_quantity > 0
+            ? `${p.product_quantity}${p.product_quantity_unit || 'g'}`
+            : undefined)
 
       const categoriesTags = (p.categories_tags || []).map((t: string) => t.replace(/^[a-z]+:/i, '').replace(/-/g, ' '))
       const labelsTags = (p.labels_tags || []).map((t: string) => t.replace(/^[a-z]+:/i, '').replace(/-/g, ' '))
@@ -225,6 +231,9 @@ export async function searchPublicOpenFoodFacts(
         id: `off_${p.code || Math.random().toString(36).slice(2)}`,
         name,
         brand,
+        barcode: p.code ? String(p.code) : undefined,
+        imageUrl,
+        quantityText,
         ingredients: ingredients || 'Ingredient list unpopulated in public database record.',
         allergenStatement: allergens ? `Contains / May Contain: ${allergens}` : (p.allergens || 'No explicit allergen tags in public record.'),
         labelComplete: Boolean(ingredients),
@@ -255,6 +264,69 @@ export async function searchPublicOpenFoodFacts(
   } catch (err) {
     console.warn('Open Food Facts public query failed or timed out:', err)
     return []
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function lookupOpenFoodFactsByBarcode(
+  barcode: string,
+  currency: 'INR' | 'AED' | 'USD' | 'GBP' = 'AED',
+  signal?: AbortSignal
+): Promise<(ProductEvidence & { barcode?: string; imageUrl?: string; quantityText?: string }) | null> {
+  const clean = barcode.replace(/\D/g, '')
+  if (clean.length < 8 || signal?.aborted) return null
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 7000)
+  if (signal) signal.addEventListener('abort', () => controller.abort(), { once: true })
+  try {
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json`, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'ScanSafe-Guardian/2.3.1 (audit@scansafe.co.in)',
+        Accept: 'application/json',
+      },
+    })
+    if (!res.ok) return null
+    const json = await res.json()
+    if (json?.status !== 1 || !json?.product) return null
+    const p = json.product
+    const ingredients = p.ingredients_text || p.ingredients_text_en || p.ingredients_text_ar || ''
+    const allergens = (p.allergens_tags || []).map((t: string) => t.replace(/^[a-z]+:/i, '')).join(', ')
+    const quantityText = typeof p.quantity === 'string' && p.quantity.trim()
+      ? p.quantity.trim()
+      : (typeof p.product_quantity === 'number' && p.product_quantity > 0
+          ? `${p.product_quantity}${p.product_quantity_unit || 'g'}`
+          : undefined)
+    return {
+      id: `off_${clean}`,
+      barcode: clean,
+      name: p.product_name || p.product_name_en || `Product ${clean}`,
+      brand: p.brands || p.brand_owner || 'Unknown Brand',
+      imageUrl: p.image_front_small_url || p.image_front_url || p.image_url || undefined,
+      quantityText,
+      ingredients,
+      allergenStatement: allergens ? `Contains / May Contain: ${allergens}` : (p.allergens || ''),
+      labelComplete: Boolean(ingredients),
+      evidenceSource: `Open Food Facts Public Knowledgebase (Barcode: ${clean})`,
+      sourceType: 'OPEN_FOOD_FACTS_CROWDSOURCED',
+      verificationStatus: 'CROWDSOURCED_COMMUNITY',
+      evidenceLimitations: [
+        'Crowdsourced public record; verify physical label before consuming.',
+      ],
+      sourceUrl: `https://world.openfoodfacts.org/product/${clean}`,
+      price: undefined,
+      currency,
+      gtin: clean,
+      retrievedAt:
+        typeof p.last_modified_t === 'number' && Number.isFinite(p.last_modified_t)
+          ? new Date(p.last_modified_t * 1000).toISOString()
+          : new Date().toISOString(),
+      sugarsPer100g: typeof p.nutriments?.sugars_100g === 'number' ? p.nutriments.sugars_100g : undefined,
+      categoriesDeclared: (p.categories_tags || []).map((t: string) => t.replace(/^[a-z]+:/i, '').replace(/-/g, ' ')),
+    }
+  } catch {
+    return null
   } finally {
     clearTimeout(timer)
   }

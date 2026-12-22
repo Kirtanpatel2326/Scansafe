@@ -47,24 +47,26 @@ export const AMBIGUOUS_DISCLOSURE_PATTERNS: Array<{
 ]
 
 export const COMPREHENSIVE_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
-  peanut: ['peanut', 'peanuts', 'groundnut', 'groundnuts', 'arachis', 'monkey nut', 'goober'],
+  peanut: ['peanut', 'peanuts', 'groundnut', 'groundnuts', 'arachis', 'monkey nut', 'goober', 'arachide', 'arachides', 'فول سوداني', 'الفول السوداني'],
   tree_nut: [
     'tree nut', 'tree nuts', 'tree-nut', 'tree-nuts',
     'almond', 'almonds', 'cashew', 'cashews', 'walnut', 'walnuts',
     'hazelnut', 'hazelnuts', 'pistachio', 'pistachios', 'pecan', 'pecans',
     'macadamia', 'macadamias', 'brazil nut', 'brazil nuts', 'pine nut', 'pine nuts',
-    'chestnut', 'chestnuts', 'praline', 'marzipan'
+    'chestnut', 'chestnuts', 'praline', 'marzipan', 'fruits à coque', 'noisette', 'amande',
+    'مكسرات', 'لوز', 'كاجو', 'جوز', 'بندق', 'فستق'
   ],
   milk: [
     'milk', 'casein', 'caseinate', 'whey', 'butter', 'ghee', 'paneer',
     'cheese', 'yogurt', 'curd', 'cream', 'lactose', 'lactalbumin',
-    'buttermilk', 'skim milk', 'milk solids', 'milk powder', 'dairy'
+    'buttermilk', 'skim milk', 'milk solids', 'milk powder', 'dairy', 'lait', 'beurre', 'lactosérum',
+    'حليب', 'لبن', 'زبدة', 'لاكتوز', 'جبن', 'كريمة', 'مصل اللبن'
   ],
-  egg: ['egg', 'eggs', 'albumin', 'ovalbumin', 'mayonnaise', 'meringue', 'lysozyme', 'egg white', 'egg yolk'],
-  soy: ['soy', 'soya', 'soybean', 'soybeans', 'tofu', 'tempeh', 'edamame', 'soy lecithin', 'soya lecithin', 'textured vegetable protein', 'tvp'],
-  wheat: ['wheat', 'maida', 'semolina', 'durum', 'atta', 'spelt', 'farina', 'couscous', 'bulgur', 'graham', 'emmer', 'einkorn'],
-  gluten: ['gluten', 'wheat', 'barley', 'rye', 'malt', 'triticale', 'spelt', 'brewer\'s yeast'],
-  sesame: ['sesame', 'sesames', 'sesame seed', 'sesame seeds', 'tahini', 'til seeds', 'gingelly', 'sesamum'],
+  egg: ['egg', 'eggs', 'albumin', 'albumen', 'ovalbumin', 'mayonnaise', 'meringue', 'lysozyme', 'egg white', 'egg yolk', 'oeuf', 'oeufs', 'œuf', 'œufs', 'بيض', 'البيض', 'زلال البيض', 'صفار البيض', 'بياض البيض'],
+  soy: ['soy', 'soya', 'soybean', 'soybeans', 'tofu', 'tempeh', 'edamame', 'soy lecithin', 'soya lecithin', 'textured vegetable protein', 'tvp', 'soja', 'صويا', 'فول الصويا'],
+  wheat: ['wheat', 'maida', 'semolina', 'durum', 'atta', 'spelt', 'farina', 'couscous', 'bulgur', 'graham', 'emmer', 'einkorn', 'blé', 'قمح', 'القمح', 'سميد'],
+  gluten: ['gluten', 'wheat', 'barley', 'rye', 'malt', 'triticale', 'spelt', 'brewer\'s yeast', 'blé', 'orge', 'seigle', 'جلوتين', 'غلوتين', 'قمح', 'شعير'],
+  sesame: ['sesame', 'sesames', 'sesame seed', 'sesame seeds', 'tahini', 'til seeds', 'gingelly', 'sesamum', 'sésame', 'سمسم', 'طحينة'],
   crustacean: ['crustacean', 'crustaceans', 'shellfish', 'shrimp', 'prawn', 'prawns', 'crab', 'lobster', 'crayfish', 'krill'],
   fish: ['fish', 'fishes', 'salmon', 'tuna', 'cod', 'anchovy', 'anchovies', 'tilapia', 'halibut', 'trout', 'surimi'],
   mustard: ['mustard', 'mustard seed', 'mustard powder', 'mustard oil', 'dijon'],
@@ -112,14 +114,21 @@ export const COMPREHENSIVE_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
 
 function termIn(text: string, word: string): boolean {
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  // Unicode-aware boundary so Arabic/French tokens match reliably (JS \b fails on non-ASCII)
+  if (/[^\x00-\x7F]/.test(word)) {
+    return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'iu').test(text)
+  }
   return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(text)
 }
 
 function matchesActiveIngredient(text: string, term: string): boolean {
   if (!termIn(text, term)) return false
-  const re = new RegExp(`(^|[^a-z0-9])${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'ig')
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const re = /[^\x00-\x7F]/.test(term)
+    ? new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'igu')
+    : new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'ig')
   for (const match of text.matchAll(re)) {
-    const preceding = text.slice(Math.max(0, (match.index ?? 0) - 30), match.index).toLowerCase()
+    const preceding = text.slice(Math.max(0, (match.index ?? 0) - 35), match.index).toLowerCase()
     // Non-dairy plant/nut/fruit butters (e.g., cocoa butter, shea butter, peanut butter) are not milk butter
     if (
       term.toLowerCase() === 'butter' &&
@@ -127,10 +136,11 @@ function matchesActiveIngredient(text: string, term: string): boolean {
     ) {
       continue
     }
-    // Check if directly preceded by negative assertion
-    const isNegated = /(?:free from|no|without|does not contain|contains no|0%|zero)\s*$/.test(preceding)
-    // Check if hyphenated -free suffix
-    const isFreeSuffix = /-free\b/i.test(text.slice(match.index ?? 0, (match.index ?? 0) + match[0].length + 10))
+    // Check if directly preceded by English, French, or Arabic negative assertion
+    const isNegated = /(?:free from|no added|no|without|does not contain|contains no|0%|zero|sans|بدون|خال[ٍي]?\s+من)\s*$/.test(preceding)
+    // Check if hyphenated -free / -less suffix (e.g. egg-free, eggless)
+    const afterText = text.slice(match.index ?? 0, (match.index ?? 0) + match[0].length + 12)
+    const isFreeSuffix = /[- ]?free\b|less\b/i.test(afterText)
     if (!isNegated && !isFreeSuffix) return true
   }
   return false
@@ -147,20 +157,31 @@ export function evaluateDeterministicSafety(
   const allergenStatement = product.allergenStatement || ''
   const combined = `${ingredients} ${allergenStatement}`.toLowerCase()
 
-  // 1. Direct active allergen hits
+  // 1. Direct active allergen hits (exclude precautionary segments so "Peut contenir / May contain"
+  //    is accurately classified as MAY_CONTAIN in step 2 rather than direct CONTAINS)
+  const precautionaryRegex = /(?:may contain|traces of|peut contenir|traces éventuelles|قد يحتوي|آثار من|shared (?:equipment|facility|line)|(?:manufactured|processed|made|produced|packaged|handled) (?:on|in)|cross.contact)/i
+  const directIngredients = ingredients
+    .split(/[.;\n]/)
+    .filter(seg => !precautionaryRegex.test(seg))
+    .join('. ')
+  const directAllergenStmt = allergenStatement
+    .split(/[.;\n]/)
+    .filter(seg => !precautionaryRegex.test(seg))
+    .join('. ')
+
   const allergenHits: string[] = []
   for (const constraint of constraints) {
     const aliases = COMPREHENSIVE_ALLERGEN_ALIASES[constraint] || [constraint]
     for (const alias of aliases) {
-      if (matchesActiveIngredient(ingredients, alias) || matchesActiveIngredient(allergenStatement, alias)) {
+      if (matchesActiveIngredient(directIngredients, alias) || matchesActiveIngredient(directAllergenStmt, alias)) {
         allergenHits.push(`${constraint}: ${alias}`)
       }
     }
   }
 
-  // 2. Precautionary cross-contact screening
-  const precautionarySegments = allergenStatement.split(/[.;\n]/).filter(segment =>
-    /(?:may contain|traces of|shared (?:equipment|facility|line)|(?:manufactured|processed|made|produced|packaged|handled) (?:on|in)|cross.contact)/i.test(segment)
+  // 2. Precautionary cross-contact screening (English, French & Arabic)
+  const precautionarySegments = `${ingredients}\n${allergenStatement}`.split(/[.;\n]/).filter(segment =>
+    precautionaryRegex.test(segment)
   )
   let precautionaryNotice = false
   let precautionarySpecific = false
@@ -187,7 +208,7 @@ export function evaluateDeterministicSafety(
     const aliases = COMPREHENSIVE_ALLERGEN_ALIASES[constraint] || [constraint]
     const hasFreeFromClaim = aliases.some(alias => {
       const safeTerm = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      return new RegExp(`(?:free from|does not contain|contains no|without|no)\\s+${safeTerm}(?:s)?\\b|\\b${safeTerm}[- ]free\\b`, 'i').test(combined)
+      return new RegExp(`(?:free from|does not contain|contains no|without|no added|no)\\s+${safeTerm}(?:s)?\\b|\\b${safeTerm}[- ]?free\\b|\\b${safeTerm}less\\b`, 'i').test(combined)
     })
     const hasDirectIngredient = aliases.some(alias => matchesActiveIngredient(ingredients, alias))
     if (hasFreeFromClaim && hasDirectIngredient) {

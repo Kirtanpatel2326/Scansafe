@@ -1,0 +1,307 @@
+/**
+ * ScanSafe Guardian AI 2.3.1 — Price Evidence & Compatible Unit-Price System
+ *
+ * Strictly distinguishes verified, user-confirmed, OCR-extracted, historical,
+ * estimated-conversion, missing, expired, and currency-mismatched prices.
+ * Never treats missing prices as zero. Never silently relabels currencies.
+ */
+
+import type { Currency } from './orchestrator/types';
+
+export type PriceEvidenceStatus =
+  | 'RETAILER_VERIFIED'
+  | 'USER_CONFIRMED'
+  | 'OCR_EXTRACTED_UNCONFIRMED'
+  | 'HISTORICAL_PRICE'
+  | 'ESTIMATED_CONVERSION'
+  | 'PRICE_MISSING'
+  | 'PRICE_EXPIRED'
+  | 'CURRENCY_MISMATCH';
+
+export interface PriceEvidence {
+  amount: number | null;
+  currency: Currency | null;
+  status: PriceEvidenceStatus;
+  source: string;
+  observedAt: string | null;
+  location?: string | null;
+  store?: string | null;
+  productBarcode?: string | null;
+  isEstimatedConversion?: boolean;
+  originalAmount?: number | null;
+  originalCurrency?: string | null;
+  exchangeRateSource?: string | null;
+  exchangeRateTimestamp?: string | null;
+  notes?: string | null;
+}
+
+export type UnitKind = 'mass_g' | 'volume_ml' | 'count_unit';
+
+export interface ParsedQuantity {
+  raw: string;
+  kind: UnitKind;
+  baseAmount: number; // grams for mass_g, ml for volume_ml, pieces for count_unit
+}
+
+export interface UnitPriceComparison {
+  displayLabel: string; // e.g. "AED 7.00 / 100g"
+  per100Base: number | null; // per 100g or per 100ml
+  per1000Base: number | null; // per kg or per L
+  perUnit: number | null; // per individual unit
+  kind: UnitKind;
+  currency: Currency;
+}
+
+const MAX_CURRENT_PRICE_AGE_DAYS = 14;
+const MAX_HISTORICAL_PRICE_AGE_DAYS = 365;
+
+export function parseQuantityToUnit(rawInput: string | null | undefined): ParsedQuantity | null {
+  if (!rawInput || typeof rawInput !== 'string') return null;
+  // Normalize Arabic-Indic digits first
+  const normalized = rawInput
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/٫/g, '.')
+    .replace(/,/g, '')
+    .trim();
+
+  if (!normalized) return null;
+
+  // Match optional multipack like "2 x 100g" or "3×250ml" (Unicode-safe trailing boundary for Arabic units)
+  const multiMatch = normalized.match(/(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(kg|كجم|كغ|g|gm|grams?|غ|جم|ml|مل|l|ltr|liter|litre|لتر|pcs?|pieces?|pack|units?|count|حبة)(?=$|[\s,.;)×/])/i);
+  if (multiMatch) {
+    const count = Number(multiMatch[1]);
+    const qty = Number(multiMatch[2]);
+    const unit = multiMatch[3].toLowerCase();
+    if (Number.isFinite(count) && count > 0 && Number.isFinite(qty) && qty > 0) {
+      return toParsedQuantity(rawInput, count * qty, unit);
+    }
+  }
+
+  const singleMatch = normalized.match(/(\d+(?:\.\d+)?)\s*(kg|كجم|كغ|g|gm|grams?|غ|جم|ml|مل|l|ltr|liter|litre|لتر|pcs?|pieces?|pack|units?|count|حبة)(?=$|[\s,.;)×/])/i);
+  if (!singleMatch) return null;
+  const val = Number(singleMatch[1]);
+  const unit = singleMatch[2].toLowerCase();
+  if (!Number.isFinite(val) || val <= 0) return null;
+  return toParsedQuantity(rawInput, val, unit);
+}
+
+function toParsedQuantity(raw: string, val: number, unit: string): ParsedQuantity | null {
+  if (/^(kg|كجم|كغ)$/.test(unit)) return { raw, kind: 'mass_g', baseAmount: Number((val * 1000).toFixed(2)) };
+  if (/^(g|gm|grams?|غ|جم)$/.test(unit)) return { raw, kind: 'mass_g', baseAmount: Number(val.toFixed(2)) };
+  if (/^(l|ltr|liter|litre|لتر)$/.test(unit)) return { raw, kind: 'volume_ml', baseAmount: Number((val * 1000).toFixed(2)) };
+  if (/^(ml|مل)$/.test(unit)) return { raw, kind: 'volume_ml', baseAmount: Number(val.toFixed(2)) };
+  if (/^(pcs?|pieces?|pack|units?|count|حبة)$/.test(unit)) return { raw, kind: 'count_unit', baseAmount: Number(val.toFixed(2)) };
+  return null;
+}
+
+export function computeCompatibleUnitPrice(
+  price: number | null | undefined,
+  currency: Currency | null | undefined,
+  quantity: ParsedQuantity | null | undefined
+): UnitPriceComparison | null {
+  if (
+    typeof price !== 'number' ||
+    !Number.isFinite(price) ||
+    price < 0 ||
+    !currency ||
+    !quantity ||
+    !Number.isFinite(quantity.baseAmount) ||
+    quantity.baseAmount <= 0
+  ) {
+    return null;
+  }
+
+  if (quantity.kind === 'mass_g') {
+    const per100 = Number(((price / quantity.baseAmount) * 100).toFixed(2));
+    const per1000 = Number(((price / quantity.baseAmount) * 1000).toFixed(2));
+    return {
+      displayLabel: `${currency} ${per100.toFixed(2)} / 100g (${currency} ${per1000.toFixed(2)} / kg)`,
+      per100Base: per100,
+      per1000Base: per1000,
+      perUnit: null,
+      kind: 'mass_g',
+      currency,
+    };
+  }
+
+  if (quantity.kind === 'volume_ml') {
+    const per100 = Number(((price / quantity.baseAmount) * 100).toFixed(2));
+    const per1000 = Number(((price / quantity.baseAmount) * 1000).toFixed(2));
+    return {
+      displayLabel: `${currency} ${per100.toFixed(2)} / 100ml (${currency} ${per1000.toFixed(2)} / L)`,
+      per100Base: per100,
+      per1000Base: per1000,
+      perUnit: null,
+      kind: 'volume_ml',
+      currency,
+    };
+  }
+
+  const perUnit = Number((price / quantity.baseAmount).toFixed(2));
+  return {
+    displayLabel: `${currency} ${perUnit.toFixed(2)} / unit`,
+    per100Base: null,
+    per1000Base: null,
+    perUnit,
+    kind: 'count_unit',
+    currency,
+  };
+}
+
+/**
+ * Compares unit-price savings ONLY when both items share the EXACT same
+ * currency AND compatible measurement unit (mass vs mass, volume vs volume, count vs count).
+ */
+export function computeUnitPriceSavings(
+  original: UnitPriceComparison | null,
+  candidate: UnitPriceComparison | null
+): { per100OrUnitDelta: number; savingsLabel: string } | null {
+  if (!original || !candidate) return null;
+  if (original.currency !== candidate.currency) return null;
+  if (original.kind !== candidate.kind) return null;
+
+  if (original.kind === 'count_unit') {
+    if (original.perUnit === null || candidate.perUnit === null) return null;
+    const delta = Number((candidate.perUnit - original.perUnit).toFixed(2));
+    return {
+      per100OrUnitDelta: delta,
+      savingsLabel:
+        delta < 0
+          ? `Saves ${original.currency} ${Math.abs(delta).toFixed(2)} / unit`
+          : delta > 0
+          ? `+${original.currency} ${delta.toFixed(2)} / unit`
+          : 'Same unit price',
+    };
+  }
+
+  if (original.per100Base === null || candidate.per100Base === null) return null;
+  const delta = Number((candidate.per100Base - original.per100Base).toFixed(2));
+  const unitTag = original.kind === 'mass_g' ? '100g' : '100ml';
+  return {
+    per100OrUnitDelta: delta,
+    savingsLabel:
+      delta < 0
+        ? `Saves ${original.currency} ${Math.abs(delta).toFixed(2)} / ${unitTag}`
+        : delta > 0
+        ? `+${original.currency} ${delta.toFixed(2)} / ${unitTag}`
+        : `Same price / ${unitTag}`,
+  };
+}
+
+export function classifyPriceAgeStatus(
+  observedAtIso: string | null | undefined,
+  baseStatus: 'RETAILER_VERIFIED' | 'USER_CONFIRMED' | 'HISTORICAL_PRICE',
+  nowMs: number = Date.now()
+): PriceEvidenceStatus {
+  if (!observedAtIso) return baseStatus;
+  const ts = new Date(observedAtIso).getTime();
+  if (Number.isNaN(ts)) return baseStatus;
+  const ageDays = (nowMs - ts) / (1000 * 60 * 60 * 24);
+  if (ageDays > MAX_HISTORICAL_PRICE_AGE_DAYS) return 'PRICE_EXPIRED';
+  if (baseStatus === 'RETAILER_VERIFIED' && ageDays > MAX_CURRENT_PRICE_AGE_DAYS) {
+    return 'HISTORICAL_PRICE';
+  }
+  return baseStatus;
+}
+
+export interface OpenPriceObservation {
+  productCode: string;
+  price: number;
+  currency: string;
+  date: string;
+  store?: string;
+  location?: string;
+  sourceUrl: string;
+}
+
+/**
+ * Fetches real barcode-linked community price observations from the documented
+ * Open Prices public API (`https://prices.openfoodfacts.org/api/v1/prices`).
+ * Returns observations honestly tagged as HISTORICAL_PRICE (or PRICE_EXPIRED if >365d).
+ * Never fabricates or silently converts currencies.
+ */
+export async function fetchOpenPricesForBarcodes(
+  barcodes: string[],
+  preferredCurrency: Currency,
+  signal?: AbortSignal
+): Promise<Map<string, PriceEvidence>> {
+  const result = new Map<string, PriceEvidence>();
+  const cleanCodes = [...new Set(barcodes.map((b) => b.replace(/\D/g, '')).filter((b) => b.length >= 8))].slice(0, 8);
+  if (cleanCodes.length === 0 || signal?.aborted) return result;
+
+  await Promise.all(
+    cleanCodes.map(async (code) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      if (signal) signal.addEventListener('abort', () => controller.abort(), { once: true });
+      try {
+        const url = `https://prices.openfoodfacts.org/api/v1/prices?product_code=${encodeURIComponent(code)}&page_size=5`;
+        const res = await fetch(url, {
+          signal: controller.signal,
+          headers: {
+            'User-Agent': 'ScanSafe-Guardian/2.3.1 (audit@scansafe.co.in)',
+            Accept: 'application/json',
+          },
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const items: Array<Record<string, unknown>> = Array.isArray(json?.items) ? json.items : [];
+        if (items.length === 0) return;
+
+        // Prefer matching currency first, then most recent valid observation
+        const normalized = items
+          .map((it) => {
+            const p = typeof it.price === 'number' && Number.isFinite(it.price) && it.price > 0 ? it.price : null;
+            const c = typeof it.currency === 'string' ? it.currency.trim().toUpperCase() : null;
+            const d = typeof it.date === 'string' ? it.date : (typeof it.created === 'string' ? it.created : null);
+            const loc = (it.location && typeof it.location === 'object' ? it.location : {}) as Record<string, unknown>;
+            if (p === null || !c) return null;
+            return {
+              price: p,
+              currency: c,
+              date: d,
+              store: typeof loc.osm_name === 'string' ? loc.osm_name : (typeof loc.osm_brand === 'string' ? loc.osm_brand : null),
+              location: [loc.osm_address_city, loc.osm_address_country].filter((x) => typeof x === 'string' && x).join(', ') || null,
+            };
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null)
+          .sort((a, b) => {
+            const aMatch = a.currency === preferredCurrency ? 1 : 0;
+            const bMatch = b.currency === preferredCurrency ? 1 : 0;
+            if (aMatch !== bMatch) return bMatch - aMatch;
+            return (b.date || '').localeCompare(a.date || '');
+          });
+
+        if (normalized.length === 0) return;
+        const best = normalized[0];
+        const ageStatus = classifyPriceAgeStatus(best.date, 'HISTORICAL_PRICE');
+        const supported = best.currency === 'AED' || best.currency === 'USD' || best.currency === 'INR' || best.currency === 'GBP';
+        const status: PriceEvidenceStatus =
+          !supported || best.currency !== preferredCurrency ? 'CURRENCY_MISMATCH' : ageStatus;
+
+        result.set(code, {
+          amount: best.price,
+          currency: supported ? (best.currency as Currency) : null,
+          status,
+          source: `Open Prices Public Ledger (barcode ${code})`,
+          observedAt: best.date,
+          store: best.store,
+          location: best.location,
+          productBarcode: code,
+          originalAmount: best.price,
+          originalCurrency: best.currency,
+          notes:
+            status === 'CURRENCY_MISMATCH'
+              ? `Observed in ${best.currency}${best.store ? ` at ${best.store}` : ''} (${best.date || 'undated'}). No silent conversion to ${preferredCurrency}.`
+              : `Community-reported price observation${best.store ? ` at ${best.store}` : ''}${best.date ? ` on ${best.date}` : ''}. Confirm current shelf price in store.`,
+        });
+      } catch {
+        // Provider failure degrades silently to PRICE_MISSING — never fabricates a price.
+      } finally {
+        clearTimeout(timer);
+      }
+    })
+  );
+
+  return result;
+}

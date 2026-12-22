@@ -4,13 +4,18 @@ import React, { useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
+  Barcode,
   CheckCircle2,
   ClipboardCheck,
+  DollarSign,
   ExternalLink,
+  Package,
   RefreshCw,
   Search,
   ShieldAlert,
+  ShoppingBasket,
   Sparkles,
+  Undo2,
 } from 'lucide-react'
 import {
   runGuardianSmartSwap,
@@ -28,29 +33,100 @@ import {
   SYNTHETIC_SWAP_PASS1,
   SYNTHETIC_SWAP_PASS2,
 } from '@/data/dubai-smart-swap-fixtures'
+import { createOperationId, type ShoppingSessionMode } from '@scansafe/shared/analysis/shopping-session'
+import type { PriceEvidence, PriceEvidenceStatus } from '@/lib/guardian-agent/price-evidence'
 import type { Constraint, Currency } from '@/lib/guardian-agent/orchestrator/types'
+
+export interface ApprovedSwapPayload {
+  opId: string
+  approvalId: string
+  original: SwapProductInput
+  replacement: SwapProductInput
+  replacementPrice: number | null
+  replacementCurrency: Currency | null
+  priceStatus: PriceEvidenceStatus
+  priceSource: string
+}
 
 export interface SmartSwapPanelProps {
   arabic?: boolean
   currency?: Currency
-  defaultMode?: 'GUIDED_DEMO' | 'LIVE_PRODUCT'
+  defaultMode?: 'GUIDED_DEMO' | 'LIVE_PRODUCT' | 'OFFLINE_DEMO'
+  /** Real product passed from Scenario E / scanner when available. Never overwritten with synthetic data in LIVE_PRODUCT mode. */
+  scannedOriginalProduct?: SwapProductInput | null
+  /** Callback invoked when user approves a replacement to update the real connected basket. */
+  onApproveSwapToBasket?: (payload: ApprovedSwapPayload) => void
+  /** Callback to let parent sync mode switches cleanly and invalidate incompatible basket items. */
+  onModeChange?: (mode: ShoppingSessionMode) => void
+  /** Optional callback to open Scenario E / scanner. */
+  onRequestScanOriginal?: () => void
+  /** Optional callback to jump to the live basket view. */
+  onOpenBasket?: () => void
+  /** Optional callback to undo last replacement. */
+  onUndoLastReplacement?: () => void
+  canUndo?: boolean
+}
+
+function formatPriceStatusBadge(status: PriceEvidenceStatus): string {
+  switch (status) {
+    case 'RETAILER_VERIFIED':
+      return 'RETAILER VERIFIED'
+    case 'USER_CONFIRMED':
+      return 'USER CONFIRMED'
+    case 'OCR_EXTRACTED_UNCONFIRMED':
+      return 'OCR — CONFIRM PRICE'
+    case 'HISTORICAL_PRICE':
+      return 'HISTORICAL PRICE'
+    case 'ESTIMATED_CONVERSION':
+      return 'EST. CONVERSION'
+    case 'PRICE_EXPIRED':
+      return 'PRICE EXPIRED'
+    case 'CURRENCY_MISMATCH':
+      return 'CURRENCY MISMATCH'
+    default:
+      return 'PRICE MISSING'
+  }
 }
 
 export function SmartSwapPanel({
   arabic = false,
   currency: initialCurrency = 'AED',
-  defaultMode = 'GUIDED_DEMO',
+  defaultMode = 'LIVE_PRODUCT',
+  scannedOriginalProduct = null,
+  onApproveSwapToBasket,
+  onModeChange,
+  onRequestScanOriginal,
+  onOpenBasket,
+  onUndoLastReplacement,
+  canUndo = false,
 }: SmartSwapPanelProps) {
-  const [mode, setMode] = useState<'GUIDED_DEMO' | 'LIVE_PRODUCT'>(defaultMode)
+  const [mode, setMode] = useState<'LIVE_PRODUCT' | 'GUIDED_DEMO' | 'OFFLINE_DEMO'>(defaultMode)
+  const [currency, setCurrency] = useState<Currency>(initialCurrency)
   const [maxBudget, setMaxBudget] = useState<number>(25)
   const [constraints, setConstraints] = useState<Constraint[]>(['egg', 'peanut'])
+
+  // Live product input / search state (completely isolated from synthetic fixtures!)
   const [liveQuery, setLiveQuery] = useState('chocolate biscuit')
+  const [barcodeInput, setBarcodeInput] = useState('')
+  const [liveOriginal, setLiveOriginal] = useState<SwapProductInput | null>(null)
   const [liveResults, setLiveResults] = useState<SwapProductInput[]>([])
+  const [liveReplanLog, setLiveReplanLog] = useState<string[]>([])
   const [liveStatus, setLiveStatus] = useState<string>('')
   const [liveBusy, setLiveBusy] = useState(false)
+  const [sourcesConsulted, setSourcesConsulted] = useState<string[]>([])
+
+  // Inline "Verify / Confirm Price" overrides keyed by product ID
+  const [priceOverrides, setPriceOverrides] = useState<Record<string, { amount: number; currency: Currency; source: string; observedAt: string }>>({})
+  const [editingPriceId, setEditingPriceId] = useState<string | null>(null)
+  const [editingPriceVal, setEditingPriceVal] = useState('')
+  const [editingPriceCur, setEditingPriceCur] = useState<Currency>(initialCurrency)
+
+  // Approval & idempotency state
   const [selectedSwapId, setSelectedSwapId] = useState<string | null>(null)
   const [activeApproval, setActiveApproval] = useState<ApprovalRecord | null>(null)
   const [invalidatedId, setInvalidatedId] = useState<string | null>(null)
+  const [approvedToBasketNotice, setApprovedToBasketNotice] = useState<string | null>(null)
+  const lastApproveOpRef = useRef<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
   const invalidate = () => {
@@ -58,6 +134,107 @@ export function SmartSwapPanel({
       if (prev) setInvalidatedId(prev.approvalId)
       return null
     })
+    setApprovedToBasketNotice(null)
+    lastApproveOpRef.current = null
+  }
+
+  const switchMode = (next: 'LIVE_PRODUCT' | 'GUIDED_DEMO' | 'OFFLINE_DEMO') => {
+    if (next === mode) return
+    abortRef.current?.abort()
+    invalidate()
+    setSelectedSwapId(null)
+    setLiveResults([])
+    setLiveReplanLog([])
+    setLiveStatus('')
+    setSourcesConsulted([])
+    setEditingPriceId(null)
+    setMode(next)
+    onModeChange?.(
+      next === 'LIVE_PRODUCT' ? 'LIVE_MODE' : next === 'GUIDED_DEMO' ? 'GUIDED_DEMO' : 'OFFLINE_DEMO'
+    )
+  }
+
+  const mapServerProduct = (p: Record<string, unknown>): SwapProductInput => {
+    const pe = (p.priceEvidence && typeof p.priceEvidence === 'object' ? p.priceEvidence : null) as PriceEvidence | null
+    const hasPrice = typeof p.price === 'number' && Number.isFinite(p.price) && p.price >= 0
+    return {
+      id: String(p.id || ''),
+      barcode: p.barcode ? String(p.barcode) : undefined,
+      name: String(p.name || 'Unnamed Product'),
+      brand: p.brand ? String(p.brand) : undefined,
+      imageUrl: typeof p.imageUrl === 'string' && p.imageUrl ? p.imageUrl : undefined,
+      quantityText: typeof p.quantityText === 'string' && p.quantityText ? p.quantityText : undefined,
+      ingredients: String(p.ingredients || ''),
+      allergenStatement: String(p.allergenStatement || ''),
+      labelComplete: Boolean(p.labelComplete),
+      evidenceSource: String(p.evidenceSource || 'Open Food Facts (Crowdsourced Public Database)'),
+      sourceType: (p.sourceType as SwapProductInput['sourceType']) || 'OPEN_FOOD_FACTS_CROWDSOURCED',
+      verificationStatus: (p.verificationStatus as SwapProductInput['verificationStatus']) || 'CROWDSOURCED_COMMUNITY',
+      evidenceLimitations: Array.isArray(p.evidenceLimitations)
+        ? p.evidenceLimitations.map(String)
+        : ['Crowdsourced public record — always verify the physical label.'],
+      sourceUrl: typeof p.sourceUrl === 'string' ? p.sourceUrl : undefined,
+      price: hasPrice ? (p.price as number) : undefined,
+      currency: typeof p.currency === 'string' && p.currency ? (p.currency as Currency) : undefined,
+      priceEvidence: pe,
+      priceProvenance: hasPrice
+        ? pe?.status === 'HISTORICAL_PRICE'
+          ? 'HISTORICAL_PRICE'
+          : pe?.status === 'CURRENCY_MISMATCH'
+          ? 'CURRENCY_MISMATCH'
+          : 'CATALOGUE_PRICE'
+        : 'PRICE_UNKNOWN',
+      availabilityStatus: 'AVAILABILITY_UNKNOWN',
+      retrievedAt: p.retrievedAt ? String(p.retrievedAt) : undefined,
+      sugarsPer100g: typeof p.sugarsPer100g === 'number' ? p.sugarsPer100g : undefined,
+      categoriesDeclared: Array.isArray(p.categoriesDeclared) ? p.categoriesDeclared.map(String) : undefined,
+    }
+  }
+
+  // Lookup real original product by barcode OR live alternatives search
+  const runLiveBarcodeLookup = async () => {
+    const clean = barcodeInput.replace(/\D/g, '')
+    if (clean.length < 8) {
+      setLiveStatus(arabic ? 'أدخل رمز باركود صالحًا (8 أرقام على الأقل).' : 'Enter a valid EAN/UPC barcode (at least 8 digits).')
+      return
+    }
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+    setLiveBusy(true)
+    invalidate()
+    setLiveStatus(arabic ? `جاري البحث عن الباركود ${clean}...` : `Looking up barcode ${clean} via Open Food Facts & Open Prices...`)
+    try {
+      const res = await fetch(
+        `/api/guardian/public-search?barcode=${encodeURIComponent(clean)}&currency=${encodeURIComponent(currency)}`,
+        { signal: controller.signal }
+      )
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !Array.isArray(json?.products) || json.products.length === 0) {
+        setLiveStatus(
+          arabic
+            ? `لم يتم العثور على الباركود ${clean} في قاعدة البيانات العامة. يمكنك إدخال المنتج يدويًا في السيناريو E.`
+            : `Barcode ${clean} not found in Open Food Facts. Enter label details manually in Scenario E — zero synthetic products substituted.`
+        )
+        return
+      }
+      const mapped = mapServerProduct(json.products[0])
+      setLiveOriginal(mapped)
+      setLiveReplanLog(Array.isArray(json.replanLog) ? json.replanLog.map(String) : [])
+      setSourcesConsulted(Array.isArray(json.sourcesConsulted) ? json.sourcesConsulted.map(String) : [])
+      const derivedQuery = (mapped.categoriesDeclared?.[0] || mapped.name.split(/\s+/).slice(0, 2).join(' ') || 'chocolate biscuit').slice(0, 50)
+      setLiveQuery(derivedQuery)
+      setLiveStatus(
+        arabic
+          ? `تم تحميل المنتج الأصلي "${mapped.name}". اضغط "بحث مباشر عن بدائل" للعثور على بدائل حقيقية.`
+          : `Loaded real product "${mapped.name}"${mapped.price != null ? ` (${mapped.currency} ${mapped.price})` : ' (PRICE_MISSING)'}. Now click "Search Live" to discover alternatives.`
+      )
+    } catch (err: unknown) {
+      if ((err as { name?: string })?.name === 'AbortError') return
+      setLiveStatus('Network error during barcode lookup. Zero synthetic products substituted.')
+    } finally {
+      setLiveBusy(false)
+    }
   }
 
   const runLiveSearch = async () => {
@@ -67,14 +244,19 @@ export function SmartSwapPanel({
     const controller = new AbortController()
     abortRef.current = controller
     setLiveBusy(true)
-    setLiveStatus(arabic ? 'جاري البحث في المصادر العامة المعتمدة...' : 'Querying Open Food Facts & internal reviewed catalog...')
+    setLiveStatus(
+      arabic
+        ? 'جاري البحث المباشر مع إعادة التخطيط وإثراء أسعار Open Prices...'
+        : 'Querying Open Food Facts, internal catalog & Open Prices with live synonym replanning...'
+    )
     setLiveResults([])
+    setLiveReplanLog([])
     setSelectedSwapId(null)
     invalidate()
 
     try {
       const res = await fetch(
-        `/api/guardian/public-search?q=${encodeURIComponent(q)}&currency=${encodeURIComponent(initialCurrency)}`,
+        `/api/guardian/public-search?q=${encodeURIComponent(q)}&currency=${encodeURIComponent(currency)}&replan=1`,
         { signal: controller.signal }
       )
       const json = await res.json().catch(() => ({}))
@@ -82,10 +264,12 @@ export function SmartSwapPanel({
         setLiveStatus(
           arabic
             ? 'تعذر الاتصال بخدمة البحث المباشر. لن يتم استبدالها ببيانات تجريبية صامتة.'
-            : 'Live catalog search unavailable. Zero synthetic products substituted — retry or switch explicitly to Guided Demo.'
+            : 'Live catalog search unavailable. Zero synthetic products substituted — retry or switch explicitly to Guided Demo / Offline Demo.'
         )
         return
       }
+      setSourcesConsulted(Array.isArray(json.sourcesConsulted) ? json.sourcesConsulted.map(String) : [])
+      setLiveReplanLog(Array.isArray(json.replanLog) ? json.replanLog.map(String) : [])
       if (json.products.length === 0) {
         setLiveStatus(
           arabic
@@ -94,32 +278,12 @@ export function SmartSwapPanel({
         )
         return
       }
-      const mapped: SwapProductInput[] = json.products.map((p: Record<string, unknown>) => ({
-        id: String(p.id || ''),
-        barcode: p.barcode ? String(p.barcode) : undefined,
-        name: String(p.name || 'Unnamed Product'),
-        brand: p.brand ? String(p.brand) : undefined,
-        ingredients: String(p.ingredients || ''),
-        allergenStatement: String(p.allergenStatement || ''),
-        labelComplete: Boolean(p.labelComplete),
-        evidenceSource: String(p.evidenceSource || 'Open Food Facts (Crowdsourced Public Database)'),
-        sourceType: (p.sourceType as SwapProductInput['sourceType']) || 'OPEN_FOOD_FACTS_PUBLIC',
-        verificationStatus: (p.verificationStatus as SwapProductInput['verificationStatus']) || 'UNVERIFIED_CROWDSOURCED',
-        evidenceLimitations: Array.isArray(p.evidenceLimitations)
-          ? p.evidenceLimitations.map(String)
-          : ['Crowdsourced public record — always verify the physical label.'],
-        price: typeof p.price === 'number' && Number.isFinite(p.price) ? p.price : undefined,
-        currency: typeof p.currency === 'string' && p.currency ? (p.currency as Currency) : undefined,
-        priceProvenance:
-          typeof p.price === 'number' && Number.isFinite(p.price) ? 'CATALOGUE_PRICE' : 'PRICE_UNKNOWN',
-        availabilityStatus: 'AVAILABILITY_UNKNOWN',
-        retrievedAt: p.retrievedAt ? String(p.retrievedAt) : undefined,
-      }))
+      const mapped: SwapProductInput[] = json.products.map(mapServerProduct)
       setLiveResults(mapped)
       setLiveStatus(
         arabic
-          ? `تم جلب ${mapped.length} منتج(ات) مباشرة (أُزيل ${json.duplicatesRemoved || 0} مكرر). تحقق من السعر والملصق الفعلي.`
-          : `Retrieved ${mapped.length} live unique record(s) from public catalogs (${json.duplicatesRemoved || 0} duplicate(s) removed). Verify shelf price & physical label.`
+          ? `تم جلب ${mapped.length} منتج(ات) حقيقية (${json.duplicatesRemoved || 0} مكرر أُزيل، ${json.openPricesMatched || 0} سعر من Open Prices${json.replanTriggered ? ' · تم تفعيل إعادة التخطيط' : ''}).`
+          : `Retrieved ${mapped.length} unique live product(s) (${json.duplicatesRemoved || 0} dupes removed, ${json.openPricesMatched || 0} Open Prices matched${json.replanTriggered ? ' · live replanning executed' : ''}). Verify missing/historical prices inline below.`
       )
     } catch (err: unknown) {
       if ((err as { name?: string })?.name === 'AbortError') return
@@ -133,45 +297,85 @@ export function SmartSwapPanel({
     }
   }
 
+  // Apply user-confirmed inline price overrides immediately without losing progress
+  const applyPriceOverride = (product: SwapProductInput): SwapProductInput => {
+    const ov = priceOverrides[product.id]
+    if (!ov) return product
+    return {
+      ...product,
+      price: ov.amount,
+      currency: ov.currency,
+      priceProvenance: 'USER_CONFIRMED_PRICE',
+      priceEvidence: {
+        amount: ov.amount,
+        currency: ov.currency,
+        status: ov.currency === currency ? 'USER_CONFIRMED' : 'CURRENCY_MISMATCH',
+        source: ov.source,
+        observedAt: ov.observedAt,
+        notes: 'Confirmed inline by shopper during Smart Swap session.',
+      },
+    }
+  }
+
+  // Active original product strictly obeys mode separation (ZERO synthetic product in LIVE_PRODUCT!)
+  const activeOriginalProduct: SwapProductInput | null = useMemo(() => {
+    if (mode === 'LIVE_PRODUCT') {
+      const base = liveOriginal || scannedOriginalProduct || null
+      return base ? applyPriceOverride(base) : null
+    }
+    return applyPriceOverride(SYNTHETIC_SWAP_ORIGINAL_BISCUIT)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, liveOriginal, scannedOriginalProduct, priceOverrides, currency])
+
   const swapResult = useMemo(() => {
-    const pass1 = mode === 'GUIDED_DEMO' ? SYNTHETIC_SWAP_PASS1 : liveResults
-    const pass2 = mode === 'GUIDED_DEMO' ? SYNTHETIC_SWAP_PASS2 : []
+    if (!activeOriginalProduct) return null
+    const rawPass1 = mode === 'LIVE_PRODUCT' ? liveResults : SYNTHETIC_SWAP_PASS1
+    const rawPass2 = mode === 'LIVE_PRODUCT' ? [] : SYNTHETIC_SWAP_PASS2
     return runGuardianSmartSwap({
-      runId: mode === 'GUIDED_DEMO' ? 'smart-swap-demo-230' : 'smart-swap-live-230',
+      runId: mode === 'LIVE_PRODUCT' ? `smart-swap-live-${activeOriginalProduct.id}` : `smart-swap-${mode.toLowerCase()}-231`,
       mode,
-      originalProduct: SYNTHETIC_SWAP_ORIGINAL_BISCUIT,
-      pass1Candidates: pass1,
-      pass2Candidates: pass2,
+      originalProduct: activeOriginalProduct,
+      pass1Candidates: rawPass1.map(applyPriceOverride),
+      pass2Candidates: rawPass2.map(applyPriceOverride),
+      externalReplanLog: mode === 'LIVE_PRODUCT' ? liveReplanLog : undefined,
       constraints,
-      currency: initialCurrency,
+      currency,
       maxBudget,
       budgetOperator: 'lte',
       targetCount: 3,
-      enableReplanning: mode === 'GUIDED_DEMO',
+      enableReplanning: true,
     })
-  }, [mode, liveResults, constraints, initialCurrency, maxBudget])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, activeOriginalProduct, liveResults, liveReplanLog, constraints, currency, maxBudget, priceOverrides])
 
   const selectedSwap: SmartSwapCandidate | null = useMemo(() => {
+    if (!swapResult) return null
     const all = [...swapResult.recommended, ...swapResult.additionalAlternatives]
     return all.find((x) => x.product.id === selectedSwapId) || swapResult.recommended[0] || null
   }, [swapResult, selectedSwapId])
 
   const currentSnapshot = useMemo(
     () => ({
-      userId: 'demo-reviewer',
-      runId: swapResult.runId,
-      goal: `Smart Swap ${mode} up to ${initialCurrency} ${maxBudget}`,
-      productIds: [swapResult.originalEvaluation.id, ...(selectedSwap ? [selectedSwap.product.id] : [])],
-      evidenceVersions: ['v2.3.0'],
+      userId: mode === 'LIVE_PRODUCT' ? 'live-session-user' : 'demo-reviewer',
+      runId: swapResult?.runId || 'no-active-run',
+      goal: `Smart Swap ${mode} up to ${currency} ${maxBudget}`,
+      productIds: [
+        ...(activeOriginalProduct ? [activeOriginalProduct.id] : []),
+        ...(selectedSwap ? [selectedSwap.product.id] : []),
+      ],
+      evidenceVersions: [
+        'v2.3.1',
+        ...(selectedSwap ? [`${selectedSwap.product.id}:${selectedSwap.evaluation.price ?? 'null'}:${selectedSwap.evaluation.currency}:${selectedSwap.priceEvidenceStatus}`] : []),
+      ],
       constraints,
       budget: maxBudget,
       budgetOperator: 'lte' as const,
       budgetScope: 'per_item' as const,
-      currency: initialCurrency,
+      currency,
       shortlist: selectedSwap ? [selectedSwap.product.id] : [],
       totalMinor: selectedSwap?.evaluation.price != null ? Math.round(selectedSwap.evaluation.price * 100) : null,
     }),
-    [swapResult.runId, swapResult.originalEvaluation.id, mode, initialCurrency, maxBudget, selectedSwap, constraints]
+    [mode, swapResult?.runId, activeOriginalProduct, selectedSwap, constraints, currency, maxBudget]
   )
 
   const approvalActive = useMemo(
@@ -184,77 +388,168 @@ export function SmartSwapPanel({
     setConstraints((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]))
   }
 
+  const saveInlinePrice = (productId: string) => {
+    const num = Number(editingPriceVal.trim())
+    if (!Number.isFinite(num) || num < 0 || editingPriceVal.trim() === '') return
+    invalidate()
+    setPriceOverrides((prev) => ({
+      ...prev,
+      [productId]: {
+        amount: Number(num.toFixed(2)),
+        currency: editingPriceCur,
+        source: 'User-confirmed shelf price (Smart Swap 2.3.1)',
+        observedAt: new Date().toISOString(),
+      },
+    }))
+    setEditingPriceId(null)
+    setEditingPriceVal('')
+  }
+
+  const renderPriceVerifyBox = (product: SwapProductInput, currentStatus: PriceEvidenceStatus) => {
+    if (editingPriceId === product.id) {
+      return (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-black p-2">
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={editingPriceVal}
+            onChange={(e) => setEditingPriceVal(e.target.value)}
+            placeholder="Shelf price"
+            className="w-24 rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-white"
+          />
+          <select
+            value={editingPriceCur}
+            onChange={(e) => setEditingPriceCur(e.target.value as Currency)}
+            className="rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-white"
+          >
+            <option value="AED">AED</option>
+            <option value="USD">USD</option>
+            <option value="GBP">GBP</option>
+            <option value="INR">INR</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => saveInlinePrice(product.id)}
+            className="rounded bg-emerald-500 hover:bg-emerald-400 text-black px-2.5 py-1 text-[10px] font-black cursor-pointer"
+          >
+            {arabic ? 'حفظ وإعادة التقييم' : 'Confirm & Re-evaluate'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditingPriceId(null)}
+            className="rounded border border-zinc-700 text-zinc-400 px-2 py-1 text-[10px] cursor-pointer"
+          >
+            Cancel
+          </button>
+        </div>
+      )
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setEditingPriceId(product.id)
+          setEditingPriceVal(product.price != null ? String(product.price) : '')
+          setEditingPriceCur(product.currency || currency)
+        }}
+        className="mt-1.5 inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 cursor-pointer"
+      >
+        <DollarSign className="w-2.5 h-2.5" />
+        {currentStatus === 'PRICE_MISSING'
+          ? arabic ? 'إضافة السعر والتحقق' : 'Add Shelf Price'
+          : arabic ? 'تحديث / تأكيد السعر' : 'Verify / Edit Price'}
+      </button>
+    )
+  }
+
   return (
     <section className="space-y-5">
-      {/* Header & Mode Separation */}
+      {/* Header & Three Explicit Modes */}
       <div className="rounded-3xl border border-zinc-800 bg-zinc-950 p-5 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-lg font-extrabold flex items-center gap-2 text-white">
               <Sparkles className="w-5 h-5 text-emerald-400" />
               {arabic
-                ? 'Guardian Smart Swap 2.3.0 — البديل الذكي المعتمد بالأدلة'
-                : 'Guardian Smart Swap 2.3.0 — Scan to Verified Alternative'}
+                ? 'Guardian Smart Swap 2.3.1 — البديل الذكي المعتمد بالأدلة'
+                : 'Guardian Smart Swap 2.3.1 — Live Scan to Verified Alternative'}
             </h2>
             <p className="text-xs text-zinc-400 max-w-2xl">
               {arabic
-                ? 'يكتشف التعارض في المنتج الأصلي، يبحث في البدائل، يزيل التكرار، يتحقق حتميًا، يعيد التخطيط عند النقص، ويطلب موافقتك قبل الحفظ.'
-                : 'Detects ingredient conflicts, deduplicates alternatives, runs deterministic safety & budget verification, replans on shortfall, and requires explicit approval.'}
+                ? 'يعمل على المنتج الحقيقي الذي مسحته أو أدخلته، ويبحث عبر Open Food Facts وOpen Prices مع إعادة التخطيط وإضافة البديل مباشرة للسلة.'
+                : 'Uses your actual scanned product in LIVE MODE, enriches real Open Food Facts records with Open Prices, runs live replanning, lets you confirm missing prices inline, and updates your connected basket.'}
             </p>
           </div>
-          <div className="inline-flex rounded-xl border border-zinc-800 bg-black p-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                invalidate()
-                setMode('GUIDED_DEMO')
-              }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer transition ${
-                mode === 'GUIDED_DEMO' ? 'bg-emerald-500 text-black' : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              {arabic ? 'عرض إرشادي (اصطناعي)' : 'Guided Demo (Synthetic)'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                invalidate()
-                setMode('LIVE_PRODUCT')
-              }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer transition ${
-                mode === 'LIVE_PRODUCT' ? 'bg-emerald-500 text-black' : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              {arabic ? 'بحث مباشر (Open Food Facts)' : 'Live Catalog Search'}
-            </button>
+          <div className="inline-flex flex-wrap rounded-xl border border-zinc-800 bg-black p-1 shrink-0 gap-0.5">
+            {(
+              [
+                ['LIVE_PRODUCT', arabic ? 'الوضع المباشر' : 'LIVE MODE'],
+                ['GUIDED_DEMO', arabic ? 'عرض إرشادي' : 'GUIDED DEMO'],
+                ['OFFLINE_DEMO', arabic ? 'وضع عدم الاتصال' : 'OFFLINE DEMO'],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => switchMode(k)}
+                className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition ${
+                  mode === k ? 'bg-emerald-500 text-black' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Mode Notice */}
+        {/* Mode Transparency Banner */}
         <div
           className={`rounded-xl border px-3.5 py-2 text-[11px] font-semibold ${
-            mode === 'GUIDED_DEMO'
-              ? 'border-amber-500/35 bg-amber-950/20 text-amber-200'
-              : 'border-emerald-500/35 bg-emerald-950/20 text-emerald-200'
+            mode === 'LIVE_PRODUCT'
+              ? 'border-emerald-500/35 bg-emerald-950/20 text-emerald-200'
+              : 'border-amber-500/35 bg-amber-950/20 text-amber-200'
           }`}
         >
-          {mode === 'GUIDED_DEMO'
+          {mode === 'LIVE_PRODUCT'
             ? arabic
-              ? 'بيانات العرض الإرشادي: SYNTHETIC_DEMONSTRATION_PRODUCT معلنة بوضوح (لا تُستخدم أبدًا كبديل صامت للبحث المباشر).'
-              : 'GUIDED DEMO: Uses clearly labeled SYNTHETIC_DEMONSTRATION_PRODUCT records with Pass 1 → Pass 2 replanning and intentional duplicate barcode removal.'
+              ? 'الوضع المباشر: لا تُستخدم أي بيانات اصطناعية أبدًا. أدخل باركود منتج حقيقي أو استخدم المنتج الممسوح من السيناريو E.'
+              : 'LIVE MODE: Zero synthetic products used. Evaluates your real scanned/looked-up product against Open Food Facts + Open Prices with live synonym replanning.'
+            : mode === 'GUIDED_DEMO'
+            ? arabic
+              ? 'وضع العرض الإرشادي: بيانات SYNTHETIC_DEMONSTRATION_PRODUCT معلنة بوضوح لتوضيح إعادة التخطيط وإزالة التكرار.'
+              : 'GUIDED DEMO MODE: Clearly labeled SYNTHETIC_DEMONSTRATION_PRODUCT fixtures showing Pass 1 → Pass 2 replanning, duplicate removal, and basket swap math.'
             : arabic
-            ? 'الوضع المباشر: يجلب بيانات Open Food Facts العامة الحقيقية. الأسعار والتوافر غير المؤكدة تظهر بوضوح كـ PRICE_UNKNOWN و AVAILABILITY_UNKNOWN.'
-            : 'LIVE PRODUCT MODE: Queries real Open Food Facts public records. Never injects synthetic fallbacks when live calls return empty or lack prices.'}
+            ? 'وضع عدم الاتصال (احتياطي): يعمل محليًا بدون إنترنت لإظهار منطق التحقق الحتمي فقط.'
+            : 'OFFLINE DEMO MODE: Backup deterministic demo operating strictly offline — never misrepresented as live retailer or catalog data.'}
         </div>
 
-        {/* Controls */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {mode === 'LIVE_PRODUCT' && (
-            <div className="flex items-center gap-2 flex-1 min-w-[260px]">
+        {/* Live Barcode Lookup & Alternative Search */}
+        {mode === 'LIVE_PRODUCT' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="flex items-center gap-2">
+              <input
+                value={barcodeInput}
+                onChange={(e) => setBarcodeInput(e.target.value)}
+                placeholder={arabic ? 'باركود المنتج الأصلي (مثال: 3017620422003)' : 'Scan/enter barcode (e.g. 3017620422003)'}
+                className="flex-1 rounded-xl border border-zinc-800 bg-black px-3 py-2 text-xs text-white"
+              />
+              <button
+                type="button"
+                disabled={liveBusy}
+                onClick={runLiveBarcodeLookup}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-emerald-300 px-3 py-2 text-xs font-bold cursor-pointer shrink-0"
+              >
+                <Barcode className="w-3.5 h-3.5" />
+                {arabic ? 'جلب المنتج' : 'Lookup'}
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
               <input
                 value={liveQuery}
                 onChange={(e) => setLiveQuery(e.target.value)}
-                placeholder={arabic ? 'ابحث عن بديل (مثال: chocolate biscuit)' : 'Search live alternatives (e.g. chocolate biscuit)'}
+                placeholder={arabic ? 'ابحث عن بدائل حقيقية...' : 'Search real alternatives (e.g. chocolate biscuit)'}
                 className="flex-1 rounded-xl border border-zinc-800 bg-black px-3 py-2 text-xs text-white"
               />
               <button
@@ -267,7 +562,25 @@ export function SmartSwapPanel({
                 {arabic ? 'بحث مباشر' : 'Search Live'}
               </button>
             </div>
-          )}
+          </div>
+        )}
+
+        {/* Currency, Budget & Restrictions */}
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <select
+            value={currency}
+            onChange={(e) => {
+              invalidate()
+              setCurrency(e.target.value as Currency)
+            }}
+            aria-label="Swap Currency"
+            className="rounded-xl border border-zinc-800 bg-black px-2.5 py-1.5 text-xs font-bold text-white"
+          >
+            <option value="AED">AED</option>
+            <option value="USD">USD</option>
+            <option value="GBP">GBP</option>
+            <option value="INR">INR</option>
+          </select>
           <span className="text-zinc-400 font-semibold">{arabic ? 'الحد الأقصى:' : 'Max:'}</span>
           {[15, 20, 25, 40].map((b) => (
             <button
@@ -283,10 +596,10 @@ export function SmartSwapPanel({
                   : 'border-zinc-800 text-zinc-200 hover:border-emerald-500/50'
               }`}
             >
-              {arabic ? `حتى ${initialCurrency} ${b}` : `Up to ${initialCurrency} ${b}`}
+              {arabic ? `حتى ${currency} ${b}` : `Up to ${currency} ${b}`}
             </button>
           ))}
-          {(['egg', 'peanut', 'milk', 'gluten'] as Constraint[]).map((c) => {
+          {(['egg', 'peanut', 'milk', 'gluten', 'halal', 'swaminarayan'] as Constraint[]).map((c) => {
             const on = constraints.includes(c)
             return (
               <button
@@ -297,232 +610,411 @@ export function SmartSwapPanel({
                   on ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300' : 'border-zinc-800 text-zinc-400'
                 }`}
               >
-                Avoid {c}
+                {c === 'halal' ? 'Halal' : c === 'swaminarayan' ? 'Swaminarayan' : `Avoid ${c}`}
               </button>
             )
           })}
         </div>
 
         {mode === 'LIVE_PRODUCT' && liveStatus && (
-          <div className="rounded-xl border border-zinc-800 bg-black p-3 text-xs text-zinc-200">{liveStatus}</div>
+          <div className="rounded-xl border border-zinc-800 bg-black p-3 text-xs text-zinc-200 space-y-1">
+            <p>{liveStatus}</p>
+            {sourcesConsulted.length > 0 && (
+              <p className="text-[10px] text-zinc-400">Sources consulted: {sourcesConsulted.join(' · ')}</p>
+            )}
+          </div>
         )}
       </div>
 
-      {/* Original vs Selected Swap Side-by-Side Comparison */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-2xl border border-red-500/35 bg-red-950/15 p-5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-red-300">
-              {arabic ? 'المنتج الأصلي (تعارض مكتشف)' : 'Original Scanned Product'}
-            </span>
-            <span className="rounded-full bg-red-500/15 border border-red-500/40 px-2.5 py-0.5 text-[10px] font-black text-red-300 uppercase">
-              {swapResult.originalEvaluation.status.replace('_', ' ')}
-            </span>
+      {/* Prompt when LIVE MODE has no scanned/loaded original product yet */}
+      {mode === 'LIVE_PRODUCT' && !activeOriginalProduct && (
+        <div className="rounded-3xl border border-emerald-500/30 bg-zinc-950 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+              <Package className="w-4 h-4 text-emerald-400" />
+              {arabic ? 'لا يوجد منتج أصلي محدد بعد' : 'No real original product loaded yet'}
+            </h3>
+            <p className="text-xs text-zinc-400 max-w-xl">
+              {arabic
+                ? 'في الوضع المباشر، لا نستخدم بسكويتًا تجريبيًا. أدخل رمز باركود أعلاه أو امسح منتجًا في السيناريو E.'
+                : 'In LIVE MODE we never substitute a synthetic biscuit. Enter a real barcode above (e.g. 3017620422003), or scan/enter your product in Scenario E.'}
+            </p>
           </div>
-          <h3 className="text-base font-extrabold text-white">{SYNTHETIC_SWAP_ORIGINAL_BISCUIT.name}</h3>
-          <p className="text-xs text-zinc-400">
-            {SYNTHETIC_SWAP_ORIGINAL_BISCUIT.currency} {SYNTHETIC_SWAP_ORIGINAL_BISCUIT.price} · {SYNTHETIC_SWAP_ORIGINAL_BISCUIT.quantityGrams}g
-            {selectedSwap?.originalUnitPricePer100g != null ? ` (${SYNTHETIC_SWAP_ORIGINAL_BISCUIT.currency} ${selectedSwap.originalUnitPricePer100g}/100g)` : ''}
-          </p>
-          <p className="text-xs text-red-200 font-semibold">{swapResult.detectedConflictSummary}</p>
-          <p className="text-[11px] text-zinc-400">{SYNTHETIC_SWAP_ORIGINAL_BISCUIT.ingredients}</p>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-500/40 bg-zinc-950 p-5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 inline-flex items-center gap-1">
-              <ArrowRight className="w-3 h-3" />
-              {arabic ? 'البديل الموصى به' : 'Selected Guardian Smart Swap'}
-            </span>
-            {selectedSwap && (
-              <span className="rounded-full bg-emerald-500/15 border border-emerald-500/40 px-2.5 py-0.5 text-[10px] font-black text-emerald-300 uppercase">
-                CANDIDATE
-              </span>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            {onRequestScanOriginal && (
+              <button
+                type="button"
+                onClick={onRequestScanOriginal}
+                className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black px-3.5 py-2 text-xs font-black cursor-pointer"
+              >
+                {arabic ? 'مسح منتج في السيناريو E' : 'Scan Product (Scenario E)'}
+              </button>
             )}
+            <button
+              type="button"
+              onClick={() => switchMode('GUIDED_DEMO')}
+              className="rounded-xl border border-zinc-700 hover:border-emerald-500/50 text-zinc-200 px-3.5 py-2 text-xs font-bold cursor-pointer"
+            >
+              {arabic ? 'تجربة العرض الإرشادي' : 'Try Guided Demo'}
+            </button>
           </div>
-          {selectedSwap ? (
-            <>
-              <h3 className="text-base font-extrabold text-white">{selectedSwap.product.name}</h3>
-              <p className="text-xs text-zinc-300">
-                {selectedSwap.evaluation.price != null
-                  ? `${selectedSwap.evaluation.currency} ${selectedSwap.evaluation.price.toFixed(2)}`
-                  : 'PRICE_UNKNOWN'}
-                {selectedSwap.product.quantityGrams ? ` · ${selectedSwap.product.quantityGrams}g` : ''}
-                {selectedSwap.unitPricePer100g != null ? ` (${selectedSwap.evaluation.currency} ${selectedSwap.unitPricePer100g}/100g)` : ''}
-                {selectedSwap.savingsAmount != null && (
-                  <span className="text-emerald-400 font-bold">
-                    {' '}· Saves {selectedSwap.evaluation.currency} {selectedSwap.savingsAmount.toFixed(2)}
+        </div>
+      )}
+
+      {/* Side-by-Side Comparison: Original vs Selected Replacement */}
+      {swapResult && activeOriginalProduct && (
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-red-500/35 bg-red-950/15 p-5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-red-300">
+                  {mode === 'LIVE_PRODUCT'
+                    ? arabic ? 'المنتج الأصلي الفعلي' : 'Actual Scanned / Original Product'
+                    : arabic ? 'المنتج الأصلي (اصطناعي)' : 'Original Product (Synthetic Demo)'}
+                </span>
+                <span className="rounded-full bg-red-500/15 border border-red-500/40 px-2.5 py-0.5 text-[10px] font-black text-red-300 uppercase">
+                  {swapResult.originalEvaluation.status.replace('_', ' ')}
+                </span>
+              </div>
+              <div className="flex gap-3">
+                {activeOriginalProduct.imageUrl && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={activeOriginalProduct.imageUrl}
+                    alt={activeOriginalProduct.name}
+                    className="w-16 h-16 rounded-xl object-cover border border-zinc-800 bg-black shrink-0"
+                  />
+                )}
+                <div className="min-w-0 space-y-1">
+                  <h3 className="text-base font-extrabold text-white truncate">{activeOriginalProduct.name}</h3>
+                  <p className="text-xs text-zinc-400">
+                    {activeOriginalProduct.price != null && activeOriginalProduct.currency
+                      ? `${activeOriginalProduct.currency} ${activeOriginalProduct.price.toFixed(2)}`
+                      : 'PRICE_MISSING'}
+                    {activeOriginalProduct.quantityText
+                      ? ` · ${activeOriginalProduct.quantityText}`
+                      : activeOriginalProduct.quantityGrams
+                      ? ` · ${activeOriginalProduct.quantityGrams}g`
+                      : ''}
+                    {activeOriginalProduct.barcode ? ` · EAN ${activeOriginalProduct.barcode}` : ''}
+                  </p>
+                </div>
+              </div>
+              <p className="text-xs text-red-200 font-semibold">{swapResult.detectedConflictSummary}</p>
+              <p className="text-[11px] text-zinc-400 line-clamp-3">
+                {activeOriginalProduct.ingredients || 'Ingredient text missing — confirm physical package.'}
+              </p>
+              {renderPriceVerifyBox(
+                activeOriginalProduct,
+                activeOriginalProduct.price != null ? 'USER_CONFIRMED' : 'PRICE_MISSING'
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-emerald-500/40 bg-zinc-950 p-5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 inline-flex items-center gap-1">
+                  <ArrowRight className="w-3 h-3" />
+                  {arabic ? 'البديل الموصى به' : 'Selected Guardian Smart Swap'}
+                </span>
+                {selectedSwap && (
+                  <span className="rounded-full bg-emerald-500/15 border border-emerald-500/40 px-2.5 py-0.5 text-[10px] font-black text-emerald-300 uppercase">
+                    {formatPriceStatusBadge(selectedSwap.priceEvidenceStatus)}
                   </span>
                 )}
-              </p>
-              <p className="text-xs text-emerald-200">{selectedSwap.reasonForRecommendation}</p>
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {selectedSwap.provenanceTags.map((tag) => (
-                  <span key={tag} className="rounded border border-zinc-700 bg-black px-1.5 py-0.5 text-[9.5px] font-bold text-zinc-300">
-                    {tag}
-                  </span>
-                ))}
               </div>
-              <div className="flex flex-wrap gap-1.5 pt-2 border-t border-zinc-800">
-                {selectedSwap.retailerSearchLinks.slice(0, 3).map((link) => (
-                  <a
-                    key={link.label}
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold ${link.colorClass}`}
-                    title="Retailer search link (not live stock)"
-                  >
-                    {link.label} <ExternalLink className="w-2.5 h-2.5" />
-                  </a>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p className="text-xs text-zinc-400">
-              {mode === 'LIVE_PRODUCT'
-                ? 'Run a live catalog search above or scan a physical alternative label. Zero synthetic fallbacks are injected in Live mode.'
-                : 'No compliant alternative qualified under current restrictions and budget.'}
+              {selectedSwap ? (
+                <>
+                  <div className="flex gap-3">
+                    {selectedSwap.product.imageUrl && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={selectedSwap.product.imageUrl}
+                        alt={selectedSwap.product.name}
+                        className="w-16 h-16 rounded-xl object-cover border border-zinc-800 bg-black shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0 space-y-1">
+                      <h3 className="text-base font-extrabold text-white">{selectedSwap.product.name}</h3>
+                      <p className="text-xs text-zinc-300">
+                        {selectedSwap.evaluation.price != null
+                          ? `${selectedSwap.evaluation.currency} ${selectedSwap.evaluation.price.toFixed(2)}`
+                          : 'PRICE_MISSING'}
+                        {selectedSwap.product.quantityText
+                          ? ` · ${selectedSwap.product.quantityText}`
+                          : selectedSwap.product.quantityGrams
+                          ? ` · ${selectedSwap.product.quantityGrams}g`
+                          : ''}
+                        {selectedSwap.savingsAmount != null && (
+                          <span className="text-emerald-400 font-bold">
+                            {' '}· Saves {selectedSwap.evaluation.currency} {selectedSwap.savingsAmount.toFixed(2)}
+                          </span>
+                        )}
+                      </p>
+                      {selectedSwap.unitPriceDisplay && (
+                        <p className="text-[11px] text-emerald-300 font-semibold">
+                          {selectedSwap.unitPriceDisplay}
+                          {selectedSwap.unitPriceSavingsLabel ? ` · ${selectedSwap.unitPriceSavingsLabel}` : ''}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-xs text-emerald-200">{selectedSwap.reasonForRecommendation}</p>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {selectedSwap.provenanceTags.map((tag) => (
+                      <span key={tag} className="rounded border border-zinc-700 bg-black px-1.5 py-0.5 text-[9.5px] font-bold text-zinc-300">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-zinc-800">
+                    {selectedSwap.retailerSearchLinks.slice(0, 3).map((link) => (
+                      <a
+                        key={link.label}
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold ${link.colorClass}`}
+                        title="Retailer search link (not live stock)"
+                      >
+                        {link.label} <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    ))}
+                    {selectedSwap.product.sourceUrl && (
+                      <a
+                        href={selectedSwap.product.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-black px-2 py-0.5 text-[10px] font-bold text-zinc-300"
+                      >
+                        Source <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-zinc-400">
+                  {mode === 'LIVE_PRODUCT'
+                    ? 'Click "Search Live" above to discover real alternatives. Products missing prices appear under "Needs Verification" below — click "Add Shelf Price" on any lead to verify & immediately re-evaluate it!'
+                    : 'No compliant alternative qualified under current restrictions and budget.'}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Real Execution Timeline */}
+          <div className="rounded-2xl border border-zinc-800 bg-black p-4 space-y-1.5 text-xs">
+            <p className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
+              {arabic ? 'الجدول الزمني الفعلي للتنفيذ' : 'Actual Execution Timeline'} · {swapResult.duplicatesRemoved} duplicate(s) removed
+              {swapResult.replanningTriggered ? ' · Live replanning triggered' : ''}
             </p>
-          )}
-        </div>
-      </div>
-
-      {/* Real Execution Timeline */}
-      <div className="rounded-2xl border border-zinc-800 bg-black p-4 space-y-1.5 text-xs">
-        <p className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
-          {arabic ? 'الجدول الزمني الفعلي للتنفيذ' : 'Actual Execution Timeline'} · {swapResult.duplicatesRemoved} duplicate(s) removed
-        </p>
-        {swapResult.timeline.map((ev) => (
-          <p key={ev.step} className="text-zinc-300">
-            <strong className="text-emerald-400">[{ev.step}]</strong> {ev.message}
-          </p>
-        ))}
-      </div>
-
-      {/* Recommended (Top 3) + Additional Alternatives + Research Leads + Excluded */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-2xl border border-emerald-500/30 bg-zinc-950 p-4 space-y-2.5">
-          <h3 className="text-xs font-black uppercase tracking-wider text-emerald-400">
-            {arabic
-              ? `التوصيات المختارة (${swapResult.recommended.length})`
-              : `Recommended Swaps (${swapResult.recommended.length})`}
-          </h3>
-          {swapResult.recommended.length === 0 ? (
-            <p className="text-xs text-zinc-500">None qualified as verified candidates within current rules and budget.</p>
-          ) : (
-            swapResult.recommended.map((c) => (
-              <button
-                key={c.product.id}
-                type="button"
-                onClick={() => {
-                  invalidate()
-                  setSelectedSwapId(c.product.id)
-                }}
-                className={`w-full text-start rounded-xl border p-3 transition cursor-pointer ${
-                  selectedSwap?.product.id === c.product.id
-                    ? 'border-emerald-500 bg-emerald-950/20'
-                    : 'border-zinc-800 bg-black hover:border-zinc-600'
-                }`}
-              >
-                <div className="flex justify-between gap-2 text-xs font-bold text-white">
-                  <span>{c.product.name}</span>
-                  <span className="text-emerald-400 shrink-0">
-                    {c.evaluation.price != null ? `${c.evaluation.currency} ${c.evaluation.price}` : 'PRICE_UNKNOWN'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-zinc-400 mt-0.5">{c.reasonForRecommendation}</p>
-              </button>
-            ))
-          )}
-          {swapResult.additionalAlternatives.length > 0 && (
-            <div className="pt-2 border-t border-zinc-800 space-y-1.5">
-              <p className="text-[10px] font-bold uppercase text-emerald-300">
-                Additional Eligible Alternatives ({swapResult.additionalAlternatives.length})
+            {swapResult.timeline.map((ev) => (
+              <p key={ev.step} className="text-zinc-300">
+                <strong className="text-emerald-400">[{ev.step}]</strong> {ev.message}
               </p>
-              {swapResult.additionalAlternatives.map((c) => (
+            ))}
+          </div>
+
+          {/* Four-Bucket Results with Inline Price Verification */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-emerald-500/30 bg-zinc-950 p-4 space-y-2.5">
+              <h3 className="text-xs font-black uppercase tracking-wider text-emerald-400">
+                {arabic
+                  ? `البدائل المؤهلة المختارة (${swapResult.recommended.length})`
+                  : `Eligible Comparison Candidates (${swapResult.recommended.length})`}
+              </h3>
+              {swapResult.recommended.length === 0 ? (
+                <p className="text-xs text-zinc-500">
+                  None fully verified yet. Confirm shelf prices on candidates under &quot;Needs Verification&quot; or adjust your search query.
+                </p>
+              ) : (
+                swapResult.recommended.map((c) => (
+                  <div
+                    key={c.product.id}
+                    className={`rounded-xl border p-3 transition ${
+                      selectedSwap?.product.id === c.product.id
+                        ? 'border-emerald-500 bg-emerald-950/20'
+                        : 'border-zinc-800 bg-black hover:border-zinc-600'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        invalidate()
+                        setSelectedSwapId(c.product.id)
+                      }}
+                      className="w-full text-start cursor-pointer"
+                    >
+                      <div className="flex justify-between gap-2 text-xs font-bold text-white">
+                        <span>{c.product.name}</span>
+                        <span className="text-emerald-400 shrink-0">
+                          {c.evaluation.price != null ? `${c.evaluation.currency} ${c.evaluation.price.toFixed(2)}` : 'PRICE_MISSING'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-400 mt-0.5">{c.reasonForRecommendation}</p>
+                      <p className="text-[10px] text-zinc-500 mt-0.5">
+                        {formatPriceStatusBadge(c.priceEvidenceStatus)}
+                        {c.similarityScore > 0 ? ` · Similarity ${Math.round(c.similarityScore * 100)}%` : ''}
+                      </p>
+                    </button>
+                    {renderPriceVerifyBox(c.product, c.priceEvidenceStatus)}
+                  </div>
+                ))
+              )}
+              {swapResult.additionalAlternatives.length > 0 && (
+                <div className="pt-2 border-t border-zinc-800 space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase text-emerald-300">
+                    Additional Eligible Alternatives ({swapResult.additionalAlternatives.length})
+                  </p>
+                  {swapResult.additionalAlternatives.map((c) => (
+                    <button
+                      key={c.product.id}
+                      type="button"
+                      onClick={() => {
+                        invalidate()
+                        setSelectedSwapId(c.product.id)
+                      }}
+                      className="w-full text-start rounded-lg border border-zinc-800 bg-black px-3 py-2 flex justify-between text-xs text-zinc-200 cursor-pointer"
+                    >
+                      <span>{c.product.name}</span>
+                      <span className="text-emerald-400 font-bold">
+                        {c.evaluation.currency} {c.evaluation.price?.toFixed(2)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 space-y-3">
+              {swapResult.researchLeads.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    Needs Verification ({swapResult.researchLeads.length})
+                  </h3>
+                  {swapResult.researchLeads.slice(0, 6).map((c) => (
+                    <div key={c.product.id} className="rounded-xl border border-amber-500/30 bg-amber-950/15 p-2.5 text-xs space-y-1">
+                      <div className="flex justify-between gap-2">
+                        <p className="font-bold text-white">{c.product.name}</p>
+                        <span className="text-[10px] font-bold text-amber-300 shrink-0">
+                          {formatPriceStatusBadge(c.priceEvidenceStatus)}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-amber-200/80">{c.evaluation.reasons[0]}</p>
+                      {c.product.priceEvidence?.store && (
+                        <p className="text-[10px] text-zinc-400">
+                          Observed: {c.product.priceEvidence.originalCurrency} {c.product.priceEvidence.originalAmount} at {c.product.priceEvidence.store} ({c.product.priceEvidence.observedAt || 'undated'})
+                        </p>
+                      )}
+                      {renderPriceVerifyBox(c.product, c.priceEvidenceStatus)}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {swapResult.excluded.length > 0 && (
+                <div className="space-y-1.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-red-300 flex items-center gap-1.5">
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    Excluded ({swapResult.excluded.length})
+                  </h3>
+                  {swapResult.excluded.map((c) => (
+                    <div key={c.product.id} className="rounded-xl border border-red-500/30 bg-red-950/15 p-2.5 text-xs">
+                      <p className="font-bold text-white">{c.product.name}</p>
+                      <p className="text-[11px] text-red-200/80">{c.evaluation.reasons[0]}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Snapshot-Bound Swap Approval + Connected Basket Action */}
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-zinc-400">
+              {approvedToBasketNotice ? (
+                <span className="text-emerald-400 font-bold inline-flex items-center gap-1.5">
+                  <ClipboardCheck className="w-4 h-4 shrink-0" />
+                  {approvedToBasketNotice}
+                </span>
+              ) : approvalActive && activeApproval ? (
+                <span className="text-emerald-400 font-bold inline-flex items-center gap-1.5">
+                  <ClipboardCheck className="w-4 h-4 shrink-0" />
+                  Approved ({activeApproval.approvalId}) for {selectedSwap?.product.name}.
+                </span>
+              ) : invalidatedId ? (
+                <span className="text-amber-300 font-bold">
+                  Previous approval ({invalidatedId}) invalidated after edit — fresh approval required.
+                </span>
+              ) : (
+                <span>{swapResult.disclaimer}</span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {canUndo && onUndoLastReplacement && (
                 <button
-                  key={c.product.id}
                   type="button"
-                  onClick={() => {
-                    invalidate()
-                    setSelectedSwapId(c.product.id)
-                  }}
-                  className="w-full text-start rounded-lg border border-zinc-800 bg-black px-3 py-2 flex justify-between text-xs text-zinc-200 cursor-pointer"
+                  onClick={onUndoLastReplacement}
+                  className="inline-flex items-center gap-1 rounded-xl border border-zinc-700 hover:border-amber-500/50 text-zinc-200 px-3 py-2 text-xs font-bold cursor-pointer"
                 >
-                  <span>{c.product.name}</span>
-                  <span className="text-emerald-400 font-bold">
-                    {c.evaluation.currency} {c.evaluation.price}
-                  </span>
+                  <Undo2 className="w-3.5 h-3.5" />
+                  {arabic ? 'تراجع' : 'Undo Swap'}
                 </button>
-              ))}
+              )}
+              {onOpenBasket && (
+                <button
+                  type="button"
+                  onClick={onOpenBasket}
+                  className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 px-3 py-2 text-xs font-bold cursor-pointer"
+                >
+                  <ShoppingBasket className="w-3.5 h-3.5" />
+                  {arabic ? 'عرض السلة' : 'View Basket'}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!selectedSwap}
+                onClick={() => {
+                  if (!selectedSwap || !canApproveShortlist([selectedSwap.product.id]).ok) return
+                  // Idempotent double-click protection: reuse opId if snapshot didn't change
+                  if (lastApproveOpRef.current && approvalActive) return
+                  const opId = createOperationId('swap_approve')
+                  lastApproveOpRef.current = opId
+                  const rec = createApprovalRecord(currentSnapshot)
+                  setActiveApproval(rec)
+                  setInvalidatedId(null)
+                  if (onApproveSwapToBasket) {
+                    onApproveSwapToBasket({
+                      opId,
+                      approvalId: rec.approvalId,
+                      original: activeOriginalProduct,
+                      replacement: selectedSwap.product,
+                      replacementPrice: selectedSwap.evaluation.price,
+                      replacementCurrency: selectedSwap.evaluation.currency,
+                      priceStatus: selectedSwap.priceEvidenceStatus,
+                      priceSource:
+                        selectedSwap.product.priceEvidence?.source ||
+                        (selectedSwap.priceEvidenceStatus === 'USER_CONFIRMED'
+                          ? 'User-confirmed shelf price'
+                          : selectedSwap.product.evidenceSource),
+                    })
+                    setApprovedToBasketNotice(
+                      `Approved (${rec.approvalId}) & updated basket with ${selectedSwap.product.name}.`
+                    )
+                  } else {
+                    setApprovedToBasketNotice(`Approved & locally staged (${rec.approvalId}) for ${selectedSwap.product.name}.`)
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-black px-4 py-2 text-xs font-black cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {onApproveSwapToBasket
+                  ? arabic ? 'اعتماد وإضافة للسلة' : 'Approve & Update Basket'
+                  : arabic ? 'اعتماد هذا البديل' : 'Approve Selected Swap'}
+              </button>
             </div>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 space-y-3">
-          {swapResult.researchLeads.length > 0 && (
-            <div className="space-y-1.5">
-              <h3 className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                Research Leads — Needs Verification ({swapResult.researchLeads.length})
-              </h3>
-              {swapResult.researchLeads.slice(0, 4).map((c) => (
-                <div key={c.product.id} className="rounded-xl border border-amber-500/30 bg-amber-950/15 p-2.5 text-xs">
-                  <p className="font-bold text-white">{c.product.name}</p>
-                  <p className="text-[11px] text-amber-200/80">{c.evaluation.reasons[0]}</p>
-                </div>
-              ))}
-            </div>
-          )}
-          {swapResult.excluded.length > 0 && (
-            <div className="space-y-1.5">
-              <h3 className="text-xs font-black uppercase tracking-wider text-red-300 flex items-center gap-1.5">
-                <ShieldAlert className="w-3.5 h-3.5" />
-                Excluded ({swapResult.excluded.length})
-              </h3>
-              {swapResult.excluded.map((c) => (
-                <div key={c.product.id} className="rounded-xl border border-red-500/30 bg-red-950/15 p-2.5 text-xs">
-                  <p className="font-bold text-white">{c.product.name}</p>
-                  <p className="text-[11px] text-red-200/80">{c.evaluation.reasons[0]}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Snapshot-Bound Swap Approval */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="text-xs text-zinc-400">
-          {approvalActive && activeApproval ? (
-            <span className="text-emerald-400 font-bold inline-flex items-center gap-1.5">
-              <ClipboardCheck className="w-4 h-4 shrink-0" />
-              Swap approved · Locally staged ({activeApproval.approvalId}) for {selectedSwap?.product.name}.
-            </span>
-          ) : invalidatedId ? (
-            <span className="text-amber-300 font-bold">
-              Previous swap approval ({invalidatedId}) invalidated after selection/budget change.
-            </span>
-          ) : (
-            <span>{swapResult.disclaimer}</span>
-          )}
-        </div>
-        <button
-          type="button"
-          disabled={!selectedSwap}
-          onClick={() => {
-            if (!selectedSwap || !canApproveShortlist([selectedSwap.product.id]).ok) return
-            const rec = createApprovalRecord(currentSnapshot)
-            setActiveApproval(rec)
-            setInvalidatedId(null)
-          }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-black px-4 py-2 text-xs font-black cursor-pointer shrink-0"
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          {arabic ? 'اعتماد هذا البديل' : 'Approve Selected Swap'}
-        </button>
-      </div>
+          </div>
+        </>
+      )}
     </section>
   )
 }

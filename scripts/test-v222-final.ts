@@ -46,34 +46,34 @@ async function okAsync(name: string, fn: () => Promise<void>) {
 async function main() {
   const root = path.resolve(__dirname, '..')
 
-  // 1. Version consistency across all manifests (updated for canonical 2.3.0)
-  ok('Root package.json & lockfile match APP_VERSION 2.3.0', () => {
-    assert.equal(APP_VERSION, '2.3.0')
+  // 1. Version consistency across all manifests (updated for canonical 2.3.1)
+  ok('Root package.json & lockfile match APP_VERSION 2.3.1', () => {
+    assert.equal(APP_VERSION, '2.3.1')
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
     const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'))
-    assert.equal(pkg.version, '2.3.0')
-    assert.equal(lock.version, '2.3.0')
-    assert.equal(lock.packages[''].version, '2.3.0')
+    assert.equal(pkg.version, '2.3.1')
+    assert.equal(lock.version, '2.3.1')
+    assert.equal(lock.packages[''].version, '2.3.1')
   })
 
-  ok('Mobile package.json, lockfile, Expo, Android versionCode & iOS buildNumber match 2.3.0', () => {
+  ok('Mobile package.json, lockfile, Expo, Android versionCode & iOS buildNumber match 2.3.1', () => {
     const mpkg = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8'))
     const mlock = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8'))
     const appJson = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(mpkg.version, '2.3.0')
-    assert.equal(mlock.version, '2.3.0')
-    assert.equal(mlock.packages[''].version, '2.3.0')
-    assert.equal(appJson.expo.version, '2.3.0')
-    assert.equal(appJson.expo.android.versionCode, 230)
-    assert.equal(appJson.expo.ios.buildNumber, '230')
+    assert.equal(mpkg.version, '2.3.1')
+    assert.equal(mlock.version, '2.3.1')
+    assert.equal(mlock.packages[''].version, '2.3.1')
+    assert.equal(appJson.expo.version, '2.3.1')
+    assert.equal(appJson.expo.android.versionCode, 231)
+    assert.equal(appJson.expo.ios.buildNumber, '231')
   })
 
   // 2. Public /api/version endpoint
-  await okAsync('/api/version returns 2.3.0 with no secrets', async () => {
+  await okAsync('/api/version returns 2.3.1 with no secrets', async () => {
     const res = await getVersion()
     assert.equal(res.status, 200)
     const body = await res.json()
-    assert.equal(body.version, '2.3.0')
+    assert.equal(body.version, '2.3.1')
     assert.equal(body.routes.championship, '/championship')
     const serialized = JSON.stringify(body).toLowerCase()
     for (const forbidden of ['secret', 'key', 'token', 'password', 'supabase']) {
