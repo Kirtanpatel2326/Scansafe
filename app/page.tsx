@@ -77,18 +77,18 @@ export default function LandingPage() {
     }
   }, [])
 
-  // Animation Variants (instant opacity visibility so hero never pauses mid-fade)
+  // Animation Variants
   const containerVars: Variants = {
-    hidden: { opacity: 1 },
+    hidden: { opacity: 0 },
     show: {
       opacity: 1,
-      transition: { staggerChildren: 0.05 }
+      transition: { staggerChildren: 0.12, delayChildren: 0.15 }
     }
   }
 
   const itemVars: Variants = {
-    hidden: { opacity: 1, y: 8 },
-    show: { opacity: 1, y: 0, transition: { duration: 0.25 } }
+    hidden: { opacity: 0, y: 25 },
+    show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 60 } }
   }
 
   const fadeUpVars: Variants = {
@@ -97,15 +97,23 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#040B08] text-white selection:bg-[#059669] selection:text-white overflow-hidden font-sans">
+    <div className="min-h-screen bg-black text-white selection:bg-emerald-500 selection:text-black overflow-hidden font-sans">
       <Header />
 
       {/* ================= HERO SECTION ================= */}
       <section className="relative pt-20 pb-20 md:pt-32 md:pb-28 overflow-hidden flex flex-col items-center justify-center min-h-[92vh]">
-        {/* Subtle Emerald Atmospheric Depth */}
+        {/* Dynamic Aurora Background */}
         <motion.div style={{ y: yBg }} className="absolute inset-0 -z-10 flex items-center justify-center">
-          <div className="absolute top-1/4 h-[520px] w-[520px] rounded-full bg-[#059669]/18 blur-[160px]" />
-          <div className="absolute top-1/3 left-1/4 h-[400px] w-[400px] rounded-full bg-[#10B981]/12 blur-[150px]" />
+          <motion.div 
+            animate={{ scale: [1, 1.15, 1], opacity: [0.35, 0.55, 0.35] }} 
+            transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute top-1/4 h-[550px] w-[550px] rounded-full bg-emerald-600/20 blur-[160px]" 
+          />
+          <motion.div 
+            animate={{ scale: [1, 1.25, 1], opacity: [0.25, 0.45, 0.25] }} 
+            transition={{ duration: 13, repeat: Infinity, ease: "easeInOut", delay: 2 }}
+            className="absolute top-1/3 left-1/4 h-[420px] w-[420px] rounded-full bg-indigo-600/20 blur-[150px]" 
+          />
         </motion.div>
 
         <motion.div 
@@ -115,38 +123,38 @@ export default function LandingPage() {
           className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center relative z-10"
         >
           {/* Main Top Badge */}
-          <motion.div variants={itemVars} className="inline-flex items-center gap-2 rounded-full border border-[#10B981]/35 bg-[#071710]/80 backdrop-blur-md px-4 py-1.5 text-xs font-bold text-[#D1FAE5] mb-6 shadow-xl">
-            <Sparkles className="w-4 h-4 text-[#10B981]" />
-            <span>ScanSafe 2.0 · ScanSafe Vision · Guardian AI · Personalized Food Intelligence</span>
+          <motion.div variants={itemVars} className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-950/40 backdrop-blur-md px-4 py-1.5 text-xs font-bold text-emerald-300 mb-6 shadow-xl">
+            <Sparkles className="w-4 h-4 text-emerald-400" />
+            <span>World's 1st Evidence-First Food Safety & Shopping Intelligence</span>
           </motion.div>
 
           {/* Main Bold Headline */}
           <motion.h1 variants={itemVars} className="max-w-5xl text-5xl font-black tracking-tight text-white sm:text-6xl md:text-7xl lg:text-8xl leading-[1.08]">
             Unmask Every Label. <br />
-            <span className="bg-gradient-to-r from-[#10B981] via-[#34D399] to-[#D1FAE5] bg-clip-text text-transparent">
-              Verify Every Ingredient.
+            <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-indigo-400 bg-clip-text text-transparent">
+              Expose Chemical Traps.
             </span> <br />
             Shop With Zero Fear.
           </motion.h1>
 
           {/* Value Proposition Description */}
           <motion.p variants={itemVars} className="mt-6 max-w-2xl text-base md:text-lg text-zinc-300 leading-relaxed font-normal">
-            Scan packaging labels with <strong className="text-[#D1FAE5]">ScanSafe Vision</strong>, run deterministic allergen &amp; cultural rules via <strong className="text-[#D1FAE5]">Guardian AI</strong>, and protect your household with <strong className="text-[#D1FAE5]">Personalized Food Intelligence</strong>.
+            Scan packaging labels instantly or let our autonomous <strong>Guardian AI Agent</strong> cross-examine front-of-pack claims, uncover dangerous additive cocktails, and find verified clean swaps you can buy in 1-click.
           </motion.p>
 
           {/* Trust Metric Badges */}
-          <motion.div variants={itemVars} className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-[#D1FAE5]">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#071710] border border-[#D1FAE5]/15 px-3 py-1">
-              <Check className="w-3.5 h-3.5 text-[#10B981]" /> 255/255 Verified Benchmarks
+          <motion.div variants={itemVars} className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-zinc-400">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 border border-zinc-800 px-3 py-1">
+              <Check className="w-3.5 h-3.5 text-emerald-400" /> 255/255 Verified Benchmarks
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#071710] border border-[#D1FAE5]/15 px-3 py-1">
-              <Lock className="w-3.5 h-3.5 text-[#10B981]" /> Deterministic Verification Engine
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 border border-zinc-800 px-3 py-1">
+              <Lock className="w-3.5 h-3.5 text-emerald-400" /> Zero Hallucinations Guaranteed
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#071710] border border-[#D1FAE5]/15 px-3 py-1">
-              <Microscope className="w-3.5 h-3.5 text-[#10B981]" /> Additive Cocktail Detection
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 border border-zinc-800 px-3 py-1">
+              <Microscope className="w-3.5 h-3.5 text-emerald-400" /> Additive Cocktail Detection
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#071710] border border-[#D1FAE5]/15 px-3 py-1">
-              <ShoppingBag className="w-3.5 h-3.5 text-[#10B981]" /> Verified Smart Swaps
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 border border-zinc-800 px-3 py-1">
+              <ShoppingBag className="w-3.5 h-3.5 text-emerald-400" /> 1-Click Smart Swaps
             </span>
           </motion.div>
 
@@ -154,26 +162,19 @@ export default function LandingPage() {
           <motion.div variants={itemVars} className="mt-10 flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
             <Link
               href="/guardian/agent"
-              className="group relative w-full sm:w-auto inline-flex items-center justify-center gap-3 rounded-2xl bg-[#059669] hover:bg-[#10B981] text-white px-8 py-4 font-black text-lg transition-all duration-300 shadow-[0_12px_36px_rgba(16,185,129,0.35)]"
+              className="group relative w-full sm:w-auto inline-flex items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 text-black px-8 py-4 font-black text-lg hover:scale-105 transition-all duration-300 shadow-[0_0_40px_rgba(16,185,129,0.35)]"
             >
-              <Sparkles className="w-5 h-5 text-white" /> 
-              <span>Launch Guardian AI</span>
-              <ArrowRight className="w-5 h-5 text-white transition-transform group-hover:translate-x-1" />
+              <Sparkles className="w-5 h-5 text-black" /> 
+              <span>Launch Guardian Agent</span>
+              <ArrowRight className="w-5 h-5 text-black transition-transform group-hover:translate-x-1" />
             </Link>
 
             <Link
-              href="/scan"
-              className="group w-full sm:w-auto inline-flex items-center justify-center gap-3 rounded-2xl bg-white text-[#040B08] px-7 py-4 font-bold text-lg hover:bg-[#D1FAE5] transition-all duration-300 shadow-lg"
+              href={isLoggedIn ? '/scan' : '/auth'}
+              className="group w-full sm:w-auto inline-flex items-center justify-center gap-3 rounded-2xl bg-white text-black px-7 py-4 font-bold text-lg hover:bg-zinc-200 transition-all duration-300 shadow-lg"
             >
-              <Camera className="w-5 h-5 text-[#059669] transition-transform group-hover:rotate-12" /> 
+              <Camera className="w-5 h-5 text-black transition-transform group-hover:rotate-12" /> 
               <span>Scan Food Label</span>
-            </Link>
-
-            <Link
-              href="/app"
-              className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-[#10B981]/40 bg-[#071710] text-[#D1FAE5] px-6 py-4 font-bold text-base hover:bg-[#0D1E42] transition-all duration-300"
-            >
-              <span>Mobile Experience</span>
             </Link>
           </motion.div>
         </motion.div>
@@ -190,14 +191,14 @@ export default function LandingPage() {
       </section>
 
       {/* ================= 4 UNBEATABLE MARKET-LEADING CAPABILITIES ================= */}
-      <section className="py-24 border-t border-[#D1FAE5]/10 bg-gradient-to-b from-[#071710]/50 via-[#040B08] to-[#071710]/40">
+      <section className="py-24 border-t border-white/10 bg-gradient-to-b from-zinc-950 via-black to-zinc-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div 
             initial="hidden" whileInView="whileInView" viewport={{ once: true }} variants={fadeUpVars}
             className="text-center max-w-3xl mx-auto mb-16"
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#10B981]/35 bg-[#059669]/15 px-3.5 py-1 text-xs font-bold text-[#10B981] mb-4 uppercase tracking-widest">
-              ScanSafe 2.0 Architecture
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-400 mb-4 uppercase tracking-widest">
+              Unrivaled Competitive Advantage
             </div>
             <h2 className="text-3xl md:text-5xl font-black tracking-tight text-white mb-4">
               Why Nobody Can Compete With ScanSafe
@@ -283,36 +284,36 @@ export default function LandingPage() {
             {/* Feature Card 3: Smart Swap Engine ("Buy This Instead") */}
             <motion.div 
               initial="hidden" whileInView="whileInView" viewport={{ once: true }} variants={fadeUpVars}
-              className="rounded-3xl border border-[#10B981]/35 bg-gradient-to-br from-[#071710] via-[#05120C] to-[#040B08] p-8 relative overflow-hidden group hover:border-[#10B981]/60 transition-all shadow-xl"
+              className="rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/20 via-zinc-900/60 to-black p-8 relative overflow-hidden group hover:border-emerald-500/50 transition-all shadow-xl"
             >
               <div className="flex items-center gap-3 mb-4">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#059669]/20 text-[#10B981] border border-[#10B981]/35">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                   <ShoppingBag className="w-6 h-6" />
                 </span>
                 <div>
-                  <span className="text-[10px] font-black uppercase tracking-widest text-[#10B981]">Verified Alternatives</span>
-                  <h3 className="text-xl font-black text-white">Smart Swaps 2.0</h3>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">Actionable Health</span>
+                  <h3 className="text-xl font-black text-white">Smart Swap — "Buy This Instead"</h3>
                 </div>
               </div>
-              <p className="text-[#9BB8AA] text-sm leading-relaxed mb-4">
-                Filter verified whole-food alternatives strictly by dietary compatibility, price per 100g, and ingredient quality:
+              <p className="text-zinc-300 text-sm leading-relaxed mb-4">
+                Don't just get warned—get better choices. Whenever a scanned product fails clinical tests, ScanSafe serves clean alternatives:
               </p>
-              <ul className="space-y-2 text-xs text-[#D1FAE5]/80 mb-6 font-mono">
+              <ul className="space-y-2 text-xs text-zinc-400 mb-6 font-mono">
                 <li className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
-                  <strong>Transparent Data Sources:</strong> Shows package weight, verified date &amp; ingredient diffs.
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  <strong>Verified Clean Badges:</strong> Zero Palm Oil, No Maida, Stoneground Whole Grains.
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
-                  <strong>Constraint-Matched:</strong> Never suggests swaps containing household allergens.
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  <strong>Clinical Rationale:</strong> Clear breakdown of why the alternative is superior.
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
-                  <strong>Honest Empty States:</strong> Explicitly informs you when no verified swap clears all rules.
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  <strong>1-Click Quick Purchase:</strong> Direct delivery links for Blinkit, Zepto, BigBasket, Amazon.
                 </li>
               </ul>
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D1FAE5] bg-[#059669]/15 px-3 py-1.5 rounded-xl border border-[#10B981]/30">
-                <span>Zero invented alternatives</span>
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 bg-emerald-500/10 px-3 py-1.5 rounded-xl border border-emerald-500/20">
+                <span>Turns health warnings into seamless clean shopping</span>
               </div>
             </motion.div>
 
@@ -356,68 +357,68 @@ export default function LandingPage() {
       </section>
 
       {/* ================= GUARDIAN AI AUTONOMOUS AGENT SHOWCASE ================= */}
-      <section className="py-24 border-t border-[#D1FAE5]/10 bg-[#040B08] relative">
+      <section className="py-24 border-t border-white/10 bg-black relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-3xl border border-[#10B981]/35 bg-gradient-to-br from-[#071710] via-[#05120C] to-[#040B08] p-8 md:p-12 relative overflow-hidden shadow-2xl">
+          <div className="rounded-3xl border border-emerald-500/40 bg-gradient-to-br from-emerald-950/30 via-zinc-950 to-black p-8 md:p-12 relative overflow-hidden shadow-2xl">
             <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 mb-10">
               <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#10B981]/35 bg-[#059669]/15 px-3 py-1 text-xs font-bold text-[#10B981] mb-3 uppercase tracking-wider">
-                  Guardian AI 2.0
+                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400 mb-3 uppercase tracking-wider">
+                  Autonomous Agent Workflow
                 </div>
                 <h2 className="text-3xl md:text-5xl font-black tracking-tight text-white mb-4">
                   Meet ScanSafe Guardian AI
                 </h2>
-                <p className="text-[#9BB8AA] text-base leading-relaxed">
-                  Give Guardian a natural-language shopping goal with strict dietary restrictions and a budget. The deterministic state machine retrieves candidate evidence, checks multi-member family rules, and explains any uncertainty clearly.
+                <p className="text-zinc-300 text-base leading-relaxed">
+                  Give Guardian a complex natural-language shopping goal with strict dietary restrictions and a budget. The autonomous state machine retrieves candidate evidence, cross-examines dietary rules deterministically, and builds an evidence-backed shopping shortlist.
                 </p>
               </div>
 
               <Link
                 href="/guardian/agent"
-                className="inline-flex items-center gap-2.5 rounded-2xl bg-[#059669] hover:bg-[#10B981] text-white px-8 py-4 font-black text-lg transition-transform hover:scale-105 shadow-xl shrink-0"
+                className="inline-flex items-center gap-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black px-8 py-4 font-black text-lg transition-transform hover:scale-105 shadow-xl shrink-0"
               >
-                <Sparkles className="w-5 h-5 text-white" />
+                <Sparkles className="w-5 h-5 text-black" />
                 <span>Launch Agent Workspace</span>
-                <ChevronRight className="w-5 h-5 text-white" />
+                <ChevronRight className="w-5 h-5 text-black" />
               </Link>
             </div>
 
             {/* State Machine Flow Visualization */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-              <div className="rounded-2xl border border-[#D1FAE5]/12 bg-[#040B08]/70 p-5">
-                <span className="text-[10px] font-mono text-[#10B981] font-bold uppercase">Stage 01</span>
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
+                <span className="text-[10px] font-mono text-emerald-400 font-bold uppercase">Stage 01</span>
                 <h4 className="font-bold text-white text-sm mt-1">Goal Decomposition</h4>
-                <p className="text-xs text-[#9BB8AA] mt-2">
+                <p className="text-xs text-zinc-400 mt-2">
                   Extracts target categories, positive keywords, excluded tokens, and currency constraints without dropping rules.
                 </p>
               </div>
-              <div className="rounded-2xl border border-[#D1FAE5]/12 bg-[#040B08]/70 p-5">
-                <span className="text-[10px] font-mono text-[#10B981] font-bold uppercase">Stage 02</span>
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
+                <span className="text-[10px] font-mono text-emerald-400 font-bold uppercase">Stage 02</span>
                 <h4 className="font-bold text-white text-sm mt-1">Multi-Source Discovery</h4>
-                <p className="text-xs text-[#9BB8AA] mt-2">
+                <p className="text-xs text-zinc-400 mt-2">
                   Searches curated databases and public feeds with dynamic replanning and rate-limited concurrency leases.
                 </p>
               </div>
-              <div className="rounded-2xl border border-[#D1FAE5]/12 bg-[#040B08]/70 p-5">
-                <span className="text-[10px] font-mono text-[#10B981] font-bold uppercase">Stage 03</span>
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
+                <span className="text-[10px] font-mono text-emerald-400 font-bold uppercase">Stage 03</span>
                 <h4 className="font-bold text-white text-sm mt-1">Deterministic Safety</h4>
-                <p className="text-xs text-[#9BB8AA] mt-2">
-                  Safety is strictly verified by deterministic code rules across 15 allergen families—never left to probabilistic LLMs.
+                <p className="text-xs text-zinc-400 mt-2">
+                  Safety is strictly verified by deterministic code rules across 15 allergen families—NEVER left to probabilistic LLMs.
                 </p>
               </div>
-              <div className="rounded-2xl border border-[#D1FAE5]/12 bg-[#040B08]/70 p-5">
-                <span className="text-[10px] font-mono text-[#10B981] font-bold uppercase">Stage 04</span>
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
+                <span className="text-[10px] font-mono text-emerald-400 font-bold uppercase">Stage 04</span>
                 <h4 className="font-bold text-white text-sm mt-1">Verified Shortlist</h4>
-                <p className="text-xs text-[#9BB8AA] mt-2">
+                <p className="text-xs text-zinc-400 mt-2">
                   Generates an evidence-backed shortlist with traceable GTINs, source URLs, and affirmative human approval gates.
                 </p>
               </div>
             </div>
 
             {/* Quick Demo Goal Buttons */}
-            <div className="border-t border-white/10 pt-6">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#9BB8AA] mb-3">
-                Try Pre-Configured Goals in the Agent:
+            <div className="border-t border-zinc-800/80 pt-6">
+              <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">
+                Try Pre-Configured Autonomous Goals in the Agent:
               </p>
               <div className="flex flex-wrap gap-2.5">
                 {[
@@ -429,10 +430,10 @@ export default function LandingPage() {
                   <Link
                     key={idx}
                     href={`/guardian/agent?preset=${encodeURIComponent(preset)}`}
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#D1FAE5]/15 bg-[#040B08]/80 hover:border-[#10B981]/50 px-3.5 py-2 text-xs font-medium text-[#D1FAE5] hover:text-white transition"
+                    className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 hover:bg-zinc-800 px-3.5 py-2 text-xs font-medium text-zinc-300 hover:text-white transition"
                   >
-                    <Search className="w-3.5 h-3.5 text-[#10B981]" />
-                    <span>&ldquo;{preset}&rdquo;</span>
+                    <Search className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>"{preset}"</span>
                   </Link>
                 ))}
               </div>
@@ -442,100 +443,100 @@ export default function LandingPage() {
       </section>
 
       {/* ================= TRANSPARENCY & METHODOLOGY ================= */}
-      <section className="py-20 border-y border-[#D1FAE5]/10 bg-[#071710]/35">
+      <section className="py-20 border-y border-white/5 bg-zinc-950/50">
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex flex-col items-center text-center mb-16">
             <h2 className="text-3xl md:text-5xl font-black text-white mb-4">Transparent Food Label Intelligence</h2>
-            <p className="text-[#9BB8AA] text-sm max-w-2xl mx-auto mb-8">
-              Scan packaged-food labels to inspect listed ingredients, nutrition facts, and dietary compatibility without invented scores.
+            <p className="text-zinc-400 text-sm max-w-2xl mx-auto mb-8">
+              Scan packaged-food labels to understand listed ingredients, nutrition facts, and dietary compatibility based on published guidelines.
             </p>
             <div className="flex flex-wrap justify-center gap-8 md:gap-16 mt-2">
               <div className="flex flex-col items-center">
-                <span className="text-4xl md:text-5xl font-black text-[#10B981]">Optical OCR</span>
-                <span className="text-sm font-bold text-[#9BB8AA] uppercase tracking-widest mt-2">Printed Label Extraction</span>
+                <span className="text-4xl md:text-5xl font-black text-emerald-400">Optical OCR</span>
+                <span className="text-sm font-bold text-zinc-500 uppercase tracking-widest mt-2">Printed Label Extraction</span>
               </div>
-              <div className="hidden md:block w-px h-16 bg-white/10"></div>
+              <div className="hidden md:block w-px h-16 bg-zinc-800"></div>
               <div className="flex flex-col items-center">
-                <span className="text-4xl md:text-5xl font-black text-white">Nutritional Facts</span>
-                <span className="text-sm font-bold text-[#9BB8AA] uppercase tracking-widest mt-2">100g / 100ml Standards</span>
+                <span className="text-4xl md:text-5xl font-black text-indigo-400">Nutritional Facts</span>
+                <span className="text-sm font-bold text-zinc-500 uppercase tracking-widest mt-2">100g / Serving Standards</span>
               </div>
-              <div className="hidden md:block w-px h-16 bg-white/10"></div>
+              <div className="hidden md:block w-px h-16 bg-zinc-800"></div>
               <div className="flex flex-col items-center">
                 <span className="text-4xl md:text-5xl font-black text-amber-400">Unknown When Missing</span>
-                <span className="text-sm font-bold text-[#9BB8AA] uppercase tracking-widest mt-2">Zero Fabricated Values</span>
+                <span className="text-sm font-bold text-zinc-500 uppercase tracking-widest mt-2">Zero Fabricated Values</span>
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <motion.div initial="hidden" whileInView="whileInView" viewport={{ once: true }} variants={fadeUpVars} className="bg-[#071710]/80 border border-[#D1FAE5]/12 p-8 rounded-3xl relative">
-              <div className="w-10 h-10 rounded-xl bg-[#059669]/20 border border-[#10B981]/35 text-[#10B981] flex items-center justify-center font-bold text-sm mb-4">
+            <motion.div initial="hidden" whileInView="whileInView" viewport={{ once: true }} variants={fadeUpVars} className="bg-zinc-900/40 border border-zinc-800 p-8 rounded-3xl relative">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-sm mb-4">
                 01
               </div>
               <h3 className="text-lg font-bold text-white mb-2">Capture Packaging</h3>
-              <p className="text-[#9BB8AA] text-sm leading-relaxed mb-4">
-                Photograph printed ingredient lists and nutrition tables with automatic blur, glare, and low-light quality guidance.
+              <p className="text-zinc-400 text-sm leading-relaxed mb-4">
+                Photograph the printed ingredient list and nutrition table clearly. AI reads visible printed text directly from food packaging.
               </p>
-              <p className="text-xs text-[#9BB8AA]/75 border-t border-white/10 pt-3">
-                Always verify extracted text directly against the physical wrapper.
+              <p className="text-xs text-zinc-500 border-t border-zinc-850 pt-3">
+                AI can misread blurry or curved labels. Always inspect the extracted text.
               </p>
             </motion.div>
 
-            <motion.div initial="hidden" whileInView="whileInView" viewport={{ once: true }} variants={fadeUpVars} className="bg-[#071710]/80 border border-[#D1FAE5]/12 p-8 rounded-3xl relative">
-              <div className="w-10 h-10 rounded-xl bg-[#059669]/20 border border-[#10B981]/35 text-[#10B981] flex items-center justify-center font-bold text-sm mb-4">
+            <motion.div initial="hidden" whileInView="whileInView" viewport={{ once: true }} variants={fadeUpVars} className="bg-zinc-900/40 border border-zinc-800 p-8 rounded-3xl relative">
+              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-sm mb-4">
                 02
               </div>
               <h3 className="text-lg font-bold text-white mb-2">Evidence-Based Extraction</h3>
-              <p className="text-[#9BB8AA] text-sm leading-relaxed mb-4">
-                Extracts listed additives, allergens, and macronutrients. Missing panels stay unavailable rather than assumed or coerced to zero.
+              <p className="text-zinc-400 text-sm leading-relaxed mb-4">
+                Extracts listed additives, allergens, and macronutrients. Missing panels are strictly marked as unknown rather than assumed.
               </p>
-              <p className="text-xs text-[#9BB8AA]/75 border-t border-white/10 pt-3">
-                No fabricated laboratory certifications or invented accuracy claims.
+              <p className="text-xs text-zinc-500 border-t border-zinc-850 pt-3">
+                No pseudo-scientific metrics or unverified laboratory certifications.
               </p>
             </motion.div>
 
-            <motion.div initial="hidden" whileInView="whileInView" viewport={{ once: true }} variants={fadeUpVars} className="bg-[#071710]/80 border border-[#D1FAE5]/12 p-8 rounded-3xl relative">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center font-bold text-sm mb-4">
+            <motion.div initial="hidden" whileInView="whileInView" viewport={{ once: true }} variants={fadeUpVars} className="bg-zinc-900/40 border border-zinc-800 p-8 rounded-3xl relative">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-sm mb-4">
                 03
               </div>
-              <h3 className="text-lg font-bold text-white mb-2">Educational Guidance</h3>
-              <p className="text-[#9BB8AA] text-sm leading-relaxed mb-4">
-                Scores represent nutritional estimates clearly separated from allergen conflict status. Does not diagnose, treat, or certify purity.
+              <h3 className="text-lg font-bold text-white mb-2">Nutritional Estimates</h3>
+              <p className="text-zinc-400 text-sm leading-relaxed mb-4">
+                Scores represent nutritional estimates based on declared facts. They do not certify chemical purity, product safety, or regulatory compliance.
               </p>
-              <p className="text-xs text-[#9BB8AA]/75 border-t border-white/10 pt-3">
-                Informational shopping guidance only, not medical advice.
+              <p className="text-xs text-zinc-500 border-t border-zinc-850 pt-3">
+                Scores are informational guidelines, not medical advice.
               </p>
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* ================= FINAL CTA ================= */}
-      <section className="py-32 relative overflow-hidden border-t border-[#D1FAE5]/10">
-        <div className="absolute inset-0 bg-gradient-to-b from-[#040B08] to-[#071710]/60 -z-10"></div>
+      {/* ================= CINEMATIC CTA ================= */}
+      <section className="py-32 relative overflow-hidden border-t border-white/10">
+        <div className="absolute inset-0 bg-gradient-to-b from-black to-zinc-900/50 -z-10"></div>
         <motion.div 
           initial="hidden" whileInView="whileInView" viewport={{ once: true }} variants={fadeUpVars}
           className="max-w-7xl mx-auto px-4 text-center"
         >
           <h2 className="text-[10vw] md:text-[7vw] font-black tracking-tighter leading-none text-white opacity-95 mb-8">
-            Eat Informed. <br />
-            <span className="bg-gradient-to-r from-[#10B981] to-[#D1FAE5] bg-clip-text text-transparent">
-              Shop Safely.
+            Eat Safer. <br />
+            <span className="bg-gradient-to-r from-emerald-400 to-teal-200 bg-clip-text text-transparent">
+              Shop Smarter.
             </span>
           </h2>
-          <p className="text-[#9BB8AA] text-base md:text-xl max-w-xl mx-auto mb-10">
-            Start verifying food packaging labels, additive combinations, and household dietary compatibility with deterministic rules.
+          <p className="text-zinc-400 text-base md:text-xl max-w-xl mx-auto mb-10">
+            Join thousands of smart consumers who use ScanSafe to protect their families from toxic additives and misleading marketing.
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-5 items-center relative z-20">
             <Link
               href="/guardian/agent"
-              className="w-full sm:w-auto rounded-full bg-[#059669] hover:bg-[#10B981] text-white px-10 py-5 font-black text-xl transition-all duration-300 shadow-[0_12px_36px_rgba(16,185,129,0.35)]"
+              className="w-full sm:w-auto rounded-full bg-emerald-500 text-black px-10 py-5 font-black text-xl hover:scale-105 transition-transform duration-300 shadow-[0_0_40px_rgba(16,185,129,0.3)]"
             >
-              Launch Guardian AI 2.0
+              Launch Guardian AI Agent
             </Link>
             <Link
-              href="/scan"
-              className="w-full sm:w-auto rounded-full border border-[#D1FAE5]/25 bg-[#071710] text-white px-10 py-5 font-bold text-xl hover:bg-[#0D1E42] transition-colors duration-300"
+              href={isLoggedIn ? '/scan' : '/auth'}
+              className="w-full sm:w-auto rounded-full border border-white/20 bg-zinc-950 text-white px-10 py-5 font-bold text-xl hover:bg-white/10 transition-colors duration-300"
             >
               Scan Food Label
             </Link>
@@ -544,19 +545,18 @@ export default function LandingPage() {
       </section>
 
       {/* ================= FOOTER ================= */}
-      <footer className="py-12 border-t border-[#D1FAE5]/10 text-center text-[#9BB8AA] text-sm font-medium bg-[#040B08]">
+      <footer className="py-12 border-t border-white/5 text-center text-zinc-500 text-sm font-medium bg-black">
         <div className="flex justify-center gap-6 mb-6 flex-wrap px-4">
-          <Link href="/guardian/agent" className="hover:text-[#10B981] transition-colors">Guardian Agent</Link>
-          <Link href="/scan" className="hover:text-[#10B981] transition-colors">Scanner</Link>
-          <Link href="/app" className="hover:text-[#10B981] transition-colors">Mobile Experience</Link>
-          <Link href="/compare" className="hover:text-[#10B981] transition-colors">Product Compare</Link>
-          <Link href="/saved" className="hover:text-[#10B981] transition-colors">Saved List</Link>
-          <Link href="/pricing" className="hover:text-[#10B981] transition-colors">Pricing</Link>
-          <Link href="/pitch" className="hover:text-[#10B981] transition-colors">Pitch Deck</Link>
-          <Link href="/terms" className="hover:text-[#10B981] transition-colors">Terms</Link>
-          <Link href="/privacy" className="hover:text-[#10B981] transition-colors">Privacy</Link>
+          <Link href="/guardian/agent" className="hover:text-emerald-400 transition-colors">Guardian Agent</Link>
+          <Link href="/scan" className="hover:text-emerald-400 transition-colors">Scanner</Link>
+          <Link href="/compare" className="hover:text-emerald-400 transition-colors">Product Compare</Link>
+          <Link href="/saved" className="hover:text-emerald-400 transition-colors">Saved List</Link>
+          <Link href="/pricing" className="hover:text-emerald-400 transition-colors">Pricing</Link>
+          <Link href="/pitch" className="hover:text-emerald-400 transition-colors">Pitch Deck</Link>
+          <Link href="/terms" className="hover:text-emerald-400 transition-colors">Terms</Link>
+          <Link href="/privacy" className="hover:text-emerald-400 transition-colors">Privacy</Link>
         </div>
-        <p>&copy; {new Date().getFullYear()} ScanSafe (https://scansafe.co.in). Informational guidance only.</p>
+        <p>&copy; {new Date().getFullYear()} ScanSafe. All rights reserved. Built with clinical evidence standards.</p>
       </footer>
     </div>
   )

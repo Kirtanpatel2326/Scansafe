@@ -627,10 +627,10 @@ export default function ChampionshipDemoPage() {
   return (
     <div
       dir={arabic ? 'rtl' : 'ltr'}
-      className={`min-h-screen bg-[#040B08] text-white selection:bg-emerald-500/30 ${presentationMode ? 'text-[15.5px]' : ''}`}
+      className={`min-h-screen bg-black text-white selection:bg-emerald-500/30 ${presentationMode ? 'text-[15.5px]' : ''}`}
     >
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-emerald-950/60 bg-[#040B08]/90 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-emerald-950/60 bg-black/90 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 min-h-16 py-2 flex items-center justify-between gap-2 sm:gap-3 flex-wrap">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             {!presentationMode && (
@@ -644,10 +644,10 @@ export default function ChampionshipDemoPage() {
             )}
             <div className="leading-tight min-w-0">
               <div className="font-black tracking-wide text-sm sm:text-base whitespace-nowrap">
-                SCAN<span className="text-[#10B981]">SAFE</span>{' '}
+                SCAN<span className="text-emerald-400">SAFE</span>{' '}
                 <span className="text-xs font-bold text-emerald-400/85">v{APP_VERSION}</span>
               </div>
-              <p className="text-[9.5px] sm:text-[10px] tracking-[0.14em] uppercase text-[#9BB8AA] truncate">
+              <p className="text-[9.5px] sm:text-[10px] tracking-[0.14em] uppercase text-zinc-400 truncate">
                 {arabic ? 'بطولة دبي — النسخة النهائية' : 'Dubai Championship — Final Edition'}
               </p>
             </div>
@@ -659,8 +659,8 @@ export default function ChampionshipDemoPage() {
               onClick={() => setPresentationMode((p) => !p)}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                 presentationMode
-                  ? 'border-[#10B981] bg-[#059669] text-white'
-                  : 'border-emerald-900/60 bg-[#071710] text-emerald-100 hover:border-emerald-500/60'
+                  ? 'border-emerald-500 bg-emerald-500 text-white'
+                  : 'border-emerald-900/60 bg-zinc-950 text-emerald-100 hover:border-emerald-500/60'
               }`}
             >
               <Monitor className="w-3.5 h-3.5" />
@@ -671,15 +671,15 @@ export default function ChampionshipDemoPage() {
             <button
               type="button"
               onClick={() => setArabic((a) => !a)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-800/60 bg-[#071710] px-3 py-1.5 text-xs font-bold text-emerald-100 hover:border-emerald-500/60 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-800/60 bg-zinc-950 px-3 py-1.5 text-xs font-bold text-emerald-100 hover:border-emerald-500/60 transition cursor-pointer"
             >
-              <Globe className="w-3.5 h-3.5 text-[#10B981]" />
+              <Globe className="w-3.5 h-3.5 text-emerald-400" />
               {arabic ? 'English' : 'العربية (RTL)'}
             </button>
             <button
               type="button"
               onClick={resetAll}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/60 px-3 py-1.5 text-xs font-semibold text-[#9BB8AA] hover:text-white transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/60 px-3 py-1.5 text-xs font-semibold text-zinc-400 hover:text-white transition cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               {arabic ? 'إعادة ضبط العرض' : 'Reset Demo'}
@@ -690,9 +690,9 @@ export default function ChampionshipDemoPage() {
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
         {/* Hero */}
-        <section className="rounded-3xl border border-emerald-900/50 bg-[#071710] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <section className="rounded-3xl border border-emerald-900/50 bg-zinc-950 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#34D399]">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
               <Sparkles className="w-3.5 h-3.5" />
               {arabic
                 ? 'بيانات تجريبية اصطناعية معلنة بوضوح · محرك حتمي حقيقي'
@@ -703,7 +703,7 @@ export default function ChampionshipDemoPage() {
                 ? `وكيل ScanSafe Guardian ${APP_VERSION} — إثبات بطولة دبي`
                 : `ScanSafe Guardian AI ${APP_VERSION} — Dubai Championship Proof`}
             </h1>
-            <p className="text-sm text-[#9BB8AA] leading-relaxed">
+            <p className="text-sm text-zinc-400 leading-relaxed">
               {arabic
                 ? 'يعمل كل سيناريو مباشرة عبر المحرك الرسمي (evaluateDeterministicSafety + optimizeSmartBasket) بدون أي نتائج ثابتة مسبقًا أو تحويل عملات صامت. لا يتطلب تسجيل دخول.'
                 : 'Public judge sandbox executing ScanSafe’s real deterministic verifier and Smart Basket optimizer — zero login required, zero hardcoded shortlists, zero silent currency relabeling.'}
@@ -712,7 +712,7 @@ export default function ChampionshipDemoPage() {
               <button
                 type="button"
                 onClick={startDemo}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#040B08] px-4 py-2 text-xs font-black transition cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black px-4 py-2 text-xs font-black transition cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 {arabic ? 'ابدأ العرض التفاعلي' : 'Start Demo'}
@@ -720,23 +720,23 @@ export default function ChampionshipDemoPage() {
               <button
                 type="button"
                 onClick={() => setScenario('real_scan')}
-                className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-[#0A2016] hover:border-[#10B981] text-emerald-100 px-4 py-2 text-xs font-bold transition cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-zinc-900 hover:border-emerald-500 text-emerald-100 px-4 py-2 text-xs font-bold transition cursor-pointer"
               >
-                <Camera className="w-3.5 h-3.5 text-[#10B981]" />
+                <Camera className="w-3.5 h-3.5 text-emerald-400" />
                 {arabic ? 'فحص منتج حقيقي' : 'Try Real Product Check'}
               </button>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3 shrink-0 text-center">
-            <div className="rounded-2xl border border-emerald-900/50 bg-[#0A2016] px-4 py-3">
-              <p className="text-xl font-black text-[#10B981]">v{APP_VERSION}</p>
-              <p className="text-[10px] uppercase tracking-wider text-[#9BB8AA]">
+            <div className="rounded-2xl border border-emerald-900/50 bg-zinc-900 px-4 py-3">
+              <p className="text-xl font-black text-emerald-400">v{APP_VERSION}</p>
+              <p className="text-[10px] uppercase tracking-wider text-zinc-400">
                 {arabic ? 'المحرك' : 'Release'}
               </p>
             </div>
-            <div className="rounded-2xl border border-emerald-900/50 bg-[#0A2016] px-4 py-3">
-              <p className="text-xl font-black text-[#34D399]">AED</p>
-              <p className="text-[10px] uppercase tracking-wider text-[#9BB8AA]">
+            <div className="rounded-2xl border border-emerald-900/50 bg-zinc-900 px-4 py-3">
+              <p className="text-xl font-black text-emerald-300">AED</p>
+              <p className="text-[10px] uppercase tracking-wider text-zinc-400">
                 {arabic ? 'وحدات صغرى' : 'Minor Units'}
               </p>
             </div>
@@ -785,15 +785,15 @@ export default function ChampionshipDemoPage() {
                 onClick={() => setScenario(key)}
                 className={`text-start rounded-2xl border p-4 transition cursor-pointer ${
                   active
-                    ? 'border-[#10B981] bg-[#0A2016] shadow-[0_0_0_1px_rgba(16,185,129,0.25)]'
-                    : 'border-emerald-950/70 bg-[#071710] hover:border-emerald-800/70'
+                    ? 'border-emerald-500 bg-zinc-900 shadow-[0_0_0_1px_rgba(16,185,129,0.25)]'
+                    : 'border-emerald-950/70 bg-zinc-950 hover:border-emerald-800/70'
                 }`}
               >
                 <div className="flex items-center gap-2 mb-1.5">
-                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#10B981]' : 'text-[#9BB8AA]'}`} />
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-emerald-400' : 'text-zinc-400'}`} />
                   <span className="font-bold text-sm">{title}</span>
                 </div>
-                <p className="text-xs text-[#9BB8AA]">{desc}</p>
+                <p className="text-xs text-zinc-400">{desc}</p>
               </button>
             )
           })}
@@ -802,13 +802,13 @@ export default function ChampionshipDemoPage() {
         {/* ==================== SCENARIO A ==================== */}
         {scenario === 'dubai_chocolate' && (
           <section className="space-y-6">
-            <div className="rounded-3xl border border-emerald-900/50 bg-[#071710] p-5 sm:p-6 space-y-5">
+            <div className="rounded-3xl border border-emerald-900/50 bg-zinc-950 p-5 sm:p-6 space-y-5">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-lg font-extrabold">
                     {arabic ? 'إعدادات تحدي شوكولاتة دبي' : 'Live Budget, Operator & Restriction Controls'}
                   </h2>
-                  <p className="text-xs text-[#9BB8AA]">
+                  <p className="text-xs text-zinc-400">
                     {arabic
                       ? 'قارن بين "أقل من AED 21" (صارم <) و"حتى AED 21" (شامل ≤) لإثبات الدقة بالوحدات الصغرى.'
                       : 'Compare strict "Under AED 21" (<) vs inclusive "Up to AED 21" (≤) and watch the shortlist recompute live.'}
@@ -822,8 +822,8 @@ export default function ChampionshipDemoPage() {
                       onClick={() => setChocBudget(b, 'lte')}
                       className={`rounded-xl px-3.5 py-2 text-xs font-black border transition cursor-pointer ${
                         chocBudget === b && chocOperator === 'lte'
-                          ? 'bg-[#10B981] border-[#10B981] text-[#040B08]'
-                          : 'border-emerald-800/70 bg-[#0A2016] text-emerald-100 hover:border-emerald-500/60'
+                          ? 'bg-emerald-500 border-emerald-500 text-black'
+                          : 'border-emerald-800/70 bg-zinc-900 text-emerald-100 hover:border-emerald-500/60'
                       }`}
                     >
                       {arabic ? `حتى AED ${b}` : `Up to AED ${b}`}
@@ -834,8 +834,8 @@ export default function ChampionshipDemoPage() {
                     onClick={() => setChocBudget(21, 'lt')}
                     className={`rounded-xl px-3 py-2 text-xs font-black border transition cursor-pointer ${
                       chocBudget === 21 && chocOperator === 'lt'
-                        ? 'bg-[#10B981] border-[#10B981] text-[#040B08]'
-                        : 'border-emerald-800/70 bg-[#0A2016] text-emerald-100 hover:border-emerald-500/60'
+                        ? 'bg-emerald-500 border-emerald-500 text-black'
+                        : 'border-emerald-800/70 bg-zinc-900 text-emerald-100 hover:border-emerald-500/60'
                     }`}
                   >
                     {arabic ? 'أقل من AED 21' : 'Under AED 21'}
@@ -845,8 +845,8 @@ export default function ChampionshipDemoPage() {
                     onClick={() => setChocBudget(21, 'lte')}
                     className={`rounded-xl px-3 py-2 text-xs font-black border transition cursor-pointer ${
                       chocBudget === 21 && chocOperator === 'lte'
-                        ? 'bg-[#10B981] border-[#10B981] text-[#040B08]'
-                        : 'border-emerald-800/70 bg-[#0A2016] text-emerald-100 hover:border-emerald-500/60'
+                        ? 'bg-emerald-500 border-emerald-500 text-black'
+                        : 'border-emerald-800/70 bg-zinc-900 text-emerald-100 hover:border-emerald-500/60'
                     }`}
                   >
                     {arabic ? 'حتى AED 21' : 'Up to AED 21'}
@@ -858,13 +858,13 @@ export default function ChampionshipDemoPage() {
                     value={chocBudget}
                     onChange={(e) => setChocBudget(Math.max(1, Number(e.target.value) || 1))}
                     aria-label={arabic ? 'الميزانية بالدرهم الإماراتي' : 'Budget in AED'}
-                    className="w-20 rounded-xl border border-emerald-800/70 bg-[#040B08] px-3 py-2 text-xs font-bold text-white"
+                    className="w-20 rounded-xl border border-emerald-800/70 bg-black px-3 py-2 text-xs font-bold text-white"
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-[#9BB8AA] font-semibold">
+                <span className="text-xs text-zinc-400 font-semibold">
                   {arabic ? 'القيود الإلزامية:' : 'Mandatory restrictions:'}
                 </span>
                 {(['egg', 'peanut', 'milk', 'halal'] as Constraint[]).map((c) => {
@@ -876,8 +876,8 @@ export default function ChampionshipDemoPage() {
                       onClick={() => toggleChocConstraint(c)}
                       className={`rounded-full px-3 py-1 text-xs font-bold border cursor-pointer ${
                         on
-                          ? 'bg-[#059669] border-[#10B981] text-white'
-                          : 'border-emerald-900 text-[#9BB8AA]'
+                          ? 'bg-emerald-500 border-emerald-500 text-white'
+                          : 'border-emerald-900 text-zinc-400'
                       }`}
                     >
                       {arabic ? RULE_LABELS[c]?.ar || c : RULE_LABELS[c]?.en || c}
@@ -934,7 +934,7 @@ export default function ChampionshipDemoPage() {
                   key={item.id}
                   className={`rounded-2xl border p-4 space-y-2.5 ${
                     finalStatus === 'candidate'
-                      ? 'border-emerald-500/40 bg-[#0A2016]'
+                      ? 'border-emerald-500/40 bg-zinc-900'
                       : finalStatus === 'excluded'
                       ? 'border-red-500/35 bg-red-950/20'
                       : 'border-amber-500/35 bg-amber-950/20'
@@ -942,7 +942,7 @@ export default function ChampionshipDemoPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#9BB8AA]">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                         ID {item.id} ·{' '}
                         {item.price !== undefined
                           ? `${item.currency} ${item.price}`
@@ -955,7 +955,7 @@ export default function ChampionshipDemoPage() {
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase border ${
                         finalStatus === 'candidate'
-                          ? 'bg-emerald-500/15 text-[#34D399] border-emerald-500/40'
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                           : finalStatus === 'excluded'
                           ? 'bg-red-500/15 text-red-300 border-red-500/40'
                           : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
@@ -971,7 +971,7 @@ export default function ChampionshipDemoPage() {
                       {arabic ? STATUS_AR[finalStatus] || finalStatus : finalStatus.replace('_', ' ')}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#9BB8AA]">
+                  <p className="text-[11px] text-zinc-400">
                     {arabic ? 'فحص الميزانية:' : 'Budget check:'}{' '}
                     <strong className="text-white">{safety.budgetStatus}</strong> ·{' '}
                     {arabic ? 'فحص الحساسية:' : 'Allergen check:'}{' '}
@@ -1003,10 +1003,10 @@ export default function ChampionshipDemoPage() {
             </div>
 
             {/* User-Approved Demo Action */}
-            <div className="rounded-2xl border border-emerald-800/60 bg-[#071710] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-xs text-[#9BB8AA] space-y-1">
+            <div className="rounded-2xl border border-emerald-800/60 bg-zinc-950 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-zinc-400 space-y-1">
                 {approvalIsActive && activeApproval ? (
-                  <span className="text-[#34D399] font-bold inline-flex items-center gap-1.5">
+                  <span className="text-emerald-300 font-bold inline-flex items-center gap-1.5">
                     <ClipboardCheck className="w-4 h-4 shrink-0" />
                     {arabic
                       ? `معتمد ومخزّن محليًا (${activeApproval.approvalId}) للقائمة [${activeApproval.snapshot.shortlist.join(', ')}] ${chocOperator === 'lt' ? 'أقل من' : 'حتى'} AED ${activeApproval.snapshot.budget} (${activeApproval.snapshotHash.slice(0, 12)}).`
@@ -1032,7 +1032,7 @@ export default function ChampionshipDemoPage() {
                   </span>
                 )}
                 {approvalHistory.length > 0 && (
-                  <p className="text-[11px] text-[#9BB8AA]/80">
+                  <p className="text-[11px] text-zinc-400/80">
                     {arabic
                       ? `سجل الموافقات غير القابل للتعديل: ${approvalHistory.length} (الأحدث: ${approvalHistory[0].approvalId}).`
                       : `Immutable approval history: ${approvalHistory.length} record(s) (latest: ${approvalHistory[0].approvalId}).`}
@@ -1055,7 +1055,7 @@ export default function ChampionshipDemoPage() {
                   setLifecycleState('locally_staged')
                   setApprovalHistory((prev) => [rec, ...prev])
                 }}
-                className="rounded-xl bg-[#10B981] hover:bg-[#34D399] disabled:opacity-40 disabled:cursor-not-allowed text-[#040B08] px-4 py-2 text-xs font-black transition cursor-pointer shrink-0"
+                className="rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-black px-4 py-2 text-xs font-black transition cursor-pointer shrink-0"
               >
                 {arabic
                   ? chocEval.shortlist.length === 0
@@ -1076,13 +1076,13 @@ export default function ChampionshipDemoPage() {
 
         {/* ==================== SCENARIO C ==================== */}
         {scenario === 'missing_evidence' && (
-          <section className="rounded-3xl border border-emerald-900/50 bg-[#071710] p-6 space-y-5">
+          <section className="rounded-3xl border border-emerald-900/50 bg-zinc-950 p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-extrabold">
                   {arabic ? 'تحدي نقص الأدلة — الذكاء الاصطناعي المسؤول' : 'Missing Evidence Challenge — Fail-Closed Responsible AI'}
                 </h2>
-                <p className="text-xs text-[#9BB8AA]">
+                <p className="text-xs text-zinc-400">
                   {arabic
                     ? 'فحص قيود سوامينارايان + الفول السوداني بميزانية حتى AED 25.'
                     : 'Checking Swaminarayan + Peanut restrictions with a budget up to AED 25.'}
@@ -1091,7 +1091,7 @@ export default function ChampionshipDemoPage() {
               <button
                 type="button"
                 onClick={() => setMissingEvidenceResolved((v) => !v)}
-                className="rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#040B08] px-4 py-2 text-xs font-black cursor-pointer"
+                className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black px-4 py-2 text-xs font-black cursor-pointer"
               >
                 {arabic
                   ? missingEvidenceResolved
@@ -1106,26 +1106,26 @@ export default function ChampionshipDemoPage() {
             <div
               className={`rounded-2xl border p-5 space-y-3 ${
                 missingEval.status === 'candidate'
-                  ? 'border-emerald-500/40 bg-[#0A2016]'
+                  ? 'border-emerald-500/40 bg-zinc-900'
                   : 'border-amber-500/40 bg-amber-950/20'
               }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-base font-black">{missingScenarioProduct.name}</p>
-                  <p className="text-xs text-[#9BB8AA]">{missingScenarioProduct.evidenceSource}</p>
+                  <p className="text-xs text-zinc-400">{missingScenarioProduct.evidenceSource}</p>
                 </div>
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-black uppercase border ${
                     missingEval.status === 'candidate'
-                      ? 'bg-emerald-500/15 text-[#34D399] border-emerald-500/40'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                       : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
                   }`}
                 >
                   {arabic ? STATUS_AR[missingEval.status] || missingEval.status : missingEval.status.replace('_', ' ')}
                 </span>
               </div>
-              <p className="text-xs text-[#9BB8AA]">
+              <p className="text-xs text-zinc-400">
                 {arabic ? 'فحص الحساسية:' : 'Allergen status:'}{' '}
                 <strong className="text-white">{missingEval.allergenStatus}</strong> ·{' '}
                 {arabic ? 'فحص الميزانية:' : 'Budget status:'}{' '}
@@ -1145,13 +1145,13 @@ export default function ChampionshipDemoPage() {
         {/* ==================== SCENARIO D: EXPLICIT TOP-N SEPARATION ==================== */}
         {scenario === 'replanning' && (
           <section className="space-y-6">
-            <div className="rounded-3xl border border-emerald-900/50 bg-[#071710] p-5 sm:p-6 space-y-4">
+            <div className="rounded-3xl border border-emerald-900/50 bg-zinc-950 p-5 sm:p-6 space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-extrabold">
                     {arabic ? 'إعادة التخطيط الذاتي وفصل أفضل 3 توصيات' : 'Scenario D — Post-Verification Autonomous Replanning'}
                   </h2>
-                  <p className="text-xs text-[#9BB8AA]">
+                  <p className="text-xs text-zinc-400">
                     {arabic ? (
                       <>الهدف: العثور على <strong>{replanTargetQty}</strong> شوكولاتة بدون بيض أو فول سوداني حتى <strong>AED {replanBudget}</strong>. أعاد المصدر 1 عدد 4 منتجات، واجتاز <strong>{replanResult.pass1Candidates.length}</strong> فقط التحقق.</>
                     ) : (
@@ -1167,7 +1167,7 @@ export default function ChampionshipDemoPage() {
                       onClick={() => setReplanBudget(b)}
                       className={`rounded-xl px-3 py-1.5 text-xs font-black border cursor-pointer ${
                         replanBudget === b
-                          ? 'bg-[#10B981] border-[#10B981] text-[#040B08]'
+                          ? 'bg-emerald-500 border-emerald-500 text-black'
                           : 'border-emerald-800/60 text-emerald-100'
                       }`}
                     >
@@ -1179,8 +1179,8 @@ export default function ChampionshipDemoPage() {
                     onClick={() => setReplanTriggered((v) => !v)}
                     className={`rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer ${
                       replanTriggered
-                        ? 'bg-[#059669] border-[#10B981] text-white'
-                        : 'border-emerald-900 text-[#9BB8AA]'
+                        ? 'bg-emerald-500 border-emerald-500 text-white'
+                        : 'border-emerald-900 text-zinc-400'
                     }`}
                   >
                     {arabic
@@ -1195,15 +1195,15 @@ export default function ChampionshipDemoPage() {
               </div>
 
               {/* Accurate Candidate Summary Strip */}
-              <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 text-xs sm:text-sm font-bold text-[#D1FAE5]">
+              <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 text-xs sm:text-sm font-bold text-emerald-200">
                 {arabic
                   ? `${replanResult.rankedEligible.length} مرشح(ين) مؤهلين · ${replanResult.finalRecommended.length} موصى بها · ${replanResult.additionalAlternatives.length} بديل(بدائل) إضافية`
                   : `${replanResult.rankedEligible.length} eligible candidates found · ${replanResult.finalRecommended.length} recommended · ${replanResult.additionalAlternatives.length} additional alternative${replanResult.additionalAlternatives.length === 1 ? '' : 's'}`}
               </div>
 
               {/* Truthful Execution Activity Timeline */}
-              <div className="rounded-2xl border border-emerald-900/50 bg-[#040B08] p-4 space-y-2 text-xs">
-                <p className="font-bold text-[#34D399] uppercase tracking-wider text-[10px]">
+              <div className="rounded-2xl border border-emerald-900/50 bg-black p-4 space-y-2 text-xs">
+                <p className="font-bold text-emerald-300 uppercase tracking-wider text-[10px]">
                   {arabic ? 'الجدول الزمني الفعلي للتنفيذ' : 'Actual Execution Timeline'}
                 </p>
                 <p>
@@ -1251,25 +1251,25 @@ export default function ChampionshipDemoPage() {
 
               {/* 1. Final Recommended Shortlist (Top N) */}
               <div className="space-y-2.5">
-                <h3 className="text-sm font-extrabold text-[#34D399]">
+                <h3 className="text-sm font-extrabold text-emerald-300">
                   {arabic
                     ? `التوصيات النهائية المختارة (${replanResult.finalRecommended.length})`
                     : `Final Recommended Shortlist (${replanResult.finalRecommended.length})`}
                 </h3>
                 {replanResult.finalRecommended.length === 0 ? (
-                  <p className="text-xs text-[#9BB8AA]">
+                  <p className="text-xs text-zinc-400">
                     {arabic ? 'لا توجد توصيات مؤهلة ضمن الميزانية الحالية.' : 'No eligible candidates qualified under this budget.'}
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     {replanResult.finalRecommended.map(({ item, eval: ev }, rankIdx) => (
-                      <div key={item.id} className="rounded-2xl border border-emerald-500/50 bg-[#0A2016] p-4 space-y-1.5">
-                        <div className="flex justify-between gap-2 text-[10px] font-black uppercase text-[#34D399]">
+                      <div key={item.id} className="rounded-2xl border border-emerald-500/50 bg-zinc-900 p-4 space-y-1.5">
+                        <div className="flex justify-between gap-2 text-[10px] font-black uppercase text-emerald-300">
                           <span>#{rankIdx + 1} · {item.id} · AED {item.price}</span>
                           <span>{arabic ? 'موصى به' : 'RECOMMENDED'}</span>
                         </div>
                         <p className="text-sm font-bold">{item.name}</p>
-                        <p className="text-[11px] text-[#9BB8AA]">
+                        <p className="text-[11px] text-zinc-400">
                           {arabic ? `الترتيب حسب أقل سعر ضمن المؤهلين: ${ev.reasons[0]}` : `Ranked by lowest verified price: ${ev.reasons[0]}`}
                         </p>
                       </div>
@@ -1288,13 +1288,13 @@ export default function ChampionshipDemoPage() {
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                     {replanResult.additionalAlternatives.map(({ item, eval: ev }) => (
-                      <div key={item.id} className="rounded-2xl border border-emerald-800/70 bg-[#071710] p-4 space-y-1.5">
+                      <div key={item.id} className="rounded-2xl border border-emerald-800/70 bg-zinc-950 p-4 space-y-1.5">
                         <div className="flex justify-between gap-2 text-[10px] font-bold uppercase text-emerald-300">
                           <span>{item.id} · AED {item.price}</span>
                           <span>{arabic ? 'بديل إضافي' : 'ALTERNATIVE'}</span>
                         </div>
                         <p className="text-sm font-bold">{item.name}</p>
-                        <p className="text-[11px] text-[#9BB8AA]">{ev.reasons[0]}</p>
+                        <p className="text-[11px] text-zinc-400">{ev.reasons[0]}</p>
                       </div>
                     ))}
                   </div>
@@ -1352,13 +1352,13 @@ export default function ChampionshipDemoPage() {
 
         {/* ==================== SCENARIO E: REAL PRODUCT SCAN ==================== */}
         {scenario === 'real_scan' && (
-          <section className="rounded-3xl border border-emerald-900/50 bg-[#071710] p-6 space-y-5">
+          <section className="rounded-3xl border border-emerald-900/50 bg-zinc-950 p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-extrabold">
                   {arabic ? 'فحص منتج حقيقي — OCR أو إدخال يدوي' : 'Scenario E — Real Product Label Verification'}
                 </h2>
-                <p className="text-xs text-[#9BB8AA]">
+                <p className="text-xs text-zinc-400">
                   {arabic
                     ? 'ارفع صورة ملصق حقيقي (يتطلب تسجيل الدخول لـ OCR السحابي) أو الصق المكونات للتحقق الحتمي الفوري.'
                     : 'Upload a real package photo (calls /api/analyze when signed in) or paste label ingredients verbatim for instant deterministic verification — zero fabricated results.'}
@@ -1368,7 +1368,7 @@ export default function ChampionshipDemoPage() {
                 <button
                   type="button"
                   onClick={clearScenarioEProduct}
-                  className="rounded-xl border border-emerald-800/70 bg-[#0A2016] hover:border-emerald-500/60 text-emerald-100 px-3 py-2 text-xs font-bold cursor-pointer"
+                  className="rounded-xl border border-emerald-800/70 bg-zinc-900 hover:border-emerald-500/60 text-emerald-100 px-3 py-2 text-xs font-bold cursor-pointer"
                 >
                   {arabic ? 'مسح المنتج' : 'Clear Product'}
                 </button>
@@ -1376,7 +1376,7 @@ export default function ChampionshipDemoPage() {
                   type="button"
                   disabled={scanBusy}
                   onClick={() => fileRef.current?.click()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#10B981] hover:bg-[#34D399] disabled:opacity-50 text-[#040B08] px-4 py-2 text-xs font-black cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black px-4 py-2 text-xs font-black cursor-pointer shrink-0"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   {arabic ? 'رفع صورة ملصق' : 'Upload Label Photo'}
@@ -1390,7 +1390,7 @@ export default function ChampionshipDemoPage() {
                 className={`rounded-xl border p-3 text-xs ${
                   scanState.errorMessage
                     ? 'border-amber-500/40 bg-amber-950/25 text-amber-200'
-                    : 'border-emerald-800/70 bg-[#0A2016] text-emerald-100'
+                    : 'border-emerald-800/70 bg-zinc-900 text-emerald-100'
                 }`}
               >
                 {scanState.errorMessage || scanState.statusMessage}
@@ -1398,8 +1398,8 @@ export default function ChampionshipDemoPage() {
             )}
 
             {/* User-level shopping budget & currency (preserved across product scans) */}
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-900/50 bg-[#040B08] p-3 text-xs">
-              <span className="font-bold text-[#9BB8AA]">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-900/50 bg-black p-3 text-xs">
+              <span className="font-bold text-zinc-400">
                 {arabic ? 'ميزانية التسوق:' : 'Shopping budget:'}
               </span>
               <input
@@ -1408,20 +1408,20 @@ export default function ChampionshipDemoPage() {
                 value={scanBudget}
                 onChange={(e) => setScanBudget(e.target.value)}
                 aria-label={arabic ? 'ميزانية التسوق' : 'Shopping budget'}
-                className="w-20 rounded-lg border border-emerald-900/60 bg-[#071710] px-2.5 py-1 text-xs font-bold text-white"
+                className="w-20 rounded-lg border border-emerald-900/60 bg-zinc-950 px-2.5 py-1 text-xs font-bold text-white"
               />
               <select
                 value={scanShoppingCurrency}
                 onChange={(e) => setScanShoppingCurrency(e.target.value as Currency)}
                 aria-label={arabic ? 'عملة الميزانية' : 'Shopping budget currency'}
-                className="rounded-lg border border-emerald-900/60 bg-[#071710] px-2.5 py-1 text-xs font-bold text-white"
+                className="rounded-lg border border-emerald-900/60 bg-zinc-950 px-2.5 py-1 text-xs font-bold text-white"
               >
                 <option value="AED">AED</option>
                 <option value="USD">USD</option>
                 <option value="GBP">GBP</option>
                 <option value="INR">INR</option>
               </select>
-              <span className="text-[11px] text-[#9BB8AA]">
+              <span className="text-[11px] text-zinc-400">
                 {arabic
                   ? 'رفع صورة جديدة يمسح سعر المنتج السابق فورًا لمنع تداخل الأسعار.'
                   : 'Uploading a new product immediately clears previous price, currency, brand, ingredients & preview.'}
@@ -1436,7 +1436,7 @@ export default function ChampionshipDemoPage() {
                   alt="Uploaded label preview"
                   className="h-14 w-14 rounded-lg object-cover border border-emerald-800/70"
                 />
-                <span className="text-[11px] text-[#9BB8AA]">
+                <span className="text-[11px] text-zinc-400">
                   {arabic ? 'معاينة الصورة الحالية' : `Active scan ID: ${scanState.requestId}`}
                 </span>
               </div>
@@ -1447,7 +1447,7 @@ export default function ChampionshipDemoPage() {
                 value={scanState.name}
                 onChange={(e) => setScanState((curr) => ({ ...curr, name: e.target.value, verificationStatus: 'manual' }))}
                 placeholder={arabic ? 'اسم المنتج' : 'Product name'}
-                className="sm:col-span-2 rounded-xl border border-emerald-900/60 bg-[#040B08] px-3 py-2 text-xs text-white"
+                className="sm:col-span-2 rounded-xl border border-emerald-900/60 bg-black px-3 py-2 text-xs text-white"
               />
               <input
                 type="number"
@@ -1462,7 +1462,7 @@ export default function ChampionshipDemoPage() {
                   }))
                 }}
                 placeholder={arabic ? 'سعر المنتج (إن وجد)' : 'Product price (optional)'}
-                className="rounded-xl border border-emerald-900/60 bg-[#040B08] px-3 py-2 text-xs text-white"
+                className="rounded-xl border border-emerald-900/60 bg-black px-3 py-2 text-xs text-white"
               />
               <select
                 value={scanState.priceCurrency ?? ''}
@@ -1474,7 +1474,7 @@ export default function ChampionshipDemoPage() {
                   }))
                 }
                 aria-label={arabic ? 'عملة سعر المنتج' : 'Product price currency'}
-                className="rounded-xl border border-emerald-900/60 bg-[#040B08] px-3 py-2 text-xs text-white"
+                className="rounded-xl border border-emerald-900/60 bg-black px-3 py-2 text-xs text-white"
               >
                 <option value="">{arabic ? 'العملة غير مؤكدة' : 'Currency unverified'}</option>
                 <option value="AED">AED</option>
@@ -1489,14 +1489,14 @@ export default function ChampionshipDemoPage() {
               value={scanState.ingredients}
               onChange={(e) => setScanState((curr) => ({ ...curr, ingredients: e.target.value, verificationStatus: 'manual' }))}
               placeholder={arabic ? 'الصق قائمة المكونات كما هي مطبوعة على العبوة...' : 'Paste ingredients verbatim from the package label...'}
-              className="w-full rounded-xl border border-emerald-900/60 bg-[#040B08] px-3 py-2 text-xs text-white"
+              className="w-full rounded-xl border border-emerald-900/60 bg-black px-3 py-2 text-xs text-white"
             />
             <textarea
               rows={2}
               value={scanState.allergenStatement}
               onChange={(e) => setScanState((curr) => ({ ...curr, allergenStatement: e.target.value, verificationStatus: 'manual' }))}
               placeholder={arabic ? 'بيان الحساسية (مثل: قد يحتوي على فول سوداني)' : 'Allergen / advisory statement (e.g. Contains milk. May contain peanuts.)'}
-              className="w-full rounded-xl border border-emerald-900/60 bg-[#040B08] px-3 py-2 text-xs text-white"
+              className="w-full rounded-xl border border-emerald-900/60 bg-black px-3 py-2 text-xs text-white"
             />
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1510,14 +1510,14 @@ export default function ChampionshipDemoPage() {
                       setScanConstraints((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]))
                     }
                     className={`rounded-full px-3 py-1 text-xs font-bold border cursor-pointer ${
-                      on ? 'bg-[#059669] border-[#10B981] text-white' : 'border-emerald-900 text-[#9BB8AA]'
+                      on ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-emerald-900 text-zinc-400'
                     }`}
                   >
                     {arabic ? RULE_LABELS[c]?.ar || c : RULE_LABELS[c]?.en || c}
                   </button>
                 )
               })}
-              <label className="inline-flex items-center gap-1.5 text-[#9BB8AA] ms-auto cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-zinc-400 ms-auto cursor-pointer">
                 <input
                   type="checkbox"
                   checked={scanState.labelComplete}
@@ -1531,7 +1531,7 @@ export default function ChampionshipDemoPage() {
               <div
                 className={`rounded-2xl border p-4 space-y-2 ${
                   realScanEval.status === 'candidate'
-                    ? 'border-emerald-500/40 bg-[#0A2016]'
+                    ? 'border-emerald-500/40 bg-zinc-900'
                     : realScanEval.status === 'excluded'
                     ? 'border-red-500/35 bg-red-950/20'
                     : 'border-amber-500/35 bg-amber-950/20'
@@ -1543,7 +1543,7 @@ export default function ChampionshipDemoPage() {
                     {arabic ? STATUS_AR[realScanEval.status] || realScanEval.status : realScanEval.status.replace('_', ' ')}
                   </span>
                 </div>
-                <p className="text-xs text-[#9BB8AA]">
+                <p className="text-xs text-zinc-400">
                   {arabic ? 'الميزانية:' : 'Budget:'} <strong className="text-white">{realScanEval.budgetStatus}</strong> ·{' '}
                   {arabic ? 'الحساسية:' : 'Allergen:'} <strong className="text-white">{realScanEval.allergenStatus}</strong>
                 </p>
@@ -1557,7 +1557,7 @@ export default function ChampionshipDemoPage() {
           </section>
         )}
 
-        <footer className="text-center text-xs text-[#9BB8AA] pt-4 border-t border-emerald-950/60">
+        <footer className="text-center text-xs text-zinc-400 pt-4 border-t border-emerald-950/60">
           {arabic
             ? `ScanSafe Guardian AI ${APP_VERSION} · بيانات العرض معلنة بوضوح · افحص العبوة الفعلية دائمًا قبل الاستهلاك.`
             : `ScanSafe Guardian AI ${APP_VERSION} · Synthetic demo fixtures labeled clearly · Always inspect physical packaging before consuming.`}

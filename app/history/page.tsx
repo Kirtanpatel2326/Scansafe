@@ -204,7 +204,7 @@ export default function HistoryPage() {
   const getSafetyBadge = (level: string) => {
     switch (level) {
       case 'safe':
-        return <span className="inline-flex items-center gap-1 rounded bg-[#059669]/15 text-[#10B981] border border-emerald-500/20 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5"><ShieldCheck className="w-3 h-3" /> Safe</span>
+        return <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5"><ShieldCheck className="w-3 h-3" /> Safe</span>
       case 'moderate':
         return <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5"><Shield className="w-3 h-3" /> Caution</span>
       case 'danger':
@@ -217,14 +217,14 @@ export default function HistoryPage() {
   if (loading && scans.length === 0) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center">
-        <RefreshCw className="w-8 h-8 text-[#10B981] animate-spin" />
+        <RefreshCw className="w-8 h-8 text-emerald-400 animate-spin" />
         <span className="text-zinc-500 text-sm mt-3">Loading your scan archives...</span>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-black text-white selection:bg-[#059669] selection:text-white">
+    <div className="min-h-screen bg-black text-white selection:bg-emerald-500 selection:text-black">
       <Header />
 
       <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -261,7 +261,7 @@ export default function HistoryPage() {
                 {/* Winner Card */}
                 <div className="bg-zinc-950 border border-zinc-900 rounded-3xl p-6 md:p-8">
                   <div className="mb-4">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[#10B981] bg-[#059669]/15 px-3 py-1 rounded-full border border-emerald-500/20">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
                       🏆 WINNER VERDICT: {selectedScan.result_json.winner === 'tie' ? 'TIE' : `PRODUCT ${selectedScan.result_json.winner}`}
                     </span>
                     <h3 className="text-xl md:text-2xl font-black text-white mt-3">
@@ -284,10 +284,10 @@ export default function HistoryPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Product A Card */}
                   <div className={`bg-zinc-950 border rounded-3xl p-6 relative overflow-hidden transition ${
-                    selectedScan.result_json.winner === 'A' ? 'border-[#10B981]/35' : 'border-zinc-900'
+                    selectedScan.result_json.winner === 'A' ? 'border-emerald-500/30' : 'border-zinc-900'
                   }`}>
                     {selectedScan.result_json.winner === 'A' && (
-                      <div className="absolute top-4 right-4 bg-[#059669] text-white text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded">
+                      <div className="absolute top-4 right-4 bg-emerald-500 text-black text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded">
                         Winner 🏆
                       </div>
                     )}
@@ -298,7 +298,7 @@ export default function HistoryPage() {
                     <div className="flex items-center gap-4 mb-4">
                       <div className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center border font-black ${
                         selectedScan.result_json.product_a.safety_level === 'safe'
-                          ? 'bg-[#059669]/15 text-[#10B981] border-emerald-500/20'
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                           : selectedScan.result_json.product_a.safety_level === 'moderate'
                           ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                           : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
@@ -310,7 +310,7 @@ export default function HistoryPage() {
                         <span className="text-[9px] font-black uppercase tracking-wider block text-zinc-500 mb-1">Safety Level</span>
                         <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase border ${
                           selectedScan.result_json.product_a.safety_level === 'safe'
-                            ? 'bg-[#059669]/15 text-[#10B981] border-emerald-500/20'
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                             : selectedScan.result_json.product_a.safety_level === 'moderate'
                             ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                             : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
@@ -334,10 +334,10 @@ export default function HistoryPage() {
 
                   {/* Product B Card */}
                   <div className={`bg-zinc-950 border rounded-3xl p-6 relative overflow-hidden transition ${
-                    selectedScan.result_json.winner === 'B' ? 'border-[#10B981]/35' : 'border-zinc-900'
+                    selectedScan.result_json.winner === 'B' ? 'border-emerald-500/30' : 'border-zinc-900'
                   }`}>
                     {selectedScan.result_json.winner === 'B' && (
-                      <div className="absolute top-4 right-4 bg-[#059669] text-white text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded">
+                      <div className="absolute top-4 right-4 bg-emerald-500 text-black text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded">
                         Winner 🏆
                       </div>
                     )}
@@ -348,7 +348,7 @@ export default function HistoryPage() {
                     <div className="flex items-center gap-4 mb-4">
                       <div className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center border font-black ${
                         selectedScan.result_json.product_b.safety_level === 'safe'
-                          ? 'bg-[#059669]/15 text-[#10B981] border-emerald-500/20'
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                           : selectedScan.result_json.product_b.safety_level === 'moderate'
                           ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                           : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
@@ -360,7 +360,7 @@ export default function HistoryPage() {
                         <span className="text-[9px] font-black uppercase tracking-wider block text-zinc-500 mb-1">Safety Level</span>
                         <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase border ${
                           selectedScan.result_json.product_b.safety_level === 'safe'
-                            ? 'bg-[#059669]/15 text-[#10B981] border-emerald-500/20'
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                             : selectedScan.result_json.product_b.safety_level === 'moderate'
                             ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                             : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
@@ -411,11 +411,11 @@ export default function HistoryPage() {
                 {/* Bilingual verdicts */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="bg-zinc-950 border border-zinc-900 rounded-3xl p-6">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-[#10B981] mb-2">English Verdict</p>
+                    <p className="text-[10px] font-black uppercase tracking-wider text-emerald-400 mb-2">English Verdict</p>
                     <p className="text-xs text-zinc-300 leading-relaxed select-text">{selectedScan.result_json.verdict_english}</p>
                   </div>
                   <div className="bg-zinc-950 border border-zinc-900 rounded-3xl p-6">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-[#10B981] mb-2">Hindi Verdict (हिंदी निष्कर्ष)</p>
+                    <p className="text-[10px] font-black uppercase tracking-wider text-emerald-400 mb-2">Hindi Verdict (हिंदी निष्कर्ष)</p>
                     <p className="text-xs text-zinc-300 leading-relaxed select-text">{selectedScan.result_json.verdict_hindi}</p>
                   </div>
                 </div>
@@ -442,7 +442,7 @@ export default function HistoryPage() {
             <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between mb-8 pb-6 border-b border-zinc-900">
               <div>
                 <h1 className="text-3xl font-black text-white flex items-center gap-2">
-                  Scan History <History className="w-6 h-6 text-[#10B981]" />
+                  Scan History <History className="w-6 h-6 text-emerald-400" />
                 </h1>
                 <p className="text-zinc-400 text-sm mt-1">
                   Re-examine all processed food products from your shopper history.
@@ -495,7 +495,7 @@ export default function HistoryPage() {
                 </p>
                 <button
                   onClick={() => router.push('/scan')}
-                  className="rounded-full bg-[#059669] text-white px-6 py-2.5 font-bold hover:bg-[#10B981] transition"
+                  className="rounded-full bg-emerald-500 text-black px-6 py-2.5 font-bold hover:bg-emerald-400 transition"
                 >
                   Scan a Product
                 </button>
@@ -526,7 +526,7 @@ export default function HistoryPage() {
                         onClick={() => setFilterSafety(level)}
                         className={`text-xs font-semibold px-3 py-1.5 rounded-lg border uppercase tracking-wider transition ${
                           filterSafety === level
-                            ? 'bg-[#059669]/15 border-[#10B981]/35 text-[#10B981] font-bold'
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 font-bold'
                             : 'bg-zinc-900 border-zinc-850 text-zinc-400 hover:text-white hover:border-zinc-700'
                         }`}
                       >
@@ -567,7 +567,7 @@ export default function HistoryPage() {
                           {/* Score Badge */}
                           <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-black text-sm ${
                             scan.health_score >= 70
-                              ? 'bg-[#059669]/15 text-[#10B981] border border-emerald-500/15'
+                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/15'
                               : scan.health_score >= 40
                               ? 'bg-amber-500/10 text-amber-400 border border-amber-500/15'
                               : 'bg-rose-500/10 text-rose-400 border border-rose-500/15'
@@ -585,7 +585,7 @@ export default function HistoryPage() {
                                 <>
                                   <div className="w-[3px] h-[3px] rounded-full bg-zinc-800" />
                                   {scan.barcode.startsWith('COMPARE:') ? (
-                                    <span className="bg-[#059669]/15 text-[#10B981] border border-emerald-500/20 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">Comparison Scan</span>
+                                    <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">Comparison Scan</span>
                                   ) : (
                                     <span>Barcode: {scan.barcode}</span>
                                   )}

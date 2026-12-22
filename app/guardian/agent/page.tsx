@@ -665,7 +665,7 @@ export default function GuardianAgentPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-[#040B08] text-zinc-100 selection:bg-[#059669] selection:text-white overflow-x-clip">
+    <div className="relative min-h-screen bg-black text-zinc-100 selection:bg-emerald-500 selection:text-white overflow-x-clip">
       {/* Tech dot-grid backdrop & ambient floating orbs */}
       <div
         aria-hidden="true"
@@ -679,7 +679,7 @@ export default function GuardianAgentPage() {
         aria-hidden="true"
         animate={{ scale: [1, 1.08, 1], opacity: [0.16, 0.24, 0.16] }}
         transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
-        className="pointer-events-none fixed -top-36 -left-32 h-[420px] w-[420px] rounded-full bg-[#059669]/25 blur-[130px]"
+        className="pointer-events-none fixed -top-36 -left-32 h-[420px] w-[420px] rounded-full bg-emerald-500/20 blur-[130px]"
       />
       <motion.div
         aria-hidden="true"
@@ -697,7 +697,7 @@ export default function GuardianAgentPage() {
           <div className="flex items-center justify-between flex-wrap gap-4">
             <Link
               href="/guardian"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#10B981] hover:text-[#D1FAE5] transition"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition"
             >
               ← Back to Guardian Evidence Auditor
             </Link>
@@ -706,13 +706,13 @@ export default function GuardianAgentPage() {
                 <>
                   <Link
                     href="/championship"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-[#34D399] hover:bg-emerald-500/20 transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20 transition"
                   >
                     Dubai Demo
                   </Link>
                   <Link
                     href="/auth"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-black text-black hover:bg-[#10B981] transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-black text-black hover:bg-emerald-500 transition"
                   >
                     Sign In for Cloud AI
                   </Link>
@@ -726,7 +726,7 @@ export default function GuardianAgentPage() {
                 }}
                 className="inline-flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white border border-zinc-800 bg-[#0B0D10]/85 rounded-xl px-3.5 py-1.5 transition cursor-pointer"
               >
-                <History className="w-3.5 h-3.5 text-[#10B981]" />
+                <History className="w-3.5 h-3.5 text-emerald-400" />
                 {showHistory ? 'Hide History' : `Task History (${historyTasks.length})`}
               </button>
             </div>
@@ -738,8 +738,8 @@ export default function GuardianAgentPage() {
               <div className="relative z-10">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#059669]/15 px-3 py-1 text-[11px] font-bold text-[#D1FAE5] border border-[#10B981]/35">
-                      <Bot className="w-3.5 h-3.5 text-[#10B981]" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300 border border-emerald-500/30">
+                      <Bot className="w-3.5 h-3.5 text-emerald-400" />
                       ScanSafe Guardian AI · v{APP_VERSION}
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 border border-amber-500/30">
@@ -765,7 +765,7 @@ export default function GuardianAgentPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-5 border-t border-white/10">
                   <div className="rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5">
                     <div className="text-[10px] font-mono uppercase text-zinc-500">Active Rules</div>
-                    <div className="text-base font-black text-[#10B981] mt-0.5">{constraints.length} Selected</div>
+                    <div className="text-base font-black text-emerald-400 mt-0.5">{constraints.length} Selected</div>
                   </div>
                   <div className="rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5">
                     <div className="text-[10px] font-mono uppercase text-zinc-500">Catalog Feeds</div>
@@ -790,7 +790,7 @@ export default function GuardianAgentPage() {
                 {/* What Guardian Agent Does & Why Users Upgrade */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
                   <div className="rounded-2xl border border-white/10 bg-black/45 p-4">
-                    <div className="flex items-center gap-2 text-[#10B981] text-xs font-bold mb-1.5">
+                    <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
                       <Search className="w-4 h-4" /> 1. Multi-Product Discovery
                     </div>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
@@ -798,7 +798,7 @@ export default function GuardianAgentPage() {
                     </p>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-black/45 p-4">
-                    <div className="flex items-center gap-2 text-[#10B981] text-xs font-bold mb-1.5">
+                    <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
                       <Ban className="w-4 h-4" /> 2. Cultural &amp; Allergen Firewall
                     </div>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
@@ -806,7 +806,7 @@ export default function GuardianAgentPage() {
                     </p>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-black/45 p-4">
-                    <div className="flex items-center gap-2 text-[#10B981] text-xs font-bold mb-1.5">
+                    <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold mb-1.5">
                       <ShieldCheck className="w-4 h-4" /> 3. Verified Shortlists &amp; Buy Links
                     </div>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
@@ -826,8 +826,8 @@ export default function GuardianAgentPage() {
             onClick={() => setActiveWorkspaceTab('agent')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold border transition cursor-pointer ${
               activeWorkspaceTab === 'agent'
-                ? 'bg-[#10B981] border-[#10B981] text-[#040B08]'
-                : 'bg-[#071710] border-emerald-900/60 text-emerald-100 hover:border-emerald-500/50'
+                ? 'bg-emerald-500 border-emerald-500 text-black'
+                : 'bg-zinc-900/80 border-emerald-900/60 text-emerald-100 hover:border-emerald-500/50'
             }`}
           >
             <Bot className="w-4 h-4" />
@@ -838,8 +838,8 @@ export default function GuardianAgentPage() {
             onClick={() => setActiveWorkspaceTab('basket')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold border transition cursor-pointer ${
               activeWorkspaceTab === 'basket'
-                ? 'bg-[#10B981] border-[#10B981] text-[#040B08]'
-                : 'bg-[#071710] border-emerald-900/60 text-emerald-100 hover:border-emerald-500/50'
+                ? 'bg-emerald-500 border-emerald-500 text-black'
+                : 'bg-zinc-900/80 border-emerald-900/60 text-emerald-100 hover:border-emerald-500/50'
             }`}
           >
             <ShoppingBag className="w-4 h-4" />
@@ -856,7 +856,7 @@ export default function GuardianAgentPage() {
           <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-zinc-200 flex items-center gap-2">
-                <History className="w-4 h-4 text-[#10B981]" />
+                <History className="w-4 h-4 text-emerald-400" />
                 Persistent Agent Vault (Supabase RLS)
               </h2>
               {historyLoading && <span className="text-xs text-zinc-500">Loading...</span>}
@@ -875,7 +875,7 @@ export default function GuardianAgentPage() {
                         {new Date(t.created_at).toLocaleString()} • {t.shortlist?.length || 0} candidate(s)
                       </p>
                     </div>
-                    <span className="text-[#10B981] font-mono text-[11px] bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-900/40">
+                    <span className="text-emerald-400 font-mono text-[11px] bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-900/40">
                       ID: {t.run_id.slice(0, 8)}
                     </span>
                   </div>
@@ -891,7 +891,7 @@ export default function GuardianAgentPage() {
         <section className="rounded-3xl p-[1px] bg-gradient-to-b from-white/15 to-zinc-900/90 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
           <div className="rounded-[23px] bg-[#080B0F]/95 p-6 sm:p-7 backdrop-blur-xl space-y-5">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#059669]/20 border border-[#10B981]/35 text-xs font-black text-[#10B981]">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-black text-emerald-400">
                 1
               </span>
               <h2 className="text-lg font-bold text-white">Define Research Objective</h2>
@@ -905,7 +905,7 @@ export default function GuardianAgentPage() {
                 aria-label="Natural Language Goal"
                 rows={2}
                 maxLength={500}
-                className="w-full rounded-xl border border-white/10 bg-black/70 p-3.5 text-sm text-zinc-100 placeholder-zinc-500 focus:border-[#10B981] focus:outline-none transition"
+                className="w-full rounded-xl border border-white/10 bg-black/70 p-3.5 text-sm text-zinc-100 placeholder-zinc-500 focus:border-emerald-500 focus:outline-none transition"
                 value={goal}
                 onChange={e => setGoal(e.target.value)}
                 placeholder="e.g. Find peanut-free oat breakfast options under 300 INR"
@@ -932,7 +932,7 @@ export default function GuardianAgentPage() {
                         setConstraints(['swaminarayan'])
                       }
                     }}
-                    className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-1.5 text-[11px] text-zinc-300 hover:text-white hover:border-[#10B981]/45 transition cursor-pointer"
+                    className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-1.5 text-[11px] text-zinc-300 hover:text-white hover:border-emerald-500/40 transition cursor-pointer"
                   >
                     {preset.slice(0, 38)}...
                   </button>
@@ -955,7 +955,7 @@ export default function GuardianAgentPage() {
                       onClick={() => toggleConstraint(c.id)}
                       className={`rounded-xl px-3.5 py-2 text-xs font-bold transition border cursor-pointer ${
                         active
-                          ? 'bg-[#059669]/20 text-emerald-200 border-[#10B981] shadow-[0_0_18px_rgba(16,185,129,0.2)]'
+                          ? 'bg-emerald-500/15 text-emerald-200 border-emerald-500 shadow-[0_0_18px_rgba(16,185,129,0.2)]'
                           : 'bg-black/60 text-zinc-400 border-white/10 hover:border-white/25 hover:text-zinc-200'
                       }`}
                     >
@@ -977,7 +977,7 @@ export default function GuardianAgentPage() {
                   type="number"
                   min="1"
                   aria-label="Budget Ceiling"
-                  className="w-full rounded-xl border border-white/10 bg-black/70 p-3 text-sm text-zinc-100 focus:border-[#10B981] focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-black/70 p-3 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none"
                   value={budget}
                   onChange={e => setBudget(e.target.value)}
                 />
@@ -988,7 +988,7 @@ export default function GuardianAgentPage() {
                 </label>
                 <select
                   aria-label="Currency"
-                  className="w-full rounded-xl border border-white/10 bg-black/70 p-3 text-sm text-zinc-100 focus:border-[#10B981] focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-black/70 p-3 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none"
                   value={currency}
                   onChange={e => setCurrency(e.target.value as typeof currency)}
                 >
@@ -1006,7 +1006,7 @@ export default function GuardianAgentPage() {
         <section className="rounded-3xl p-[1px] bg-gradient-to-b from-white/15 to-zinc-900/90 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
           <div className="rounded-[23px] bg-[#080B0F]/95 p-6 sm:p-7 backdrop-blur-xl space-y-5">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#059669]/20 border border-[#10B981]/35 text-xs font-black text-[#10B981]">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-black text-emerald-400">
                 2
               </span>
               <h2 className="text-lg font-bold text-white">Authorized Research Sources &amp; Evidence</h2>
@@ -1021,7 +1021,7 @@ export default function GuardianAgentPage() {
                 allowInternalCatalog ? 'border-emerald-500/60 bg-emerald-950/25 shadow-[0_0_20px_rgba(16,185,129,0.12)]' : 'border-white/10 bg-black/50'
               }`}>
                 <div className="flex items-start justify-between">
-                  <Database className={`w-5 h-5 ${allowInternalCatalog ? 'text-[#10B981]' : 'text-zinc-500'}`} />
+                  <Database className={`w-5 h-5 ${allowInternalCatalog ? 'text-emerald-400' : 'text-zinc-500'}`} />
                   <input
                     type="checkbox"
                     className="rounded border-zinc-700 bg-zinc-900 text-[#059669] focus:ring-0"
@@ -1040,7 +1040,7 @@ export default function GuardianAgentPage() {
                 allowPublicOffCatalog ? 'border-emerald-500/60 bg-emerald-950/25 shadow-[0_0_20px_rgba(16,185,129,0.12)]' : 'border-white/10 bg-black/50'
               }`}>
                 <div className="flex items-start justify-between">
-                  <Globe className={`w-5 h-5 ${allowPublicOffCatalog ? 'text-[#10B981]' : 'text-zinc-500'}`} />
+                  <Globe className={`w-5 h-5 ${allowPublicOffCatalog ? 'text-emerald-400' : 'text-zinc-500'}`} />
                   <input
                     type="checkbox"
                     className="rounded border-zinc-700 bg-zinc-900 text-[#059669] focus:ring-0"
@@ -1059,7 +1059,7 @@ export default function GuardianAgentPage() {
                 allowPartnerCatalog ? 'border-emerald-500/60 bg-emerald-950/25 shadow-[0_0_20px_rgba(16,185,129,0.12)]' : 'border-white/10 bg-black/50'
               }`}>
                 <div className="flex items-start justify-between">
-                  <Lock className={`w-5 h-5 ${allowPartnerCatalog ? 'text-[#10B981]' : 'text-zinc-500'}`} />
+                  <Lock className={`w-5 h-5 ${allowPartnerCatalog ? 'text-emerald-400' : 'text-zinc-500'}`} />
                   <input
                     type="checkbox"
                     className="rounded border-zinc-700 bg-zinc-900 text-[#059669] focus:ring-0"
@@ -1086,7 +1086,7 @@ export default function GuardianAgentPage() {
                 className="flex-1 flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-zinc-300 hover:text-white transition cursor-pointer"
               >
                 <span className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-[#10B981]" />
+                  <FileText className="w-4 h-4 text-emerald-400" />
                   Provide Specific Physical Package Evidence ({products.length} Item{products.length > 1 ? 's' : ''})
                 </span>
                 {showManualEvidence ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -1094,7 +1094,7 @@ export default function GuardianAgentPage() {
               <button
                 type="button"
                 onClick={loadSampleEvidencePack}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-[#059669]/15 hover:bg-[#059669]/25 px-4 py-2.5 text-xs font-bold text-[#D1FAE5] transition cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-4 py-2.5 text-xs font-bold text-emerald-300 transition cursor-pointer shrink-0"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Load Sample 3-Product Audit
@@ -1109,9 +1109,9 @@ export default function GuardianAgentPage() {
                 </p>
 
                 {/* CAMERA & PHOTO UPLOAD TOOLBAR */}
-                <div className="rounded-xl border border-[#10B981]/35 bg-[#071710]/80 p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="rounded-xl border border-emerald-500/30 bg-zinc-900/80/80 p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#059669]/25 text-[#10B981] border border-[#10B981]/35 shrink-0">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
                       <Camera className="w-5 h-5" />
                     </span>
                     <div>
@@ -1127,7 +1127,7 @@ export default function GuardianAgentPage() {
                       type="button"
                       onClick={startCamera}
                       disabled={isOcrProcessing}
-                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-[#10B981] disabled:opacity-50 text-black px-3.5 py-2 text-xs font-bold transition shadow-sm"
+                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-500 disabled:opacity-50 text-black px-3.5 py-2 text-xs font-bold transition shadow-sm"
                     >
                       <Camera className="w-4 h-4 text-black" />
                       Take Photo
@@ -1154,8 +1154,8 @@ export default function GuardianAgentPage() {
                 </div>
 
                 {(isOcrProcessing || ocrStatusText) && (
-                  <div className="rounded-lg border border-[#10B981]/45 bg-zinc-900 p-3 flex items-center gap-2.5 text-xs text-[#D1FAE5]">
-                    {isOcrProcessing && <RefreshCw className="w-4 h-4 text-[#10B981] animate-spin shrink-0" />}
+                  <div className="rounded-lg border border-emerald-500/40 bg-zinc-900 p-3 flex items-center gap-2.5 text-xs text-emerald-300">
+                    {isOcrProcessing && <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin shrink-0" />}
                     <span>{ocrStatusText || 'Extracting ingredients from packaging image via Vision OCR...'}</span>
                   </div>
                 )}
@@ -1262,7 +1262,7 @@ export default function GuardianAgentPage() {
         <section className="rounded-3xl p-[1px] bg-gradient-to-b from-emerald-500/35 via-white/10 to-zinc-900/90 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
           <div className="rounded-[23px] bg-[#080B0F]/95 p-6 sm:p-7 backdrop-blur-xl space-y-5">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#059669]/20 border border-[#10B981]/35 text-xs font-black text-[#10B981]">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-black text-emerald-400">
                 3
               </span>
               <h2 className="text-lg font-bold text-white">Execution Authorization &amp; Launch</h2>
@@ -1336,7 +1336,7 @@ export default function GuardianAgentPage() {
           <section ref={resultsSectionRef} aria-live="polite" className="space-y-6 pt-4 border-t border-white/10">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
-                <span className="text-xs font-mono text-[#10B981] uppercase tracking-widest">
+                <span className="text-xs font-mono text-emerald-400 uppercase tracking-widest">
                   Autonomous Plan Completed
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1">
@@ -1345,7 +1345,7 @@ export default function GuardianAgentPage() {
               </div>
               <div className="text-right text-xs font-mono text-zinc-400 bg-black/60 border border-white/10 rounded-xl px-3.5 py-2">
                 <p>Run: <strong className="text-white">{result.runId.slice(0, 8)}</strong></p>
-                <p>Source: <strong className="text-[#D1FAE5]">{result.sourceMode}</strong></p>
+                <p>Source: <strong className="text-emerald-300">{result.sourceMode}</strong></p>
               </div>
             </div>
 
@@ -1355,9 +1355,9 @@ export default function GuardianAgentPage() {
                 <div className="text-[10px] font-mono uppercase text-zinc-500">Screened</div>
                 <div className="text-2xl font-black text-white mt-0.5">{result.products.length}</div>
               </div>
-              <div className="rounded-2xl border border-emerald-500/35 bg-[#071710]/80 p-4">
-                <div className="text-[10px] font-mono uppercase text-[#D1FAE5]">Safe Candidates</div>
-                <div className="text-2xl font-black text-[#10B981] mt-0.5">{result.shortlist.length}</div>
+              <div className="rounded-2xl border border-emerald-500/35 bg-zinc-900/80/80 p-4">
+                <div className="text-[10px] font-mono uppercase text-emerald-300">Safe Candidates</div>
+                <div className="text-2xl font-black text-emerald-400 mt-0.5">{result.shortlist.length}</div>
               </div>
               <div className="rounded-2xl border border-rose-500/35 bg-rose-950/20 p-4">
                 <div className="text-[10px] font-mono uppercase text-rose-300">Cannot Eat</div>
@@ -1381,7 +1381,7 @@ export default function GuardianAgentPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
                 {result.plan.map((stepDesc, sIdx) => (
                   <div key={sIdx} className="flex items-start gap-2.5 text-zinc-300 bg-black/55 p-3 rounded-xl border border-white/10">
-                    <CheckCircle2 className="w-4 h-4 text-[#10B981] mt-0.5 flex-shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
                     <span>{stepDesc}</span>
                   </div>
                 ))}
@@ -1424,10 +1424,10 @@ export default function GuardianAgentPage() {
             )}
 
             {/* Shortlist Card */}
-            <div className="rounded-xl border border-emerald-900/60 bg-[#071710]/80 p-5 space-y-3">
+            <div className="rounded-xl border border-emerald-900/60 bg-zinc-900/80/80 p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#D1FAE5] flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#10B981]" />
+                <h3 className="text-sm font-bold text-emerald-300 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
                   Verified Candidate Shortlist ({result.shortlist.length})
                 </h3>
                 <span className="text-xs text-zinc-400 font-mono">
@@ -1441,17 +1441,17 @@ export default function GuardianAgentPage() {
                     const matched = result.products.find(p => p.id === id)
                     const prodName = matched?.name || id
                     return (
-                      <div key={id} className="rounded-xl bg-zinc-900/90 border border-[#10B981]/45 p-4 space-y-2.5 text-xs shadow-md">
+                      <div key={id} className="rounded-xl bg-zinc-900/90 border border-emerald-500/40 p-4 space-y-2.5 text-xs shadow-md">
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <strong className="text-zinc-100 font-bold text-sm block">{prodName}</strong>
                             {matched?.price !== null && matched?.price !== undefined && (
-                              <p className="text-[#10B981] text-xs font-mono font-bold mt-0.5">
+                              <p className="text-emerald-400 text-xs font-mono font-bold mt-0.5">
                                 {matched.price} {matched.currency}
                               </p>
                             )}
                           </div>
-                          <span className="text-[10px] uppercase font-bold text-[#10B981] bg-emerald-950/90 px-2 py-0.5 rounded border border-emerald-800 shrink-0">
+                          <span className="text-[10px] uppercase font-bold text-emerald-400 bg-emerald-950/90 px-2 py-0.5 rounded border border-emerald-800 shrink-0">
                             Verified Candidate
                           </span>
                         </div>
@@ -1459,7 +1459,7 @@ export default function GuardianAgentPage() {
                         {/* GO TO PRODUCT / BUY LINKS (Region-aware by currency) */}
                         <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-zinc-800">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1 mr-1">
-                            <ShoppingBag className="w-3 h-3 text-[#10B981]" /> Go to Product:
+                            <ShoppingBag className="w-3 h-3 text-emerald-400" /> Go to Product:
                           </span>
                           {getLocalizedRetailerLinks(prodName, currency).map(store => (
                             <a
@@ -1477,7 +1477,7 @@ export default function GuardianAgentPage() {
                               href={matched.sourceUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded bg-[#059669]/15 hover:bg-[#059669]/25 text-[#D1FAE5] border border-[#10B981]/35 px-2 py-0.5 text-[10px] font-bold transition"
+                              className="inline-flex items-center gap-1 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold transition"
                             >
                               Source Data <ExternalLink className="w-2.5 h-2.5" />
                             </a>
@@ -1539,7 +1539,7 @@ export default function GuardianAgentPage() {
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                               isCandidate
-                                ? 'bg-emerald-950 text-[#D1FAE5] border border-emerald-800'
+                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
                                 : isExcluded
                                 ? 'bg-rose-950 text-rose-300 border border-rose-800'
                                 : 'bg-amber-950 text-amber-300 border border-amber-800'
@@ -1562,7 +1562,7 @@ export default function GuardianAgentPage() {
                       {/* GO TO PRODUCT / BUY LINKS (Region-aware by currency) */}
                       <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-zinc-800/60">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1 mr-1">
-                          <ShoppingBag className="w-3 h-3 text-[#10B981]" /> Go to Product:
+                          <ShoppingBag className="w-3 h-3 text-emerald-400" /> Go to Product:
                         </span>
                         {getLocalizedRetailerLinks(p.name, p.currency || currency).map(store => (
                           <a
@@ -1580,7 +1580,7 @@ export default function GuardianAgentPage() {
                             href={p.sourceUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded bg-[#059669]/15 hover:bg-[#059669]/25 text-[#D1FAE5] border border-[#10B981]/35 px-2 py-0.5 text-[10px] font-bold transition"
+                            className="inline-flex items-center gap-1 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold transition"
                           >
                             Source Data <ExternalLink className="w-2.5 h-2.5" />
                           </a>
@@ -1604,7 +1604,7 @@ export default function GuardianAgentPage() {
                     <div>
                       <span className={`font-bold uppercase text-[10px] px-1.5 py-0.5 rounded mr-2 ${
                         s.status === 'completed'
-                          ? 'bg-emerald-950 text-[#D1FAE5]'
+                          ? 'bg-emerald-950 text-emerald-300'
                           : s.status === 'failed'
                           ? 'bg-rose-950 text-rose-300'
                           : 'bg-zinc-800 text-zinc-400'
@@ -1647,7 +1647,7 @@ export default function GuardianAgentPage() {
           <div className="relative w-full max-w-lg rounded-2xl border border-zinc-700 bg-zinc-950 p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Camera className="w-5 h-5 text-[#10B981]" />
+                <Camera className="w-5 h-5 text-emerald-400" />
                 <h3 className="text-sm font-bold text-white">Capture Food Package Label</h3>
               </div>
               <button
@@ -1681,8 +1681,8 @@ export default function GuardianAgentPage() {
                     className="h-full w-full object-cover"
                   />
                   {/* Framing Crosshair Overlay */}
-                  <div className="absolute inset-6 border-2 border-dashed border-[#10B981]/60 rounded-lg pointer-events-none flex flex-col justify-between p-2">
-                    <span className="text-[10px] uppercase font-mono tracking-wider text-[#10B981] bg-black/60 px-1.5 py-0.5 rounded self-start">
+                  <div className="absolute inset-6 border-2 border-dashed border-emerald-500/60 rounded-lg pointer-events-none flex flex-col justify-between p-2">
+                    <span className="text-[10px] uppercase font-mono tracking-wider text-emerald-400 bg-black/60 px-1.5 py-0.5 rounded self-start">
                       Align Ingredients & Allergen Box
                     </span>
                     <span className="text-[10px] font-mono text-zinc-400 bg-black/60 px-1.5 py-0.5 rounded self-end">
@@ -1704,7 +1704,7 @@ export default function GuardianAgentPage() {
                   <button
                     type="button"
                     onClick={capturePhoto}
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-[#059669] text-white px-4 py-2.5 text-xs font-bold transition shadow-lg shadow-emerald-500/20"
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-500 text-white px-4 py-2.5 text-xs font-bold transition shadow-lg shadow-emerald-500/20"
                   >
                     <Camera className="w-4 h-4 text-black" />
                     Snap Photo & Extract Evidence

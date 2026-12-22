@@ -685,7 +685,7 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                 transition={{ duration: 3.4, repeat: Infinity, ease: 'linear' }}
                 className="absolute inset-2 rounded-full border border-cyan-500/20 border-b-cyan-400/70"
               />
-              <div className="absolute inset-4 flex items-center justify-center rounded-full bg-zinc-950 border border-[#10B981]/35 shadow-[0_0_25px_rgba(16,185,129,0.2)]">
+              <div className="absolute inset-4 flex items-center justify-center rounded-full bg-zinc-950 border border-emerald-500/30 shadow-[0_0_25px_rgba(16,185,129,0.2)]">
                 <ScanLine className="h-6 w-6 text-[#10B981] animate-pulse" />
               </div>
             </div>
@@ -743,7 +743,7 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                   <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
                   <canvas ref={canvasRef} className="hidden" />
                   <div className="absolute inset-6 border border-dashed border-[#10B981]/50 pointer-events-none rounded-xl flex items-center justify-center">
-                    <span className="text-[11px] font-bold text-[#D1FAE5] uppercase tracking-widest bg-black/75 border border-[#10B981]/35 px-4 py-1.5 rounded-full backdrop-blur-md">
+                    <span className="text-[11px] font-bold text-[#D1FAE5] uppercase tracking-widest bg-black/75 border border-emerald-500/30 px-4 py-1.5 rounded-full backdrop-blur-md">
                       Align ingredients label inside frame
                     </span>
                   </div>
@@ -772,7 +772,7 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                   </div>
                 </div>
               ) : imagePreview ? (
-                <div className="relative overflow-hidden rounded-2xl border border-[#10B981]/35 bg-[#040B08] aspect-[4/3] max-h-[380px] flex items-center justify-center shadow-inner">
+                <div className="relative overflow-hidden rounded-2xl border border-emerald-500/30 bg-black aspect-[4/3] max-h-[380px] flex items-center justify-center shadow-inner">
                   {/* Corner viewfinder brackets */}
                   <span className="pointer-events-none absolute top-3 left-3 h-5 w-5 border-t-2 border-l-2 border-[#10B981]/70 rounded-tl-md z-10" />
                   <span className="pointer-events-none absolute top-3 right-3 h-5 w-5 border-t-2 border-r-2 border-[#10B981]/70 rounded-tr-md z-10" />
@@ -789,7 +789,7 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
 
                   <img src={imagePreview} alt="Preview" className="w-full h-full object-contain p-3" />
 
-                  <div className="absolute top-3.5 left-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/80 border border-[#10B981]/35 px-3 py-1 text-[10px] font-bold text-[#D1FAE5] backdrop-blur-md">
+                  <div className="absolute top-3.5 left-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/80 border border-emerald-500/30 px-3 py-1 text-[10px] font-bold text-[#D1FAE5] backdrop-blur-md">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
                     Ready for Analysis
                   </div>
@@ -815,7 +815,7 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                   className={`group relative overflow-hidden flex flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-11 sm:py-12 text-center cursor-pointer transition-all duration-300 ${
                     dragActive
                       ? 'border-[#10B981] bg-emerald-950/25 shadow-[0_0_35px_rgba(16,185,129,0.18)]'
-                      : 'border-[#10B981]/35 bg-[#06080A]/90 hover:border-[#10B981]/60 hover:bg-[#090D10]'
+                      : 'border-emerald-500/30 bg-[#06080A]/90 hover:border-[#10B981]/60 hover:bg-[#090D10]'
                   }`}
                 >
                   <input ref={fileInputRef} type="file" onChange={handleFileChange} accept="image/*" className="hidden" />
@@ -834,7 +834,7 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                     className="pointer-events-none absolute inset-x-8 h-[1px] bg-gradient-to-r from-transparent via-emerald-400/60 to-transparent shadow-[0_0_12px_rgba(16,185,129,0.5)]"
                   />
 
-                  <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-b from-emerald-500/20 to-emerald-500/5 border border-[#10B981]/35 text-[#10B981] shadow-[0_0_25px_rgba(16,185,129,0.15)] group-hover:scale-105 group-hover:shadow-[0_0_32px_rgba(16,185,129,0.28)] transition duration-300">
+                  <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-b from-emerald-500/20 to-emerald-500/5 border border-emerald-500/30 text-[#10B981] shadow-[0_0_25px_rgba(16,185,129,0.15)] group-hover:scale-105 group-hover:shadow-[0_0_32px_rgba(16,185,129,0.28)] transition duration-300">
                     <Upload className="w-7 h-7" />
                   </div>
                   <h3 className="text-white font-bold text-lg tracking-tight mb-1">Upload Label Photo</h3>
@@ -871,7 +871,7 @@ export default function ScanUpload({ isSignedIn = false, onScanStart, onScanSucc
                   </p>
                 </div>
                 {selectedPrefs.length > 0 && (
-                  <span className="rounded-full bg-[#059669]/20 border border-[#10B981]/35 px-2.5 py-0.5 text-[10px] font-bold text-[#D1FAE5] shrink-0">
+                  <span className="rounded-full bg-[#059669]/20 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-bold text-[#D1FAE5] shrink-0">
                     {selectedPrefs.length} active
                   </span>
                 )}

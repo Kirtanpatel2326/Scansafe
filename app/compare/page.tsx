@@ -446,14 +446,14 @@ export default function ComparePage() {
   if (loadingSession) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center">
-        <RefreshCw className="w-8 h-8 text-[#10B981] animate-spin" />
+        <RefreshCw className="w-8 h-8 text-emerald-400 animate-spin" />
         <span className="text-zinc-500 text-sm mt-3">Loading Compare Mode...</span>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-black text-white selection:bg-[#059669] selection:text-white">
+    <div className="min-h-screen bg-black text-white selection:bg-emerald-500 selection:text-black">
       <Header />
 
       {/* Saved Item Picker Modal */}
@@ -476,7 +476,7 @@ export default function ComparePage() {
             <div className="flex-1 overflow-y-auto py-4 space-y-2.5 pr-1">
               {loadingSaved ? (
                 <div className="py-12 text-center text-xs text-zinc-500">
-                  <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-[#10B981]" />
+                  <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-400" />
                   Loading your saved pantry...
                 </div>
               ) : savedItems.length === 0 ? (
@@ -488,13 +488,13 @@ export default function ComparePage() {
                   <button
                     key={item.id}
                     onClick={() => selectSavedItem(item)}
-                    className="w-full text-left p-3.5 rounded-xl border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-850 hover:border-[#10B981]/55 transition flex items-center justify-between gap-3 group cursor-pointer"
+                    className="w-full text-left p-3.5 rounded-xl border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-850 hover:border-emerald-500/50 transition flex items-center justify-between gap-3 group cursor-pointer"
                   >
                     <div className="min-w-0">
                       <span className="text-[10px] font-bold text-zinc-500 uppercase block">
                         {item.brand || item.result_json?.brand || "Unbranded"}
                       </span>
-                      <h4 className="text-sm font-bold text-white group-hover:text-[#D1FAE5] transition truncate">
+                      <h4 className="text-sm font-bold text-white group-hover:text-emerald-300 transition truncate">
                         {item.product_name}
                       </h4>
                       {item.pack_size && (
@@ -504,7 +504,7 @@ export default function ComparePage() {
                       )}
                     </div>
                     {item.result_json?.health_score != null && (
-                      <span className="text-xs font-black px-2 py-1 rounded bg-zinc-800 text-[#10B981] shrink-0">
+                      <span className="text-xs font-black px-2 py-1 rounded bg-zinc-800 text-emerald-400 shrink-0">
                         Score {item.result_json.health_score}
                       </span>
                     )}
@@ -521,7 +521,7 @@ export default function ComparePage() {
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between mb-8 pb-6 border-b border-zinc-900">
           <div>
             <h1 className="text-3xl font-black text-white flex items-center gap-2">
-              Side-by-Side <span className="text-[#10B981]">Compare</span> <GitCompare className="w-6 h-6 text-[#10B981]" />
+              Side-by-Side <span className="text-emerald-400">Compare</span> <GitCompare className="w-6 h-6 text-emerald-400" />
             </h1>
             <p className="text-zinc-400 text-sm mt-1">
               Strict same-basis nutritional comparison, concrete macro differences, and separated dietary safety alerts.
@@ -539,7 +539,7 @@ export default function ComparePage() {
         {/* 1. HEALTH PROFILE SELECTOR */}
         <section className="bg-zinc-950 border border-zinc-900 rounded-3xl p-6 md:p-8 mb-8">
           <h3 className="text-lg font-black text-white flex items-center gap-2 mb-2">
-            <Sparkles className="w-5 h-5 text-[#10B981]" /> 1. Select Your Health Profile
+            <Sparkles className="w-5 h-5 text-emerald-400" /> 1. Select Your Health Profile
           </h3>
           <p className="text-zinc-500 text-xs mb-6">These options will be saved locally on your device for future comparisons.</p>
 
@@ -552,7 +552,7 @@ export default function ComparePage() {
                   onClick={() => handleTogglePref(pref.id)}
                   className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition text-xs font-bold cursor-pointer ${
                     isSelected
-                      ? 'bg-[#071710]/80 border-emerald-500 text-white'
+                      ? 'bg-emerald-950/20 border-emerald-500 text-white'
                       : 'bg-zinc-900/20 border-zinc-850/60 text-zinc-400 hover:border-zinc-800 hover:text-zinc-200'
                   }`}
                 >
@@ -571,15 +571,15 @@ export default function ComparePage() {
         {/* Upfront Credit Disclosure Notice */}
         <div className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-zinc-300">
-            <Scale className="w-4 h-4 text-[#10B981] shrink-0" />
+            <Scale className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>
               {isDirectSavedComparison ? (
-                <strong className="text-[#10B981] font-bold">
+                <strong className="text-emerald-400 font-bold">
                   Zero Credits Used — Comparing 2 verified saved pantry records.
                 </strong>
               ) : (
                 <span>
-                  <strong>Credit Policy:</strong> Comparing saved pantry records costs <strong className="text-[#10B981]">0 credits</strong>. New photo OCR analysis consumes <strong>2 credits</strong>.
+                  <strong>Credit Policy:</strong> Comparing saved pantry records costs <strong className="text-emerald-400">0 credits</strong>. New photo OCR analysis consumes <strong>2 credits</strong>.
                 </span>
               )}
             </span>
@@ -599,7 +599,7 @@ export default function ComparePage() {
                 <div className="flex items-center gap-2">
                   <h4 className="text-sm font-black uppercase tracking-wider text-zinc-400">Product A</h4>
                   {savedProductA && (
-                    <span className="text-[10px] bg-[#059669]/25 text-[#D1FAE5] border border-[#10B981]/35 px-2 py-0.5 rounded font-mono font-bold">
+                    <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded font-mono font-bold">
                       Saved Item
                     </span>
                   )}
@@ -615,7 +615,7 @@ export default function ComparePage() {
               </div>
 
               {savedProductA ? (
-                <div className="rounded-2xl border border-[#10B981]/35 bg-emerald-950/10 p-5 flex flex-col gap-3">
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/10 p-5 flex flex-col gap-3">
                   <div className="flex items-start justify-between">
                     <div>
                       <span className="text-[10px] font-bold text-zinc-500 uppercase">
@@ -631,7 +631,7 @@ export default function ComparePage() {
                       )}
                     </div>
                     {savedProductA.health_score != null && (
-                      <span className="text-xs font-black px-2.5 py-1 rounded bg-zinc-900 text-[#10B981] border border-emerald-500/20">
+                      <span className="text-xs font-black px-2.5 py-1 rounded bg-zinc-900 text-emerald-400 border border-emerald-500/20">
                         Score {savedProductA.health_score}
                       </span>
                     )}
@@ -657,7 +657,7 @@ export default function ComparePage() {
                   <div className="absolute bottom-4 flex gap-3">
                     <button 
                       onClick={() => capturePhoto('A')}
-                      className="bg-[#059669] text-white font-black text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                      className="bg-emerald-500 text-black font-black text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
                     >
                       <Camera className="w-4 h-4" /> Capture Photo
                     </button>
@@ -677,7 +677,7 @@ export default function ComparePage() {
                   <div className="flex flex-wrap gap-2.5 justify-center">
                     <button
                       onClick={() => openSavedPicker('A')}
-                      className="bg-emerald-600/20 border border-[#10B981]/45 hover:bg-emerald-600/30 text-[#D1FAE5] text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer flex items-center gap-1.5 transition"
+                      className="bg-emerald-600/20 border border-emerald-500/40 hover:bg-emerald-600/30 text-emerald-300 text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer flex items-center gap-1.5 transition"
                     >
                       <Bookmark className="w-3.5 h-3.5" /> Pick from Saved (0 Credits)
                     </button>
@@ -694,7 +694,7 @@ export default function ComparePage() {
                       onClick={() => startCamera('A')}
                       className="bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer flex items-center gap-1.5 transition"
                     >
-                      <Camera className="w-4 h-4 text-[#10B981]" /> Camera
+                      <Camera className="w-4 h-4 text-emerald-400" /> Camera
                     </button>
                   </div>
                 </div>
@@ -709,7 +709,7 @@ export default function ComparePage() {
                 <div className="flex items-center gap-2">
                   <h4 className="text-sm font-black uppercase tracking-wider text-zinc-400">Product B</h4>
                   {savedProductB && (
-                    <span className="text-[10px] bg-[#059669]/25 text-[#D1FAE5] border border-[#10B981]/35 px-2 py-0.5 rounded font-mono font-bold">
+                    <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded font-mono font-bold">
                       Saved Item
                     </span>
                   )}
@@ -725,7 +725,7 @@ export default function ComparePage() {
               </div>
 
               {savedProductB ? (
-                <div className="rounded-2xl border border-[#10B981]/35 bg-emerald-950/10 p-5 flex flex-col gap-3">
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/10 p-5 flex flex-col gap-3">
                   <div className="flex items-start justify-between">
                     <div>
                       <span className="text-[10px] font-bold text-zinc-500 uppercase">
@@ -741,7 +741,7 @@ export default function ComparePage() {
                       )}
                     </div>
                     {savedProductB.health_score != null && (
-                      <span className="text-xs font-black px-2.5 py-1 rounded bg-zinc-900 text-[#10B981] border border-emerald-500/20">
+                      <span className="text-xs font-black px-2.5 py-1 rounded bg-zinc-900 text-emerald-400 border border-emerald-500/20">
                         Score {savedProductB.health_score}
                       </span>
                     )}
@@ -767,7 +767,7 @@ export default function ComparePage() {
                   <div className="absolute bottom-4 flex gap-3">
                     <button 
                       onClick={() => capturePhoto('B')}
-                      className="bg-[#059669] text-white font-black text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                      className="bg-emerald-500 text-black font-black text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
                     >
                       <Camera className="w-4 h-4" /> Capture Photo
                     </button>
@@ -787,7 +787,7 @@ export default function ComparePage() {
                   <div className="flex flex-wrap gap-2.5 justify-center">
                     <button
                       onClick={() => openSavedPicker('B')}
-                      className="bg-emerald-600/20 border border-[#10B981]/45 hover:bg-emerald-600/30 text-[#D1FAE5] text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer flex items-center gap-1.5 transition"
+                      className="bg-emerald-600/20 border border-emerald-500/40 hover:bg-emerald-600/30 text-emerald-300 text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer flex items-center gap-1.5 transition"
                     >
                       <Bookmark className="w-3.5 h-3.5" /> Pick from Saved (0 Credits)
                     </button>
@@ -804,7 +804,7 @@ export default function ComparePage() {
                       onClick={() => startCamera('B')}
                       className="bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer flex items-center gap-1.5 transition"
                     >
-                      <Camera className="w-4 h-4 text-[#10B981]" /> Camera
+                      <Camera className="w-4 h-4 text-emerald-400" /> Camera
                     </button>
                   </div>
                 </div>
@@ -826,7 +826,7 @@ export default function ComparePage() {
           <button
             disabled={analyzing}
             onClick={handleCompare}
-            className="bg-emerald-500 hover:bg-emerald-400 disabled:bg-zinc-900 border disabled:border-zinc-800 disabled:text-zinc-600 text-black text-sm font-black py-4 px-10 rounded-2xl cursor-pointer transition shadow-[0_0_30px_rgba(16,185,129,0.2)] flex items-center gap-2.5 justify-center min-w-[240px]"
+            className="bg-emerald-500 hover:bg-emerald-400 disabled:bg-zinc-900 border disabled:border-zinc-800 disabled:text-zinc-600 text-black text-sm font-black py-4 px-10 rounded-2xl cursor-pointer transition shadow-[0_0_30px_rgba(16,185,129,0.15)] flex items-center gap-2.5 justify-center min-w-[240px]"
           >
             {analyzing ? (
               <>
@@ -865,7 +865,7 @@ export default function ComparePage() {
                 ? 'border-amber-500/30 bg-gradient-to-br from-amber-950/20 via-zinc-950 to-black shadow-amber-500/5'
                 : result.winner === 'tie'
                 ? 'border-blue-500/30 bg-gradient-to-br from-blue-950/20 via-zinc-950 to-black shadow-blue-500/5'
-                : 'border-[#10B981]/35 bg-gradient-to-br from-emerald-950/20 via-zinc-950 to-black shadow-emerald-500/5'
+                : 'border-emerald-500/30 bg-gradient-to-br from-emerald-950/20 via-zinc-950 to-black shadow-emerald-500/5'
             }`}>
               <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
               
@@ -876,7 +876,7 @@ export default function ComparePage() {
                       ? 'bg-amber-500/10 border-amber-500/20 text-amber-400'
                       : result.winner === 'tie'
                       ? 'bg-blue-500/10 border-blue-500/20 text-blue-400'
-                      : 'bg-[#059669]/15 border-emerald-500/20 text-[#10B981]'
+                      : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
                   }`}>
                     {result.winner === 'undetermined' ? (
                       <><AlertCircle className="w-3.5 h-3.5" /> Comparison Inconclusive</>
@@ -902,7 +902,7 @@ export default function ComparePage() {
                   href={getWhatsAppShareUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="bg-emerald-500 hover:bg-[#059669] text-white text-xs font-black px-4 py-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer self-start md:self-auto"
+                  className="bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-black px-4 py-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer self-start md:self-auto"
                 >
                   <Share2 className="w-4 h-4 stroke-[2.5]" /> Share on WhatsApp
                 </a>
@@ -910,7 +910,7 @@ export default function ComparePage() {
 
               <div>
                 <p className={`text-[10px] font-black uppercase tracking-wider mb-2 ${
-                  result.winner === 'undetermined' ? 'text-amber-400' : 'text-[#10B981]'
+                  result.winner === 'undetermined' ? 'text-amber-400' : 'text-emerald-400'
                 }`}>Personalized Health Rationale</p>
                 <p className="text-zinc-200 text-sm leading-relaxed font-medium md:text-base select-text">
                   {result.winner_reason}
@@ -938,7 +938,7 @@ export default function ComparePage() {
                           <span className="text-xs text-white font-bold">B: {diff.valB}{diff.unit}</span>
                         </div>
                       </div>
-                      <p className="text-[11px] text-[#10B981] font-medium mt-2">
+                      <p className="text-[11px] text-emerald-400 font-medium mt-2">
                         {diff.interpretation}
                       </p>
                     </div>
@@ -952,10 +952,10 @@ export default function ComparePage() {
               
               {/* Product A Card */}
               <div className={`bg-zinc-950 border rounded-3xl p-6 relative overflow-hidden transition ${
-                result.winner === 'A' ? 'border-[#10B981]/35 shadow-[0_0_20px_rgba(16,185,129,0.05)]' : 'border-zinc-900'
+                result.winner === 'A' ? 'border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.05)]' : 'border-zinc-900'
               }`}>
                 {result.winner === 'A' && (
-                  <div className="absolute top-4 right-4 bg-[#059669] text-white text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded">
+                  <div className="absolute top-4 right-4 bg-emerald-500 text-black text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded">
                     Winner 🏆
                   </div>
                 )}
@@ -973,7 +973,7 @@ export default function ComparePage() {
                   {/* Score badge */}
                   <div className={`w-16 h-16 rounded-2xl flex flex-col items-center justify-center border font-black ${
                     result.product_a.safety_level === 'safe'
-                      ? 'bg-[#059669]/15 text-[#10B981] border-emerald-500/20'
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                       : result.product_a.safety_level === 'moderate'
                       ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                       : result.product_a.safety_level === 'danger'
@@ -988,7 +988,7 @@ export default function ComparePage() {
                     <span className="text-[10px] font-black uppercase tracking-wider block text-zinc-500 mb-1">Safety Level</span>
                     <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase border ${
                       result.product_a.safety_level === 'safe'
-                        ? 'bg-[#059669]/15 text-[#10B981] border-emerald-500/20'
+                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                         : result.product_a.safety_level === 'moderate'
                         ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                         : result.product_a.safety_level === 'danger'
@@ -1028,10 +1028,10 @@ export default function ComparePage() {
 
               {/* Product B Card */}
               <div className={`bg-zinc-950 border rounded-3xl p-6 relative overflow-hidden transition ${
-                result.winner === 'B' ? 'border-[#10B981]/35 shadow-[0_0_20px_rgba(16,185,129,0.05)]' : 'border-zinc-900'
+                result.winner === 'B' ? 'border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.05)]' : 'border-zinc-900'
               }`}>
                 {result.winner === 'B' && (
-                  <div className="absolute top-4 right-4 bg-[#059669] text-white text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded">
+                  <div className="absolute top-4 right-4 bg-emerald-500 text-black text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded">
                     Winner 🏆
                   </div>
                 )}
@@ -1049,7 +1049,7 @@ export default function ComparePage() {
                   {/* Score badge */}
                   <div className={`w-16 h-16 rounded-2xl flex flex-col items-center justify-center border font-black ${
                     result.product_b.safety_level === 'safe'
-                      ? 'bg-[#059669]/15 text-[#10B981] border-emerald-500/20'
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                       : result.product_b.safety_level === 'moderate'
                       ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                       : result.product_b.safety_level === 'danger'
@@ -1064,7 +1064,7 @@ export default function ComparePage() {
                     <span className="text-[10px] font-black uppercase tracking-wider block text-zinc-500 mb-1">Safety Level</span>
                     <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase border ${
                       result.product_b.safety_level === 'safe'
-                        ? 'bg-[#059669]/15 text-[#10B981] border-emerald-500/20'
+                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                         : result.product_b.safety_level === 'moderate'
                         ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                         : result.product_b.safety_level === 'danger'
@@ -1148,14 +1148,14 @@ export default function ComparePage() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               
               <div className="bg-zinc-950 border border-zinc-900 rounded-3xl p-6 select-text">
-                <p className="text-[10px] font-black uppercase tracking-wider text-[#10B981] mb-2">Final Verdict (English)</p>
+                <p className="text-[10px] font-black uppercase tracking-wider text-emerald-400 mb-2">Final Verdict (English)</p>
                 <p className="text-xs text-zinc-300 leading-relaxed font-medium">
                   {result.verdict_english}
                 </p>
               </div>
 
               <div className="bg-zinc-950 border border-zinc-900 rounded-3xl p-6 select-text">
-                <p className="text-[10px] font-black uppercase tracking-wider text-[#10B981] mb-2">अंतिम निर्णय (Hindi Verdict)</p>
+                <p className="text-[10px] font-black uppercase tracking-wider text-emerald-400 mb-2">अंतिम निर्णय (Hindi Verdict)</p>
                 <p className="text-xs text-zinc-300 leading-relaxed font-medium">
                   {result.verdict_hindi}
                 </p>

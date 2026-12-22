@@ -8,7 +8,7 @@ Official portal: https://www.dubaichamberdigital.com/en/create-ai-agents
 - [x] Smart Basket `EXACT_BOUNDED_SEARCH` shared across `/championship`, `/guardian/agent`, and mobile `GuardianScreen`
 - [x] Approval expiry, snapshot binding (`goal`, `operator`, `scope`, `quantities`, `totalMinor`), non-revival, empty-shortlist rejection
 - [x] Automated test suites verified (see `TEST_REPORT_2.2.2.md`)
-- [ ] **Deploy `2.2.2` to `https://scansafe.co.in` and verify `https://scansafe.co.in/championship` returns HTTP 200** (BLOCKED — requires valid GitHub/Vercel auth & owner deployment approval)
+- [x] **Deploy `2.2.2` to `https://scansafe.co.in` and verify `https://scansafe.co.in/championship` returns HTTP 200** (VERIFIED LIVE — deployment `dpl_c3q8EuWgiREgbW3fkBzDgznMtdYx`, commit `6e2bb68519c37e61d4d88fe490ab14bd669ff59b`)
 
 ## Submission Deliverables (Owner Actions)
 - [x] Written submission package (`CHAMPIONSHIP_GUIDE_2.2.2.md`, `JUDGE_QUICK_START.md`, `DEMO_SCRIPT_2_MINUTES.md`, `PITCH_SCRIPT_6_MINUTES.md`, `JUDGES_QA.md`, `AGENT_ARCHITECTURE.md`, `RESPONSIBLE_AI.md`, `UAE_MARKET_STRATEGY.md`, `BUSINESS_MODEL.md`)

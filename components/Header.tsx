@@ -7,8 +7,6 @@ import { User } from '@supabase/supabase-js'
 import { LogOut, User as UserIcon, ShieldAlert, Sparkles, History, Camera, CreditCard, ChevronDown, FileText, Zap, Crown, GitCompare, Menu, X, Bookmark } from 'lucide-react'
 import LanguageSwitcher from './LanguageSwitcher'
 import { useTranslation } from '@/lib/translations'
-import { ScanSafeShieldMark } from './ScanSafeWordmark'
-import { APP_VERSION } from '@/packages/shared/contracts/version'
 
 export default function Header() {
   const pathname = usePathname()
@@ -92,35 +90,39 @@ export default function Header() {
   const isActive = (path: string) => pathname === path
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-[#D1FAE5]/12 bg-[#040B08]/90 backdrop-blur-xl">
+    <header className="sticky top-0 z-50 w-full border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md">
       <div className="flex h-16 w-full items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Logo */}
         <div className="flex items-center gap-6">
           <a href="/" className="flex items-center gap-2.5 group">
-            <ScanSafeShieldMark className="w-8 h-8 group-hover:scale-105 transition-transform duration-300" />
+            <img 
+              src="/logo_icon.jpg" 
+              alt="ScanSafe Logo" 
+              className="w-7 h-7 rounded-md object-cover border border-emerald-500/20 group-hover:scale-105 transition-transform duration-300"
+            />
             <span className="text-xl font-black tracking-tight text-white transition duration-300">
-              SCAN<span className="text-[#10B981]">SAFE</span>
+              SCAN<span className="text-emerald-400">SAFE</span>
             </span>
           </a>
 
           {/* Navigation Links - Desktop */}
-          <nav className="hidden md:flex items-center gap-1 text-sm font-medium text-[#9BB8AA]">
+          <nav className="hidden md:flex items-center gap-1 text-sm font-medium text-zinc-400">
             <a
               href="/guardian/agent"
               className={`flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors hover:text-white ${
-                isActive('/guardian') || isActive('/guardian/agent') ? 'text-[#10B981] bg-[#059669]/15 border border-[#10B981]/35' : 'text-[#D1FAE5]'
+                isActive('/guardian') || isActive('/guardian/agent') ? 'text-emerald-400 bg-emerald-950/20 border border-emerald-500/30' : 'text-zinc-300'
               }`}
             >
-              <Sparkles className="w-4 h-4 text-[#10B981]" />
+              <Sparkles className="w-4 h-4 text-emerald-400" />
               <span>Guardian AI</span>
-              <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-[#059669]/20 text-[#10B981] border border-[#10B981]/35">
-                {APP_VERSION}
+              <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                Agent
               </span>
             </a>
             <a
               href="/scan"
               className={`flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors hover:text-white ${
-                isActive('/scan') ? 'text-[#10B981] bg-[#059669]/15' : ''
+                isActive('/scan') ? 'text-emerald-400 bg-emerald-950/10' : ''
               }`}
             >
               <Camera className="w-4 h-4" />
@@ -129,7 +131,7 @@ export default function Header() {
             <a
               href="/compare"
               className={`flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors hover:text-white ${
-                isActive('/compare') ? 'text-[#10B981] bg-[#059669]/15' : ''
+                isActive('/compare') ? 'text-emerald-400 bg-emerald-950/10' : ''
               }`}
             >
               <GitCompare className="w-4 h-4" />
@@ -138,7 +140,7 @@ export default function Header() {
             <a
               href="/saved"
               className={`flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors hover:text-white ${
-                isActive('/saved') ? 'text-[#10B981] bg-[#059669]/15' : ''
+                isActive('/saved') ? 'text-emerald-400 bg-emerald-950/10' : ''
               }`}
             >
               <Bookmark className="w-4 h-4" />
@@ -147,7 +149,7 @@ export default function Header() {
             <a
               href="/history"
               className={`flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors hover:text-white ${
-                isActive('/history') ? 'text-[#10B981] bg-[#059669]/15' : ''
+                isActive('/history') ? 'text-emerald-400 bg-emerald-950/10' : ''
               }`}
             >
               <History className="w-4 h-4" />
@@ -156,7 +158,7 @@ export default function Header() {
             <a
               href="/pricing"
               className={`flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors hover:text-white ${
-                isActive('/pricing') ? 'text-[#10B981] bg-[#059669]/15' : ''
+                isActive('/pricing') ? 'text-emerald-400 bg-emerald-950/10' : ''
               }`}
             >
               <CreditCard className="w-4 h-4" />
@@ -165,7 +167,7 @@ export default function Header() {
             <a
               href="/pitch"
               className={`flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors hover:text-white ${
-                isActive('/pitch') ? 'text-[#10B981] bg-[#059669]/15' : ''
+                isActive('/pitch') ? 'text-emerald-400 bg-emerald-950/10' : ''
               }`}
             >
               <FileText className="w-4 h-4" />
@@ -185,32 +187,32 @@ export default function Header() {
             <div className="relative">
               <button
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className="flex items-center gap-2 rounded-full border border-[#D1FAE5]/15 bg-[#071710] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#0C1D40] transition duration-200"
+                className="flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-850 transition duration-200"
               >
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#059669] text-xs font-semibold text-white">
+                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-xs font-semibold text-black">
                   {user.email?.[0].toUpperCase() || 'U'}
                 </div>
-                <span className="hidden sm:inline max-w-[120px] truncate text-[#D1FAE5]">
+                <span className="hidden sm:inline max-w-[120px] truncate text-zinc-200">
                   {user.email?.split('@')[0]}
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 text-[#9BB8AA]" />
+                <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
                </button>
 
               {isDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-56 origin-top-right rounded-xl border border-[#D1FAE5]/15 bg-[#071710] p-1.5 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none z-50">
-                  <div className="px-3 py-2 border-b border-white/10 mb-1.5">
-                    <p className="text-xs text-[#9BB8AA] truncate">Signed in as</p>
-                    <p className="text-xs font-semibold text-white truncate">{user.email}</p>
+                <div className="absolute right-0 mt-2 w-56 origin-top-right rounded-xl border border-zinc-800 bg-zinc-900 p-1.5 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none z-50">
+                  <div className="px-3 py-2 border-b border-zinc-800 mb-1.5">
+                    <p className="text-xs text-zinc-550 truncate">Signed in as</p>
+                    <p className="text-xs font-semibold text-zinc-200 truncate">{user.email}</p>
                     
                     {/* Scan Credits Badge */}
                     <div className="mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
                       {scanPlan === 'pro' ? (
-                        <span className="bg-[#059669] text-white px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm font-black">
-                          <Crown className="w-3 h-3 text-white" /> PRO PLAN
+                        <span className="bg-gradient-to-r from-amber-400 to-amber-500 text-black px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm font-black">
+                          <Crown className="w-3 h-3 fill-black text-black" /> PRO PLAN
                         </span>
                       ) : (
-                        <span className="bg-[#059669] text-white px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm font-black">
-                          <Zap className="w-3 h-3" /> {Math.max(0, 5 - scanCredits)} SCANS LEFT
+                        <span className="bg-gradient-to-r from-emerald-400 to-emerald-600 text-black px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm font-black">
+                          <Zap className="w-3 h-3 fill-black" /> {Math.max(0, 5 - scanCredits)} SCANS LEFT
                         </span>
                       )}
                     </div>
@@ -269,7 +271,7 @@ export default function Header() {
           ) : (
             <a
               href="/auth"
-              className="inline-flex items-center whitespace-nowrap gap-1.5 rounded-full bg-[#059669] px-4 py-2 text-sm font-semibold text-white hover:bg-[#10B981] transition duration-200 shadow-md"
+              className="inline-flex items-center whitespace-nowrap gap-1.5 rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-black hover:bg-emerald-400 transition duration-200 shadow-md shadow-emerald-950/20"
             >
               {t.navLogin}
             </a>
@@ -310,76 +312,66 @@ export default function Header() {
               Live
             </span>
           </a>
-            <a
-              href="/scan"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
-                isActive('/scan') ? 'text-[#10B981] bg-[#059669]/15' : 'text-[#9BB8AA] hover:text-white hover:bg-[#071710]'
-              }`}
-            >
-              <Camera className="w-4 h-4" />
-              {t.navScanner}
-            </a>
-            <a
-              href="/app"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
-                isActive('/app') ? 'text-[#10B981] bg-[#059669]/15' : 'text-[#9BB8AA] hover:text-white hover:bg-[#071710]'
-              }`}
-            >
-              <Sparkles className="w-4 h-4 text-[#10B981]" />
-              Mobile Experience
-            </a>
-            <a
-              href="/compare"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
-                isActive('/compare') ? 'text-[#10B981] bg-[#059669]/15' : 'text-[#9BB8AA] hover:text-white hover:bg-[#071710]'
-              }`}
-            >
-              <GitCompare className="w-4 h-4" />
-              {t.navCompare}
-            </a>
-            <a
-              href="/saved"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
-                isActive('/saved') ? 'text-[#10B981] bg-[#059669]/15' : 'text-[#9BB8AA] hover:text-white hover:bg-[#071710]'
-              }`}
-            >
-              <Bookmark className="w-4 h-4" />
-              Saved List
-            </a>
-            <a
-              href="/history"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
-                isActive('/history') ? 'text-[#10B981] bg-[#059669]/15' : 'text-[#9BB8AA] hover:text-white hover:bg-[#071710]'
-              }`}
-            >
-              <History className="w-4 h-4" />
-              {t.navHistory}
-            </a>
-            <a
-              href="/pricing"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
-                isActive('/pricing') ? 'text-[#10B981] bg-[#059669]/15' : 'text-[#9BB8AA] hover:text-white hover:bg-[#071710]'
-              }`}
-            >
-              <CreditCard className="w-4 h-4" />
-              {t.navPricing}
-            </a>
-            <a
-              href="/pitch"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
-                isActive('/pitch') ? 'text-[#10B981] bg-[#059669]/15' : 'text-[#9BB8AA] hover:text-white hover:bg-[#071710]'
-              }`}
-            >
-              <FileText className="w-4 h-4" />
-              {t.navPitch}
-            </a>
+          <a
+            href="/scan"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
+              isActive('/scan') ? 'text-emerald-400 bg-emerald-950/10' : 'text-zinc-400 hover:text-white hover:bg-zinc-900/40'
+            }`}
+          >
+            <Camera className="w-4 h-4" />
+            {t.navScanner}
+          </a>
+          <a
+            href="/compare"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
+              isActive('/compare') ? 'text-emerald-400 bg-emerald-950/10' : 'text-zinc-400 hover:text-white hover:bg-zinc-900/40'
+            }`}
+          >
+            <GitCompare className="w-4 h-4" />
+            {t.navCompare}
+          </a>
+          <a
+            href="/saved"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
+              isActive('/saved') ? 'text-emerald-400 bg-emerald-950/10' : 'text-zinc-400 hover:text-white hover:bg-zinc-900/40'
+            }`}
+          >
+            <Bookmark className="w-4 h-4" />
+            Saved List
+          </a>
+          <a
+            href="/history"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
+              isActive('/history') ? 'text-emerald-400 bg-emerald-950/10' : 'text-zinc-400 hover:text-white hover:bg-zinc-900/40'
+            }`}
+          >
+            <History className="w-4 h-4" />
+            {t.navHistory}
+          </a>
+          <a
+            href="/pricing"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
+              isActive('/pricing') ? 'text-emerald-400 bg-emerald-950/10' : 'text-zinc-400 hover:text-white hover:bg-zinc-900/40'
+            }`}
+          >
+            <CreditCard className="w-4 h-4" />
+            {t.navPricing}
+          </a>
+          <a
+            href="/pitch"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition text-sm font-bold ${
+              isActive('/pitch') ? 'text-emerald-400 bg-emerald-950/10' : 'text-zinc-400 hover:text-white hover:bg-zinc-900/40'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            {t.navPitch}
+          </a>
         </div>
       )}
     </header>
