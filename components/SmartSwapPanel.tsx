@@ -224,10 +224,15 @@ export function SmartSwapPanel({
       setSourcesConsulted(Array.isArray(json.sourcesConsulted) ? json.sourcesConsulted.map(String) : [])
       const derivedQuery = (mapped.categoriesDeclared?.[0] || mapped.name.split(/\s+/).slice(0, 2).join(' ') || 'chocolate biscuit').slice(0, 50)
       setLiveQuery(derivedQuery)
+      const curLabel = mapped.currency || mapped.priceEvidence?.originalCurrency || 'unverified currency'
+      const priceLabel =
+        mapped.price != null
+          ? ` (${curLabel} ${mapped.price}${mapped.priceEvidence?.status ? ` · ${mapped.priceEvidence.status}` : ''})`
+          : ' (PRICE_MISSING)'
       setLiveStatus(
         arabic
-          ? `تم تحميل المنتج الأصلي "${mapped.name}". اضغط "بحث مباشر عن بدائل" للعثور على بدائل حقيقية.`
-          : `Loaded real product "${mapped.name}"${mapped.price != null ? ` (${mapped.currency} ${mapped.price})` : ' (PRICE_MISSING)'}. Now click "Search Live" to discover alternatives.`
+          ? `تم تحميل المنتج الأصلي "${mapped.name}"${priceLabel}. اضغط "بحث مباشر عن بدائل" للعثور على بدائل حقيقية.`
+          : `Loaded real product "${mapped.name}"${priceLabel}. Now click "Search Live" to discover alternatives.`
       )
     } catch (err: unknown) {
       if ((err as { name?: string })?.name === 'AbortError') return
