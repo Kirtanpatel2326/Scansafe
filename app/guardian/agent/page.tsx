@@ -13,6 +13,7 @@ import { parseMoneyBudgetQuery } from '@scansafe/shared/money/currency'
 import { APP_VERSION } from '@scansafe/shared/contracts/version'
 import { createScanRequestId } from '@scansafe/shared/analysis/scan-session'
 import { SmartBasketPanel } from '@/components/SmartBasketPanel'
+import { SmartSwapPanel } from '@/components/SmartSwapPanel'
 import type { Constraint, ProductEvidence } from '@/lib/guardian-agent/orchestrator/types'
 import type { User } from '@supabase/supabase-js'
 import {
@@ -169,7 +170,7 @@ interface HistoryTask {
 
 export default function GuardianAgentPage() {
   const [user, setUser] = useState<User | null>(null)
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<'agent' | 'basket'>('agent')
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<'agent' | 'basket' | 'swap'>('agent')
   const [goal, setGoalRaw] = useState('Find Swaminarayan-safe snacks (no onion, garlic, or hing) up to 250 INR')
   const [constraints, setConstraintsRaw] = useState<string[]>(['swaminarayan'])
   const [budget, setBudgetRaw] = useState('250')
@@ -845,10 +846,26 @@ export default function GuardianAgentPage() {
             <ShoppingBag className="w-4 h-4" />
             Smart Basket v{APP_VERSION}
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveWorkspaceTab('swap')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold border transition cursor-pointer ${
+              activeWorkspaceTab === 'swap'
+                ? 'bg-emerald-500 border-emerald-500 text-black'
+                : 'bg-zinc-900/80 border-emerald-900/60 text-emerald-100 hover:border-emerald-500/50'
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            Smart Swap v{APP_VERSION}
+          </button>
         </div>
 
         {activeWorkspaceTab === 'basket' && (
           <SmartBasketPanel currency={currency} initialBudget={currency === 'INR' ? 500 : 150} />
+        )}
+
+        {activeWorkspaceTab === 'swap' && (
+          <SmartSwapPanel currency={currency} defaultMode="LIVE_PRODUCT" />
         )}
 
         {/* Task History Drawer (If toggled) */}

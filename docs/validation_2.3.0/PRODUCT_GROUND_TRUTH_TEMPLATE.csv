@@ -1,0 +1,2 @@
+product_id,barcode,brand,product_name,market_country,language_mix,panel_photos_count,ground_truth_ingredients,ground_truth_allergens,ground_truth_cross_contact,ground_truth_price,ground_truth_currency,ocr_name_match,ocr_ingredient_precision,ocr_allergen_recall,ocr_price_exact,budget_status_expected,budget_status_actual,latency_ms,error_category,notes
+SAMPLE-TEMPLATE-001,6290000000000,Example Brand,Example Product,UAE,en+ar,2,"Wheat flour, sugar, cocoa","Wheat","May contain peanuts",18.50,AED,,,,,PRICE_MISSING,,,,TEMPLATE ROW — REPLACE WITH REAL PHYSICAL LABEL

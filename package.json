@@ -1,6 +1,6 @@
 {
   "name": "scansafe",
-  "version": "2.2.2",
+  "version": "2.3.0",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
@@ -26,6 +26,7 @@
     "test:dubai": "npx tsx scripts/test-dubai-v22-championship.ts",
     "test:v221": "npx tsx scripts/test-v221-release-candidate.ts",
     "test:v222": "npx tsx scripts/test-v222-final.ts",
+    "test:v230": "npx tsx scripts/test-v230-championship.ts",
     "test:guardian:rls": "npx tsx scripts/test-guardian-rls.ts",
     "test:guardian:integration": "npx tsx scripts/test-guardian-integration.ts"
   },

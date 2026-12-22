@@ -1,0 +1,43 @@
+{
+  "schema_version": "2.3.0",
+  "generated_at": "2026-12-22",
+  "status": "PLANNED_NOT_EXECUTED",
+  "disclosure": "No real-world household pilot or ground-truth product accuracy audit has been completed yet. All pilot metrics are intentionally null to prevent fabricated accuracy claims.",
+  "targets": {
+    "real_packaged_products": 100,
+    "participating_households": 20,
+    "uae_supermarket_products": 20,
+    "arabic_or_bilingual_labels": 20
+  },
+  "measured_real_world_metrics": {
+    "products_audited": 0,
+    "households_completed": 0,
+    "ingredient_extraction_accuracy": null,
+    "allergen_detection_precision": null,
+    "allergen_detection_recall": null,
+    "false_positive_rate": null,
+    "false_negative_rate": null,
+    "missing_evidence_detection_rate": null,
+    "price_extraction_accuracy": null,
+    "currency_recognition_accuracy": null,
+    "budget_calculation_correctness": null,
+    "latency_avg_ms": null,
+    "latency_p50_ms": null,
+    "latency_p95_ms": null,
+    "basket_constraint_violations": null,
+    "task_completion_rate": null,
+    "user_satisfaction_score": null
+  },
+  "separate_automated_synthetic_benchmarks": {
+    "note": "Deterministic software regression tests only — NOT real-world OCR accuracy or customer validation.",
+    "v230_acceptance_assertions": 12,
+    "v222_acceptance_assertions": 17,
+    "v221_rc_assertions": 126,
+    "dubai_suite_assertions": 213,
+    "guardian_benchmark_scenarios": 255,
+    "integration_checks": 26,
+    "rls_simulation_checks": 13,
+    "web_mobile_parity_checks": 109,
+    "mobile_contract_checks": 5
+  }
+}

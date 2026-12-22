@@ -187,7 +187,7 @@ export function SmartBasketPanel({
       runId: 'smart-basket-222',
       goal: `Smart Basket ${budgetOperator === 'lt' ? 'under' : 'up to'} ${basketBudget} ${initialCurrency}`,
       productIds: products.map((p) => p.id),
-      evidenceVersions: ['v2.2.2'],
+      evidenceVersions: ['v2.3.0'],
       constraints: basketResult.householdConstraints,
       familyProfileVersion: `${basketMode}-${activeMembers.map((m) => `${m.id}:${m.constraints.join(',')}`).join('|')}`,
       budget: basketBudget,
@@ -224,8 +224,8 @@ export function SmartBasketPanel({
             <h2 className="text-lg font-extrabold flex items-center gap-2 text-white">
               <Users className="w-5 h-5 text-emerald-400" />
               {arabic
-                ? 'محسّن السلة الذكية 2.2.2 — العائلة / الفرد'
-                : 'Smart Basket 2.2.2 — Household Optimizer'}
+                ? 'محسّن السلة الذكية 2.3.0 — العائلة / الفرد'
+                : 'Smart Basket 2.3.0 — Household Optimizer'}
             </h2>
             <p className="text-xs text-zinc-400 max-w-2xl">
               {arabic

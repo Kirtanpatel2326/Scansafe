@@ -33,6 +33,7 @@ import {
   type PersistenceLifecycleState,
 } from '@/lib/guardian-agent/approval'
 import { APP_VERSION } from '@/packages/shared/contracts/version'
+import { QRCodeSVG } from 'qrcode.react'
 import {
   applyScanFailure,
   applyScanResult,
@@ -42,9 +43,24 @@ import {
   type IsolatedProductScanState,
 } from '@scansafe/shared/analysis/scan-session'
 import { SmartBasketPanel } from '@/components/SmartBasketPanel'
+import { SmartSwapPanel } from '@/components/SmartSwapPanel'
+import { runGuardianSmartSwap } from '@/lib/guardian-agent/smart-swap-engine'
+import { optimizeSmartBasket } from '@/lib/guardian-agent/basket-optimizer'
+import {
+  SYNTHETIC_SWAP_ORIGINAL_BISCUIT,
+  SYNTHETIC_SWAP_PASS1,
+  SYNTHETIC_SWAP_PASS2,
+} from '@/data/dubai-smart-swap-fixtures'
 import type { Constraint, Currency, ProductEvidence } from '@/lib/guardian-agent/orchestrator/types'
 
-type ScenarioKey = 'dubai_chocolate' | 'family_basket' | 'missing_evidence' | 'replanning' | 'real_scan'
+type ScenarioKey =
+  | 'dubai_chocolate'
+  | 'family_basket'
+  | 'missing_evidence'
+  | 'replanning'
+  | 'real_scan'
+  | 'smart_swap'
+  | 'dubai_mission'
 
 const RULE_LABELS: Record<string, { en: string; ar: string }> = {
   egg: { en: 'Avoid eggs', ar: 'تجنب البيض' },
@@ -555,6 +571,17 @@ export default function ChampionshipDemoPage() {
           ? a.allergens_declared.join(', ')
           : ''
 
+        const verifiedPrice = typeof a.price === 'number' && Number.isFinite(a.price) && a.price >= 0 ? a.price : null
+        const verifiedCurrency = typeof a.currency === 'string' && a.currency.trim() ? a.currency.trim().toUpperCase() : null
+        const dynamicPriceMsg =
+          verifiedPrice !== null && verifiedCurrency
+            ? arabic
+              ? `تم استخراج النص والسعر (${verifiedCurrency} ${verifiedPrice}). يرجى تأكيد اكتمال الملصق قبل الاعتماد.`
+              : `Label extracted via /api/analyze with explicit price ${verifiedCurrency} ${verifiedPrice}. Confirm label completeness before relying on this result.`
+            : arabic
+            ? 'تم استخراج النص من الملصق. السعر غير متاح (PRICE_MISSING) واكتمال الملصق يتطلب تأكيدك.'
+            : 'Label extracted via /api/analyze. No verified price was returned (PRICE_MISSING until entered), and label completeness requires your confirmation.'
+
         setScanState((curr) =>
           applyScanResult(
             activeScanReqIdRef.current,
@@ -567,15 +594,13 @@ export default function ChampionshipDemoPage() {
               barcode: a.barcode || null,
               quantityText: a.serving_size || null,
               // OCR never carries over prior product price; only accept explicit price on this response
-              price: typeof a.price === 'number' ? a.price : null,
-              priceCurrency: typeof a.currency === 'string' ? a.currency : null,
+              price: verifiedPrice,
+              priceCurrency: verifiedCurrency,
               imagePreviewUrl: dataUrl,
               evidenceSource: `Vision OCR (${file.name})`,
               // P0 invariant: never auto-mark label complete solely because OCR succeeded
               userConfirmedComplete: false,
-              statusMessage: arabic
-                ? 'تم استخراج النص من الملصق. السعر واكتمال الملصق يتطلبان تحققًا صريحًا.'
-                : 'Label extracted via /api/analyze. Price was reset (PRICE_MISSING until entered or verified), and label completeness requires your confirmation.',
+              statusMessage: dynamicPriceMsg,
             },
             curr
           ).state
@@ -727,54 +752,70 @@ export default function ChampionshipDemoPage() {
               </button>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 shrink-0 text-center">
-            <div className="rounded-2xl border border-emerald-900/50 bg-zinc-900 px-4 py-3">
-              <p className="text-xl font-black text-emerald-400">v{APP_VERSION}</p>
+          <div className="grid grid-cols-3 gap-3 shrink-0 items-center text-center">
+            <div className="rounded-2xl border border-emerald-900/50 bg-zinc-900 px-3 py-3">
+              <p className="text-lg font-black text-emerald-400">v{APP_VERSION}</p>
               <p className="text-[10px] uppercase tracking-wider text-zinc-400">
-                {arabic ? 'المحرك' : 'Release'}
+                {arabic ? 'الإصدار' : 'Release'}
               </p>
             </div>
-            <div className="rounded-2xl border border-emerald-900/50 bg-zinc-900 px-4 py-3">
-              <p className="text-xl font-black text-emerald-300">AED</p>
+            <div className="rounded-2xl border border-emerald-900/50 bg-zinc-900 px-3 py-3">
+              <p className="text-lg font-black text-emerald-300">AED</p>
               <p className="text-[10px] uppercase tracking-wider text-zinc-400">
                 {arabic ? 'وحدات صغرى' : 'Minor Units'}
               </p>
             </div>
+            <div className="rounded-2xl border border-emerald-900/50 bg-white p-2 flex flex-col items-center justify-center" title="Scan to open https://scansafe.co.in/championship">
+              <QRCodeSVG value="https://scansafe.co.in/championship" size={56} level="M" />
+              <span className="text-[8px] font-black text-black mt-0.5 uppercase tracking-wider">Judge QR</span>
+            </div>
           </div>
         </section>
 
-        {/* Scenario Switcher (A–E) */}
-        <div ref={scenariosRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 scroll-mt-20">
+        {/* Scenario Switcher (A–G) */}
+        <div ref={scenariosRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 scroll-mt-20">
           {[
             {
               key: 'dubai_chocolate' as ScenarioKey,
-              title: arabic ? 'أ — شوكولاتة دبي' : 'A — Dubai Chocolate',
-              desc: arabic ? '50 / 65 / 19 + حد 21 درهم' : 'AED 50, 65, 19 & <21 vs ≤21',
+              title: arabic ? 'أ — شوكولاتة دبي' : 'A — Dubai Choc',
+              desc: arabic ? '50 / 65 / 19 + حد 21' : 'AED 50, 65, 19, <21',
               Icon: ShieldCheck,
             },
             {
               key: 'family_basket' as ScenarioKey,
               title: arabic ? 'ب — سلة العائلة' : 'B — Smart Basket',
-              desc: arabic ? 'بحث محدود دقيق لـ 4 أفراد' : 'Exact bounded household optimizer',
+              desc: arabic ? 'بحث محدود دقيق' : 'Exact AED optimizer',
               Icon: ShoppingBasket,
             },
             {
               key: 'missing_evidence' as ScenarioKey,
-              title: arabic ? 'ج — نقص الأدلة' : 'C — Missing Evidence',
-              desc: arabic ? 'رفض التخمين عند نقص البيانات' : 'Fail-closed responsible AI',
+              title: arabic ? 'ج — نقص الأدلة' : 'C — Missing Data',
+              desc: arabic ? 'رفض التخمين' : 'Fail-closed AI',
               Icon: FileQuestion,
             },
             {
               key: 'replanning' as ScenarioKey,
               title: arabic ? 'د — إعادة التخطيط' : 'D — Replanning',
-              desc: arabic ? 'فصل أفضل 3 عن البدائل' : 'Top-3 shortlist + alternatives',
+              desc: arabic ? '3 + بديل إضافي' : 'Top-3 + alternatives',
               Icon: Sparkles,
             },
             {
               key: 'real_scan' as ScenarioKey,
-              title: arabic ? 'هـ — منتج حقيقي' : 'E — Real Product Scan',
-              desc: arabic ? 'صورة OCR أو إدخال يدوي' : 'Upload label or manual verifier',
+              title: arabic ? 'هـ — منتج حقيقي' : 'E — Real Scan',
+              desc: arabic ? 'OCR / إدخال يدوي' : 'Upload / manual check',
               Icon: Camera,
+            },
+            {
+              key: 'smart_swap' as ScenarioKey,
+              title: arabic ? 'و — البديل الذكي' : 'F — Smart Swap',
+              desc: arabic ? 'مقارنة وحفظ معتمد' : 'Flagship swap flow',
+              Icon: Sparkles,
+            },
+            {
+              key: 'dubai_mission' as ScenarioKey,
+              title: arabic ? 'ز — مهمة دبي' : 'G — Family Mission',
+              desc: arabic ? '3 بسكويت ضمن 100' : '3 biscuits ≤ AED 100',
+              Icon: ShoppingBasket,
             },
           ].map(({ key, title, desc, Icon }) => {
             const active = scenario === key
@@ -1556,6 +1597,87 @@ export default function ChampionshipDemoPage() {
             )}
           </section>
         )}
+
+        {/* ==================== SCENARIO F: GUARDIAN SMART SWAP ==================== */}
+        {scenario === 'smart_swap' && (
+          <SmartSwapPanel key={`swap-${resetKey}`} arabic={arabic} currency="AED" defaultMode="GUIDED_DEMO" />
+        )}
+
+        {/* ==================== SCENARIO G: DUBAI FAMILY SHOPPING MISSION ==================== */}
+        {scenario === 'dubai_mission' && (() => {
+          const missionSwap = runGuardianSmartSwap({
+            runId: 'dubai-mission-230',
+            mode: 'GUIDED_DEMO',
+            originalProduct: SYNTHETIC_SWAP_ORIGINAL_BISCUIT,
+            pass1Candidates: SYNTHETIC_SWAP_PASS1,
+            pass2Candidates: SYNTHETIC_SWAP_PASS2,
+            constraints: ['egg', 'peanut'],
+            currency: 'AED',
+            maxBudget: 100,
+            budgetOperator: 'lte',
+            targetCount: 3,
+            enableReplanning: true,
+          })
+          const missionBasket = optimizeSmartBasket({
+            products: missionSwap.recommended.map((r) => r.product),
+            members: [
+              { id: 'p1', name: 'Parent 1', constraints: ['egg'] },
+              { id: 'p2', name: 'Parent 2', constraints: ['peanut'] },
+            ],
+            totalBudget: 100,
+            currency: 'AED',
+            targetItemCount: 3,
+            preferLowSugar: false,
+          })
+          return (
+            <section className="rounded-3xl border border-emerald-900/50 bg-zinc-950 p-6 space-y-5">
+              <div className="space-y-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-950/20 px-3 py-0.5 text-[10px] font-black uppercase text-amber-200">
+                  {arabic ? 'مهمة تسوق دبي · بيانات اصطناعية معلنة بوضوح' : 'Dubai Family Mission · Labeled Synthetic Demo'}
+                </span>
+                <h2 className="text-xl font-black text-white">
+                  {arabic
+                    ? '“اعثر على ثلاثة بسكويت شوكولاتة مناسبة لعائلتي في دبي بدون بيض أو فول سوداني ضمن AED 100”'
+                    : '“Find three suitable chocolate biscuits for my family in Dubai. Avoid eggs and peanuts. Keep the entire basket within AED 100.”'}
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  {arabic
+                    ? 'تم تفسير الهدف الحقيقي، فحص المنتجات، إزالة المكرر، إعادة التخطيط عند النقص، وبناء سلة العائلة بدقة.'
+                    : 'Runs live through runGuardianSmartSwap + optimizeSmartBasket with zero hardcoded answers — separating unsuitable replacements and staying strictly inside AED 100.'}
+                </p>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/20 p-4">
+                  <p className="text-[10px] uppercase text-emerald-300 font-bold">{arabic ? 'السلة النهائية' : 'Final Basket'}</p>
+                  <p className="text-2xl font-black text-white mt-1">{missionBasket.selected.length} / 3</p>
+                </div>
+                <div className="rounded-2xl border border-zinc-800 bg-black p-4">
+                  <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'الإجمالي' : 'Total Spent'}</p>
+                  <p className="text-2xl font-black text-emerald-400 mt-1">AED {missionBasket.totalSpent.toFixed(2)}</p>
+                </div>
+                <div className="rounded-2xl border border-zinc-800 bg-black p-4">
+                  <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'المتبقي' : 'Remaining'}</p>
+                  <p className="text-2xl font-black text-white mt-1">AED {missionBasket.remainingBudget.toFixed(2)}</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {missionBasket.selected.map((s, idx) => (
+                  <div key={s.productId} className="rounded-2xl border border-emerald-500/40 bg-zinc-900 p-4 space-y-1">
+                    <span className="text-[10px] font-black text-emerald-400 uppercase">#{idx + 1} · AED {s.lineTotal.toFixed(2)}</span>
+                    <p className="text-sm font-bold text-white">{s.name}</p>
+                    <p className="text-[11px] text-zinc-400">{s.evidenceSource}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-2xl border border-zinc-800 bg-black p-4 space-y-1 text-xs text-zinc-300">
+                <p className="text-[10px] font-black uppercase text-emerald-400">{arabic ? 'سجل التنفيذ الفعلي' : 'Actual Execution Events'}</p>
+                {missionSwap.timeline.map((ev) => (
+                  <p key={ev.step}><strong className="text-emerald-400">[{ev.step}]</strong> {ev.message}</p>
+                ))}
+              </div>
+            </section>
+          )
+        })()}
 
         <footer className="text-center text-xs text-zinc-400 pt-4 border-t border-emerald-950/60">
           {arabic
