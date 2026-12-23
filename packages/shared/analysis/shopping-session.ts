@@ -1,14 +1,16 @@
 /**
- * ScanSafe Guardian AI 2.3.3 — Unified Canonical Shopping Session & Basket State
+ * ScanSafe Guardian AI 2.3.4 — Unified Canonical Shopping Session & Basket State
  *
  * Fixes:
- * - FIX 1: Deterministic `validateBasketMutation()` enforced inside `updateBasketQuantity()`,
+ * - v2.3.4 FINAL SAFETY HOTFIX: `undoLastReplacementWithValidation()` & `undoLastReplacement()`
+ *   now run the exact same deterministic `validateFinalApprovalGate()` checks used by Smart Swap
+ *   approvals & quantity updates BEFORE restoring any `previousEntrySnapshot`. Rejects atomically
+ *   with structured English & Arabic explanations and zero mutation to basket/history/revision.
+ *   Remove-only undo (no previous entry snapshot) remains safely allowed.
+ * - v2.3.3 FIX 1: Deterministic `validateBasketMutation()` enforced inside `updateBasketQuantity()`,
  *   add, replace, direct qty set, and approval gate — IMPOSSIBLE to bypass hard budget with "+".
- * - FIX 3: Separates `CURRENT_BASKET_SAVINGS` (exclusively from active replacement lines
- *   still in `session.basket`, tracking `rootOriginalUnitPrice` & `originalBaselineQty` to prevent
- *   chained double-counting and extra-unit fake savings) from `HISTORICAL_REPLACEMENT_ACTIVITY`.
- *   Removing/clearing a replacement ALWAYS drops current verified savings to AED 0.
- * - Preserves all v2.3.2 invariants + migrates v2.3.1 / v2.3.2 sessions cleanly.
+ * - v2.3.3 FIX 3: Separates `CURRENT_BASKET_SAVINGS` from `HISTORICAL_REPLACEMENT_ACTIVITY`.
+ * - Preserves all v2.3.2 invariants + migrates v2.3.1 / v2.3.2 / v2.3.3 sessions cleanly.
  */
 
 import { evaluateDeterministicSafety, toMinorCurrencyUnits } from '../../../lib/guardian-agent/orchestrator/verifier'
@@ -35,6 +37,7 @@ export interface BasketEntry {
   currency: Currency | null
   priceStatus: PriceEvidenceStatus
   priceSource: string
+  priceObservedAt?: string | null
   quantityGrams?: number
   quantityText?: string
   evidenceSource: string
@@ -69,7 +72,7 @@ export interface ReplacementRecord {
 }
 
 export interface UnifiedShoppingSession {
-  version: '2.3.3'
+  version: '2.3.4'
   sessionId: string
   revision: number
   mode: ShoppingSessionMode
@@ -91,7 +94,8 @@ export interface UnifiedShoppingSession {
   updatedAt: string
 }
 
-export const SESSION_STORAGE_KEY = 'scansafe_shopping_session_v233'
+export const SESSION_STORAGE_KEY = 'scansafe_shopping_session_v234'
+export const LEGACY_SESSION_KEY_233 = 'scansafe_shopping_session_v233'
 export const LEGACY_SESSION_KEY_232 = 'scansafe_shopping_session_v232'
 export const LEGACY_SESSION_KEY_231 = 'scansafe_shopping_session_v231'
 export const MAX_BASKET_ITEM_QUANTITY = 20
@@ -111,7 +115,7 @@ export function createInitialShoppingSession(
   constraints: Constraint[] = []
 ): UnifiedShoppingSession {
   return {
-    version: '2.3.3',
+    version: '2.3.4',
     sessionId: createOperationId('sess'),
     revision: 1,
     mode,
@@ -164,8 +168,15 @@ export function revalidateBasketAgainstConstraints(
       reasons.push('Precautionary cross-contact warning matches updated restriction(s).')
     } else if (ev.allergenStatus === 'CONFLICTING') {
       reasons.push('Unverified free-from claim under updated restriction(s).')
-    } else if (!item.labelComplete) {
+    } else if (!item.labelComplete || !item.ingredients.trim() || !item.allergenStatement.trim()) {
       reasons.push('Incomplete label evidence — inspect physical package.')
+    }
+    if (item.unitPrice === null || !Number.isFinite(item.unitPrice) || item.unitPrice < 0) {
+      reasons.push('Price missing or invalid — confirm local shelf price.')
+    } else if (item.currency !== currency || item.priceStatus === 'CURRENCY_MISMATCH' || item.priceStatus === 'CURRENCY_UNKNOWN') {
+      reasons.push(`Price currency (${item.currency || 'unknown'}) does not match shopping currency ${currency}.`)
+    } else if (item.priceStatus === 'PRICE_EXPIRED') {
+      reasons.push('Price observation expired (>12 months) — re-confirm shelf price.')
     }
     return {
       ...item,
@@ -182,6 +193,22 @@ export function updateSessionConstraints(
   return {
     ...session,
     revision: session.revision + 1,
+    constraints: unique,
+    basket: revalidateBasketAgainstConstraints(session.basket, unique, session.currency),
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+export function switchActiveProfile(
+  session: UnifiedShoppingSession,
+  profileName: string,
+  profileConstraints: Constraint[]
+): UnifiedShoppingSession {
+  const unique = [...new Set(profileConstraints)]
+  return {
+    ...session,
+    revision: session.revision + 1,
+    activeProfileName: profileName.trim() || session.activeProfileName,
     constraints: unique,
     basket: revalidateBasketAgainstConstraints(session.basket, unique, session.currency),
     updatedAt: new Date().toISOString(),
@@ -476,6 +503,7 @@ export function applyApprovedSwapToBasket(
     currency: params.replacementCurrency,
     priceStatus: params.priceStatus,
     priceSource: params.priceSource,
+    priceObservedAt: new Date().toISOString(),
     quantityGrams: params.replacement.quantityGrams,
     quantityText: params.replacement.quantityText,
     evidenceSource: params.replacement.evidenceSource,
@@ -534,18 +562,356 @@ export function applyApprovedSwapToBasket(
   }
 }
 
-export function undoLastReplacement(session: UnifiedShoppingSession): UnifiedShoppingSession {
-  if (session.replacementHistory.length === 0) return session
-  const [latest, ...rest] = session.replacementHistory
-  const filtered = session.basket.filter((b) => b.productId !== latest.replacementProductId)
-  const nextBasket = latest.previousEntrySnapshot ? [latest.previousEntrySnapshot, ...filtered] : filtered
-  return {
-    ...session,
-    revision: session.revision + 1,
-    basket: nextBasket,
-    replacementHistory: rest,
-    updatedAt: new Date().toISOString(),
+export interface UndoReplacementOptions {
+  opId?: string
+  expectedSessionRevision?: number
+  nowMs?: number
+}
+
+export interface UndoReplacementResult {
+  session: UnifiedShoppingSession
+  applied: boolean
+  mode: 'REMOVE_ONLY' | 'RESTORE_PREVIOUS' | 'NO_HISTORY' | 'BLOCKED'
+  rejectionCodes: ApprovalRejectionCode[]
+  rejectionMessages: string[]
+  rejectionMessagesAr: string[]
+  explanation: string | null
+  explanationAr: string | null
+  restoredProductId: string | null
+  removedProductId: string | null
+}
+
+function formatMinorTrimmed(minor: number): string {
+  const abs = Math.abs(minor)
+  return abs % 100 === 0 ? String(abs / 100) : (abs / 100).toFixed(2)
+}
+
+function buildUndoRejectionExplanations(
+  codes: ApprovalRejectionCode[],
+  prev: BasketEntry,
+  session: UnifiedShoppingSession,
+  allergenHits: string[],
+  exceedByMinor: number | null
+): {
+  explanation: string
+  explanationAr: string
+  rejectionMessagesAr: string[]
+} {
+  const enParts: string[] = []
+  const arParts: string[] = []
+  const messagesAr: string[] = []
+  const arAllergenMap: Record<string, string> = {
+    milk: 'الحليب',
+    dairy: 'الألبان',
+    egg: 'البيض',
+    peanut: 'الفول السوداني',
+    peanuts: 'الفول السوداني',
+    gluten: 'الجلوتين',
+    wheat: 'القمح',
+    soy: 'الصويا',
+    sesame: 'السمسم',
+    tree_nut: 'المكسرات',
+    nuts: 'المكسرات',
   }
+
+  if (codes.includes('ALLERGEN_CONFLICT')) {
+    const rawHits = allergenHits.length
+      ? allergenHits.map((h) => h.split(':')[0].trim()).filter((v, i, a) => a.indexOf(v) === i)
+      : session.constraints.length
+      ? [...session.constraints]
+      : ['restricted ingredient']
+    const cleanHits = rawHits.join(', ')
+    const cleanHitsAr = rawHits.map((h) => arAllergenMap[h.toLowerCase()] || h).join('، ')
+    enParts.push(`contains ${cleanHits}`)
+    arParts.push(`يحتوي على ${cleanHitsAr}`)
+    messagesAr.push(`محظور (ALLERGEN_CONFLICT): يحتوي المنتج على مكون محظور (${cleanHitsAr}).`)
+  }
+  if (codes.includes('PRECAUTIONARY_ALLERGEN_REVIEW')) {
+    enParts.push('carries a precautionary cross-contact warning matching your restrictions')
+    arParts.push('يحمل تحذير تلامس عرضي يتعارض مع قيودك')
+    messagesAr.push('محظور (PRECAUTIONARY_ALLERGEN_REVIEW): تحذير تلامس عرضي يطابق قيودك النشطة.')
+  }
+  if (codes.includes('INSUFFICIENT_LABEL_EVIDENCE')) {
+    enParts.push('has incomplete ingredient or allergen evidence')
+    arParts.push('بيانات مكوناته أو مسببات الحساسية غير مكتملة')
+    messagesAr.push('محظور (INSUFFICIENT_LABEL_EVIDENCE): إعلان المكونات أو مسببات الحساسية غير مكتمل ويتطلب مراجعة.')
+  }
+  if (codes.includes('PRICE_MISSING')) {
+    enParts.push('has a missing or invalid price')
+    arParts.push('سعره مفقود أو غير صالح')
+    messagesAr.push('محظور (PRICE_MISSING): سعر المنتج مفقود أو غير صالح.')
+  }
+  if (codes.includes('PRICE_EXPIRED')) {
+    enParts.push('has an expired price observation')
+    arParts.push('سعره منتهي الصلاحية')
+    messagesAr.push('محظور (PRICE_EXPIRED): مرّ أكثر من 12 شهرًا على رصد السعر.')
+  }
+  if (codes.includes('CURRENCY_MISMATCH')) {
+    const curLabel = prev.currency || 'an unverified currency'
+    enParts.push(`is priced in ${curLabel} instead of ${session.currency}`)
+    arParts.push(`سعره بعملة ${prev.currency || 'غير مؤكدة'} بدلاً من ${session.currency}`)
+    messagesAr.push(`محظور (CURRENCY_MISMATCH): عملة المنتج (${prev.currency || 'غير مؤكدة'}) لا تطابق عملة التسوق (${session.currency}).`)
+  }
+  if (codes.includes('OVER_ITEM_BUDGET') && session.itemBudgetCap !== null && prev.unitPrice !== null) {
+    const overItem = `${session.currency} ${prev.unitPrice.toFixed(2)}`
+    enParts.push(`has a unit price (${overItem}) above your item limit (${session.currency} ${session.itemBudgetCap.toFixed(2)})`)
+    arParts.push(`سعر الوحدة (${overItem}) يتجاوز حد المنتج (${session.currency} ${session.itemBudgetCap.toFixed(2)})`)
+    messagesAr.push(`محظور (OVER_ITEM_BUDGET): يتجاوز سعر الوحدة حد المنتج المحدد.`)
+  }
+  if (codes.includes('OVER_BASKET_BUDGET')) {
+    if (exceedByMinor !== null && exceedByMinor > 0) {
+      const overStr = `${session.currency} ${formatMinorTrimmed(exceedByMinor)}`
+      enParts.push(`exceeds your current budget by ${overStr}`)
+      arParts.push(`يتجاوز ميزانيتك الحالية بمقدار ${overStr}`)
+      messagesAr.push(`محظور (OVER_BASKET_BUDGET): يتجاوز الميزانية الحالية بمقدار ${overStr}.`)
+    } else {
+      enParts.push('exceeds your current basket budget')
+      arParts.push('يتجاوز ميزانية السلة الحالية')
+      messagesAr.push('محظور (OVER_BASKET_BUDGET): يتجاوز ميزانية السلة الحالية.')
+    }
+  }
+  if (codes.includes('INVALID_QUANTITY')) {
+    enParts.push('has an invalid quantity')
+    arParts.push('كميته غير صالحة')
+    messagesAr.push('محظور (INVALID_QUANTITY): الكمية غير صالحة.')
+  }
+  if (codes.includes('SESSION_REVISION_CHANGED')) {
+    enParts.push('cannot run because the shopping session changed before undo completed')
+    arParts.push('تغيّرت جلسة التسوق قبل إتمام التراجع')
+    messagesAr.push('محظور (SESSION_REVISION_CHANGED): تغيّرت جلسة التسوق؛ أعد المحاولة.')
+  }
+  if (codes.includes('DUPLICATE_ACTION')) {
+    enParts.push('already ran this undo action')
+    arParts.push('تم تنفيذ عملية التراجع هذه مسبقًا')
+    messagesAr.push('محظور (DUPLICATE_ACTION): تم تنفيذ عملية التراجع هذه مسبقًا.')
+  }
+
+  const explanation = enParts.length > 0
+    ? `Cannot restore this product because it ${enParts.join(' and ')}.`
+    : 'Cannot restore this product under your current safety and budget rules.'
+  const explanationAr = arParts.length > 0
+    ? `لا يمكن استعادة هذا المنتج لأنه ${arParts.join(' و')}.`
+    : 'لا يمكن استعادة هذا المنتج وفق قواعد الأمان والميزانية الحالية.'
+
+  return { explanation, explanationAr, rejectionMessagesAr: messagesAr }
+}
+
+/**
+ * v2.3.4 FINAL SAFETY HOTFIX — Universal Validated Undo.
+ * Re-validates any `previousEntrySnapshot` through `validateFinalApprovalGate()` against
+ * current restrictions, household profile rules, label completeness, currency, price freshness,
+ * projected basket total, item cap, session revision, and idempotency BEFORE mutating state.
+ * Remove-only undo (no previous entry) always remains safely allowed.
+ */
+export function undoLastReplacementWithValidation(
+  session: UnifiedShoppingSession,
+  options?: UndoReplacementOptions
+): UndoReplacementResult {
+  if (session.replacementHistory.length === 0) {
+    return {
+      session,
+      applied: false,
+      mode: 'NO_HISTORY',
+      rejectionCodes: [],
+      rejectionMessages: [],
+      rejectionMessagesAr: [],
+      explanation: null,
+      explanationAr: null,
+      restoredProductId: null,
+      removedProductId: null,
+    }
+  }
+
+  const [latest, ...rest] = session.replacementHistory
+  const effectiveOpId = options?.opId ?? `undo_${latest.opId}`
+
+  // Guard 1: Duplicate undo / idempotency
+  if (!effectiveOpId || session.processedOpIds.includes(effectiveOpId)) {
+    const msg = 'This undo operation was already executed (duplicate action blocked).'
+    const msgAr = 'تم تنفيذ عملية التراجع هذه مسبقًا (تم منع التكرار).'
+    return {
+      session,
+      applied: false,
+      mode: 'BLOCKED',
+      rejectionCodes: ['DUPLICATE_ACTION'],
+      rejectionMessages: [msg],
+      rejectionMessagesAr: [msgAr],
+      explanation: msg,
+      explanationAr: msgAr,
+      restoredProductId: null,
+      removedProductId: null,
+    }
+  }
+
+  // Guard 2: Stale session revision
+  if (
+    options?.expectedSessionRevision !== undefined &&
+    options.expectedSessionRevision !== session.revision
+  ) {
+    const msg = `Session changed (expected revision #${options.expectedSessionRevision}, current #${session.revision}). Review basket before undoing.`
+    const msgAr = `تغيّرت الجلسة (المراجعة المتوقعة #${options.expectedSessionRevision}، الحالية #${session.revision}). راجع السلة قبل التراجع.`
+    return {
+      session,
+      applied: false,
+      mode: 'BLOCKED',
+      rejectionCodes: ['SESSION_REVISION_CHANGED'],
+      rejectionMessages: [msg],
+      rejectionMessagesAr: [msgAr],
+      explanation: msg,
+      explanationAr: msgAr,
+      restoredProductId: null,
+      removedProductId: null,
+    }
+  }
+
+  const filtered = session.basket.filter((b) => b.productId !== latest.replacementProductId)
+
+  // Case A: Remove-only undo (no earlier product snapshot to restore) — always safe & allowed!
+  if (!latest.previousEntrySnapshot) {
+    return {
+      applied: true,
+      mode: 'REMOVE_ONLY',
+      rejectionCodes: [],
+      rejectionMessages: [],
+      rejectionMessagesAr: [],
+      explanation: null,
+      explanationAr: null,
+      restoredProductId: null,
+      removedProductId: latest.replacementProductId,
+      session: {
+        ...session,
+        revision: session.revision + 1,
+        basket: filtered,
+        replacementHistory: rest,
+        processedOpIds: [...session.processedOpIds.slice(-100), effectiveOpId],
+        updatedAt: new Date().toISOString(),
+      },
+    }
+  }
+
+  // Case B: Restore previous entry snapshot — MUST pass universal deterministic safety & budget gate!
+  const prev = latest.previousEntrySnapshot
+  const existingBasketOtherMinor = filtered.reduce((acc, item) => {
+    if (item.productId === prev.productId) return acc
+    if (item.unitPrice !== null && Number.isFinite(item.unitPrice) && item.currency === session.currency) {
+      return acc + toMinorCurrencyUnits(item.unitPrice) * item.quantity
+    }
+    return acc
+  }, 0)
+
+  const prevSafety = evaluateDeterministicSafety(
+    {
+      id: prev.productId,
+      name: prev.name,
+      brand: prev.brand,
+      ingredients: prev.ingredients || '',
+      allergenStatement: prev.allergenStatement || '',
+      labelComplete: prev.labelComplete,
+      evidenceSource: prev.evidenceSource,
+      sourceType: prev.mode === 'LIVE_MODE' ? 'OPEN_FOOD_FACTS_CROWDSOURCED' : 'SYNTHETIC_BENCHMARK_FIXTURE',
+      verificationStatus: prev.mode === 'LIVE_MODE' ? 'CROWDSOURCED_COMMUNITY' : 'SYNTHETIC_FIXTURE',
+      evidenceLimitations: [],
+      price: prev.unitPrice ?? undefined,
+      currency: prev.currency ?? undefined,
+    },
+    session.constraints,
+    undefined,
+    session.currency,
+    'lte'
+  )
+
+  const gate = validateFinalApprovalGate({
+    opId: effectiveOpId,
+    processedOpIds: session.processedOpIds,
+    expectedSessionRevision: options?.expectedSessionRevision,
+    currentSessionRevision: session.revision,
+    originalProductId: latest.replacementProductId,
+    replacement: {
+      id: prev.productId,
+      name: prev.name,
+      brand: prev.brand,
+      ingredients: prev.ingredients || '',
+      allergenStatement: prev.allergenStatement || '',
+      labelComplete: prev.labelComplete,
+      evidenceSource: prev.evidenceSource,
+      sourceType: prev.mode === 'LIVE_MODE' ? 'OPEN_FOOD_FACTS_CROWDSOURCED' : 'SYNTHETIC_BENCHMARK_FIXTURE',
+      verificationStatus: prev.mode === 'LIVE_MODE' ? 'CROWDSOURCED_COMMUNITY' : 'SYNTHETIC_FIXTURE',
+      evidenceLimitations: [],
+    },
+    replacementPrice: prev.unitPrice,
+    replacementCurrency: prev.currency,
+    priceStatus: prev.priceStatus,
+    quantity: prev.quantity,
+    activeConstraints: session.constraints,
+    shoppingCurrency: session.currency,
+    itemBudgetCap: session.itemBudgetCap,
+    basketBudget: session.maxBudget,
+    existingBasketOtherMinor,
+    priceObservedAt: prev.priceObservedAt ?? prev.addedAt ?? null,
+    nowMs: options?.nowMs,
+  })
+
+  if (!gate.ok) {
+    const exceedByMinor =
+      gate.remainingBasketMinor !== null && gate.remainingBasketMinor < 0
+        ? Math.abs(gate.remainingBasketMinor)
+        : null
+    const formatted = buildUndoRejectionExplanations(gate.codes, prev, session, prevSafety.allergenHits, exceedByMinor)
+    // Atomic rejection: return exact unmodified session!
+    return {
+      session,
+      applied: false,
+      mode: 'BLOCKED',
+      rejectionCodes: gate.codes,
+      rejectionMessages: gate.messages,
+      rejectionMessagesAr: formatted.rejectionMessagesAr,
+      explanation: formatted.explanation,
+      explanationAr: formatted.explanationAr,
+      restoredProductId: null,
+      removedProductId: null,
+    }
+  }
+
+  // Compatible & within budget — restore cleanly at previous slot (preserving rest of basket)
+  const restoredEntry: BasketEntry = {
+    ...prev,
+    flaggedForReviewReasons: undefined,
+  }
+  const repIdx = session.basket.findIndex((b) => b.productId === latest.replacementProductId)
+  const withoutPrevDup = session.basket.filter((b) => b.productId !== prev.productId)
+  let nextBasket: BasketEntry[]
+  if (repIdx >= 0) {
+    nextBasket = session.basket
+      .map((b, i) => (i === repIdx ? restoredEntry : b))
+      .filter((b, i) => i === repIdx || b.productId !== prev.productId)
+  } else {
+    nextBasket = [restoredEntry, ...withoutPrevDup]
+  }
+
+  return {
+    applied: true,
+    mode: 'RESTORE_PREVIOUS',
+    rejectionCodes: [],
+    rejectionMessages: [],
+    rejectionMessagesAr: [],
+    explanation: null,
+    explanationAr: null,
+    restoredProductId: prev.productId,
+    removedProductId: latest.replacementProductId,
+    session: {
+      ...session,
+      revision: session.revision + 1,
+      basket: nextBasket,
+      replacementHistory: rest,
+      processedOpIds: [...session.processedOpIds.slice(-100), effectiveOpId],
+      updatedAt: new Date().toISOString(),
+    },
+  }
+}
+
+/** Backwards-compatible wrapper that strictly enforces universal safety & budget validation! */
+export function undoLastReplacement(session: UnifiedShoppingSession): UnifiedShoppingSession {
+  return undoLastReplacementWithValidation(session).session
 }
 
 export interface QuantityUpdateResult {
@@ -702,7 +1068,7 @@ export function computeBasketTotals(session: UnifiedShoppingSession): BasketTota
 
 export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShoppingSession | null {
   try {
-    if ((raw.version === '2.3.3' || raw.version === '2.3.2' || raw.version === '2.3.1') && Array.isArray(raw.basket)) {
+    if ((raw.version === '2.3.4' || raw.version === '2.3.3' || raw.version === '2.3.2' || raw.version === '2.3.1') && Array.isArray(raw.basket)) {
       const currency = (raw.currency as Currency) || 'AED'
       const constraints = Array.isArray(raw.constraints) ? (raw.constraints as Constraint[]) : []
       const maxBudget = typeof raw.maxBudget === 'number' && Number.isFinite(raw.maxBudget) ? raw.maxBudget : null
@@ -721,6 +1087,7 @@ export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShopp
         currency: typeof b.currency === 'string' ? (b.currency as Currency) : null,
         priceStatus: (b.priceStatus as PriceEvidenceStatus) || 'PRICE_MISSING',
         priceSource: String(b.priceSource || 'Migrated session'),
+        priceObservedAt: typeof b.priceObservedAt === 'string' ? b.priceObservedAt : null,
         evidenceSource: String(b.evidenceSource || 'Migrated session'),
         mode: (b.mode as ShoppingSessionMode) || 'LIVE_MODE',
         rootOriginalProductId: typeof b.rootOriginalProductId === 'string' ? b.rootOriginalProductId : undefined,
@@ -743,7 +1110,7 @@ export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShopp
         addedAt: String(b.addedAt || new Date().toISOString()),
       }))
       return {
-        version: '2.3.3',
+        version: '2.3.4',
         sessionId: String(raw.sessionId || createOperationId('sess')),
         revision: (typeof raw.revision === 'number' ? raw.revision : 1),
         mode: (raw.mode as ShoppingSessionMode) || 'LIVE_MODE',
@@ -773,6 +1140,7 @@ export function loadStoredSession(): UnifiedShoppingSession | null {
   try {
     const raw =
       window.localStorage.getItem(SESSION_STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_SESSION_KEY_233) ||
       window.localStorage.getItem(LEGACY_SESSION_KEY_232) ||
       window.localStorage.getItem(LEGACY_SESSION_KEY_231)
     if (!raw) return null

@@ -87,6 +87,7 @@ export interface SmartSwapPanelProps {
   onRequestScanOriginal?: () => void
   onOpenBasket?: () => void
   onUndoLastReplacement?: () => void
+  undoError?: string | null
   canUndo?: boolean
 }
 
@@ -139,6 +140,7 @@ export function SmartSwapPanel({
   onRequestScanOriginal,
   onOpenBasket,
   onUndoLastReplacement,
+  undoError = null,
   canUndo = false,
 }: SmartSwapPanelProps) {
   // Uncontrolled fallbacks used ONLY when rendered standalone without a parent session!
@@ -549,7 +551,7 @@ export function SmartSwapPanel({
       [productId]: {
         amount: Number(num.toFixed(2)),
         currency: editingPriceCur,
-        source: 'User-confirmed shelf price (Smart Swap 2.3.3)',
+        source: 'User-confirmed shelf price (Smart Swap 2.3.4)',
         observedAt: new Date().toISOString(),
       },
     }))
@@ -648,8 +650,8 @@ export function SmartSwapPanel({
             <h2 className="text-lg font-extrabold flex items-center gap-2 text-white">
               <Sparkles className="w-5 h-5 text-emerald-400" />
               {arabic
-                ? 'Guardian Smart Swap 2.3.3 — البديل الذكي وإنقاذ Guardian'
-                : 'Guardian Smart Swap 2.3.3 — Unified Session & Guardian Rescue'}
+                ? 'Guardian Smart Swap 2.3.4 — البديل الذكي وإنقاذ Guardian'
+                : 'Guardian Smart Swap 2.3.4 — Unified Session & Guardian Rescue'}
             </h2>
             <p className="text-xs text-zinc-400 max-w-2xl">
               {arabic
@@ -1182,6 +1184,8 @@ export function SmartSwapPanel({
                     <p key={i}>• {m}</p>
                   ))}
                 </div>
+              ) : undoError ? (
+                <span role="alert" className="text-amber-300 font-bold">{undoError}</span>
               ) : gatePreview && !gatePreview.ok ? (
                 <div className="text-red-300 font-bold space-y-0.5">
                   {gatePreview.messages.map((m, i) => (

@@ -57,7 +57,7 @@ import {
   saveStoredSession,
   setSessionScannedProduct,
   switchSessionMode,
-  undoLastReplacement,
+  undoLastReplacementWithValidation,
   updateBasketQuantityWithValidation,
   updateSessionBudget,
   updateSessionConstraints,
@@ -316,6 +316,7 @@ export default function ChampionshipDemoPage() {
   const [imageQuality, setImageQuality] = useState<ImageQualityResult | null>(null)
   const activeScanAbortRef = useRef<AbortController | null>(null)
   const activeScanReqIdRef = useRef<string>('init')
+  const undoInFlightRef = useRef<boolean>(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   // ONE Canonical Unified Shopping Session shared by Scenarios E -> F -> G (persisted & migrated from 2.3.1!)
@@ -426,7 +427,33 @@ export default function ChampionshipDemoPage() {
   }
 
   const handleSwapModeChange = (nextMode: ShoppingSessionMode) => {
+    setBasketMutationError(null)
     setShoppingSession((prev) => switchSessionMode(prev, nextMode))
+  }
+
+  const handleUndoLastReplacement = () => {
+    if (undoInFlightRef.current) return
+    undoInFlightRef.current = true
+    try {
+      const current = shoppingSessionRef.current
+      const res = undoLastReplacementWithValidation(current, {
+        expectedSessionRevision: current.revision,
+      })
+      if (!res.applied) {
+        if (res.mode === 'BLOCKED') {
+          const msg = arabic
+            ? res.explanationAr || res.rejectionMessagesAr.join(' ') || 'لا يمكن التراجع وفق القيود والميزانية الحالية.'
+            : res.explanation || res.rejectionMessages.join(' ') || 'Cannot undo under your current restrictions and budget.'
+          setBasketMutationError(msg)
+        }
+        return
+      }
+      setBasketMutationError(null)
+      shoppingSessionRef.current = res.session
+      setShoppingSession(res.session)
+    } finally {
+      undoInFlightRef.current = false
+    }
   }
 
   const clearScenarioEProduct = () => {
@@ -1836,7 +1863,8 @@ export default function ChampionshipDemoPage() {
             onModeChange={handleSwapModeChange}
             onRequestScanOriginal={() => setScenario('real_scan')}
             onOpenBasket={() => setScenario('dubai_mission')}
-            onUndoLastReplacement={() => setShoppingSession((prev) => undoLastReplacement(prev))}
+            onUndoLastReplacement={handleUndoLastReplacement}
+            undoError={basketMutationError}
             canUndo={shoppingSession.replacementHistory.length > 0}
           />
         )}
@@ -1884,7 +1912,7 @@ export default function ChampionshipDemoPage() {
                     {shoppingSession.replacementHistory.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setShoppingSession((prev) => undoLastReplacement(prev))}
+                        onClick={handleUndoLastReplacement}
                         className="rounded-xl border border-zinc-700 hover:border-amber-500/50 px-3 py-1.5 font-bold text-zinc-200 cursor-pointer"
                       >
                         {arabic ? 'تراجع عن آخر استبدال' : 'Undo Last Swap'}
@@ -1935,7 +1963,7 @@ export default function ChampionshipDemoPage() {
                 )}
 
                 {basketMutationError && (
-                  <div className="rounded-xl border border-amber-500/45 bg-amber-950/25 px-3.5 py-2 text-xs font-bold text-amber-200">
+                  <div role="alert" className="rounded-xl border border-amber-500/45 bg-amber-950/25 px-3.5 py-2 text-xs font-bold text-amber-200">
                     {basketMutationError}
                   </div>
                 )}

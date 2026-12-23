@@ -1,8 +1,8 @@
 /**
- * ScanSafe Guardian AI 2.3.2 — Canonical Final Approval Safety Gate
+ * ScanSafe Guardian AI 2.3.4 — Canonical Final Approval & Mutation Safety Gate
  *
  * Single deterministic validator shared across guest sessions, Smart Swap UI,
- * connected basket operations, and authenticated server-side persistence.
+ * connected basket operations (add, replace, quantity, undo), and persisted state.
  *
  * NEVER relies solely on prior recommendation state or disabled buttons.
  * Always re-evaluates restrictions, evidence completeness, price freshness,
@@ -50,6 +50,7 @@ export interface ApprovalGateInput {
   /** Sum in minor currency units of existing basket items (EXCLUDING replaced original item). */
   existingBasketOtherMinor: number
   approvalExpiresAt?: string | null
+  priceObservedAt?: string | null
   nowMs?: number
 }
 
@@ -93,7 +94,11 @@ export function validateFinalApprovalGate(input: ApprovalGateInput): ApprovalGat
     }
   }
 
-  // 4. Quantity check
+  // 4. Product identity & quantity check
+  if (!input.replacement.id || !input.replacement.id.trim()) {
+    codes.add('INSUFFICIENT_LABEL_EVIDENCE')
+    messages.push('Blocked (INSUFFICIENT_LABEL_EVIDENCE): Product identity is missing.')
+  }
   if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 20) {
     codes.add('INVALID_QUANTITY')
     messages.push('Quantity must be a whole number between 1 and 20.')
@@ -135,7 +140,10 @@ export function validateFinalApprovalGate(input: ApprovalGateInput): ApprovalGat
     codes.add('PRICE_MISSING')
     messages.push('Blocked (PRICE_MISSING): Confirm a valid shelf price before approving.')
   }
-  if (input.priceStatus === 'PRICE_EXPIRED') {
+  const MAX_PRICE_AGE_MS = 365 * 24 * 60 * 60 * 1000
+  const obsMs = input.priceObservedAt ? Date.parse(input.priceObservedAt) : NaN
+  const isObservedExpired = Number.isFinite(obsMs) && nowMs - obsMs > MAX_PRICE_AGE_MS
+  if (input.priceStatus === 'PRICE_EXPIRED' || isObservedExpired) {
     codes.add('PRICE_EXPIRED')
     messages.push('Blocked (PRICE_EXPIRED): Price observation is older than 12 months. Confirm current shelf price.')
   }
@@ -143,7 +151,8 @@ export function validateFinalApprovalGate(input: ApprovalGateInput): ApprovalGat
     input.replacementPrice !== null &&
     (!input.replacementCurrency ||
       input.replacementCurrency !== input.shoppingCurrency ||
-      input.priceStatus === 'CURRENCY_MISMATCH')
+      input.priceStatus === 'CURRENCY_MISMATCH' ||
+      input.priceStatus === 'CURRENCY_UNKNOWN')
   ) {
     codes.add('CURRENCY_MISMATCH')
     messages.push(

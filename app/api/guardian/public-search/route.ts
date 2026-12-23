@@ -25,7 +25,7 @@ const ALLOWED_CONSTRAINTS = new Set<string>([
 
 /**
  * Public read-only Guardian catalog retrieval, Open Prices enrichment &
- * FIX 4 — Budget-Aware GUARDIAN RESCUE MODE (v2.3.3).
+ * FIX 4 — Budget-Aware GUARDIAN RESCUE MODE (v2.3.4).
  *
  * Key invariant: Enriches Pass 1 with Open Prices FIRST, runs FULL canonical
  * eligibility classification (allergens + label completeness + local price +

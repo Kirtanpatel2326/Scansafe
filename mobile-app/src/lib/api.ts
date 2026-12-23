@@ -522,7 +522,7 @@ export async function shareProductPdfReport(product: MobileProductRecord): Promi
     <html>
       <body style="font-family: -apple-system, Helvetica, sans-serif; padding: 28px; color: #04150E;">
         <div style="background: #040B08; color: #FFFFFF; padding: 20px; border-radius: 14px; border: 1px solid #059669;">
-          <h1 style="margin: 0; font-size: 20px;">ScanSafe 2.3.3 — Product Evidence Report</h1>
+          <h1 style="margin: 0; font-size: 20px;">ScanSafe 2.3.4 — Product Evidence Report</h1>
           <p style="margin: 4px 0 0; color: #D1FAE5; font-size: 13px;">https://scansafe.co.in | Founder: Kirtan Patel</p>
         </div>
         <h2 style="margin-top: 20px;">${product.name}</h2>
@@ -549,7 +549,7 @@ export async function shareProductPdfReport(product: MobileProductRecord): Promi
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, {
       mimeType: 'application/pdf',
-      dialogTitle: `${product.name} — ScanSafe 2.3.3 Evidence`,
+      dialogTitle: `${product.name} — ScanSafe 2.3.4 Evidence`,
     });
   }
 }
