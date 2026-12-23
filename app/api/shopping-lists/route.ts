@@ -16,7 +16,7 @@ const ShoppingListPayloadSchema = z.object({
   id: z.string().uuid().optional(),
   title: z.string().trim().min(1).max(120).default('Household Grocery List'),
   budget: z.number().nonnegative().nullable().optional(),
-  currency: z.enum(['INR', 'AED', 'USD']).default('INR'),
+  currency: z.enum(['INR', 'AED', 'USD', 'GBP']).default('INR'),
   items: z.array(ShoppingItemSchema).max(200),
 })
 

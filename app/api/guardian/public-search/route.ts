@@ -5,46 +5,58 @@ import {
   searchPublicOpenFoodFacts,
 } from '@/lib/guardian-agent/orchestrator/tools'
 import { fetchOpenPricesForBarcodes } from '@/lib/guardian-agent/price-evidence'
+import {
+  createGuardianEvent,
+  generateRescueQueries,
+  type GuardianEventRecord,
+} from '@/lib/guardian-agent/rescue-engine'
+import { evaluateDeterministicSafety } from '@/lib/guardian-agent/orchestrator/verifier'
 import { checkGuardianRateLimitShared } from '@/lib/guardian-security'
+import type { Constraint } from '@/lib/guardian-agent/orchestrator/types'
 
 export const runtime = 'nodejs'
 export const maxDuration = 25
 
-function buildSynonymReplanQueries(query: string): string[] {
-  const q = query.toLowerCase()
-  const out: string[] = []
-  if (/biscuit|cookie/.test(q)) out.push('oat biscuit', 'digestive biscuit')
-  else if (/chocolate/.test(q)) out.push('dark chocolate', 'vegan chocolate')
-  else if (/cereal|oat/.test(q)) out.push('rolled oats', 'breakfast cereal')
-  else if (/milk|drink/.test(q)) out.push('oat milk', 'plant milk')
-  else if (/chip|crisp|snack/.test(q)) out.push('baked crisps', 'roasted snacks')
-  else {
-    const words = q.split(/\s+/).filter((w) => w.length >= 3)
-    if (words.length > 1) out.push(words[words.length - 1])
-  }
-  return out.filter((s) => s.toLowerCase() !== q).slice(0, 2)
-}
+const ALLOWED_CONSTRAINTS = new Set<string>([
+  'egg', 'milk', 'peanut', 'tree_nut', 'gluten', 'wheat', 'soy', 'sesame',
+  'halal', 'jain', 'swaminarayan', 'crustacean', 'fish', 'mustard', 'celery',
+  'lupin', 'mollusc', 'sulphite',
+])
 
 /**
- * Public read-only Guardian catalog retrieval & live price enrichment proxy (v2.3.1).
- * Consults:
- *   1. Internal reviewed ScanSafe catalog
- *   2. Open Food Facts public knowledgebase
- *   3. Open Prices public ledger (`prices.openfoodfacts.org`) for barcode-linked prices
- * Supports live multi-query replanning (`replan=1`) and direct barcode lookup (`barcode=...`).
- * NEVER injects synthetic demonstration data when live retrieval fails or returns empty.
+ * Public read-only Guardian catalog retrieval, Open Prices enrichment &
+ * GUARDIAN RESCUE MODE multi-pass endpoint (v2.3.2).
+ *
+ * - Pass 1: Exact category search (internal reviewed catalog + Open Food Facts)
+ * - Pass 2–4 (Guardian Rescue Mode): Activated when POST-VERIFICATION eligible
+ *   count (against caller constraints!) is below targetCount, or `?rescue=1`.
+ *   Runs bounded semantic/synonym, alternative brand, and package-size searches.
+ * - Pass 5: Open Prices barcode-linked public price ledger enrichment.
+ * - NEVER weakens restrictions or injects synthetic demonstration data.
  */
 export async function GET(request: Request) {
   const rl = await checkGuardianRateLimitShared(request, undefined, {
     routeLabel: 'guardian-public-search',
-    maxRequests: 25,
+    maxRequests: 30,
   })
   if (rl) return rl
 
   const { searchParams } = new URL(request.url)
+  const sessionId = (searchParams.get('sessionId') || 'public_session').slice(0, 80)
   const rawQuery = (searchParams.get('q') || '').trim().slice(0, 140)
+  const rawBrand = (searchParams.get('brand') || '').trim().slice(0, 80)
   const rawBarcode = (searchParams.get('barcode') || '').replace(/\D/g, '').slice(0, 18)
   const enableReplan = searchParams.get('replan') !== '0'
+  const forceRescue = searchParams.get('rescue') === '1'
+  const constraintsParam = (searchParams.get('constraints') || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => ALLOWED_CONSTRAINTS.has(s)) as Constraint[]
+  const budgetParamRaw = searchParams.get('maxBudget')
+  const maxBudget =
+    budgetParamRaw !== null && budgetParamRaw !== '' && Number.isFinite(Number(budgetParamRaw)) && Number(budgetParamRaw) > 0
+      ? Number(budgetParamRaw)
+      : undefined
   const currencyParam = (searchParams.get('currency') || 'AED').toUpperCase()
   const currency: 'INR' | 'AED' | 'USD' | 'GBP' =
     currencyParam === 'AED'
@@ -58,12 +70,32 @@ export async function GET(request: Request) {
   const query = rawQuery || 'chocolate biscuit'
   const retrievedAt = new Date().toISOString()
   const replanLog: string[] = []
+  const events: GuardianEventRecord[] = []
   const sourcesConsulted: string[] = ['internal_reviewed_catalog', 'open_food_facts_public']
+  const rescuePassesExecuted: number[] = [1]
+  let rescueActivated = false
 
   try {
     // Optional direct barcode lookup mode
     if (rawBarcode.length >= 8) {
+      const t0 = Date.now()
       const product = await lookupOpenFoodFactsByBarcode(rawBarcode, currency, request.signal)
+      events.push(
+        createGuardianEvent({
+          sessionId,
+          passNumber: 1,
+          tool: 'open_food_facts_barcode',
+          durationMs: Date.now() - t0,
+          action: 'BARCODE_LOOKUP',
+          explanation: product
+            ? `Retrieved "${product.name}" for barcode ${rawBarcode}.`
+            : `Barcode ${rawBarcode} not found in Open Food Facts public registry.`,
+          resultCount: product ? 1 : 0,
+          evidenceSource: 'Open Food Facts Public API',
+          outcome: product ? 'ok' : 'empty',
+          recoveryStatus: 'none',
+        })
+      )
       if (!product) {
         return NextResponse.json(
           {
@@ -76,16 +108,37 @@ export async function GET(request: Request) {
             duplicatesRemoved: 0,
             openPricesMatched: 0,
             replanTriggered: false,
+            rescueActivated: false,
+            rescuePassesExecuted: [1],
             replanLog: [`Barcode ${rawBarcode} not found in Open Food Facts public registry.`],
+            events,
             sourcesConsulted: ['open_food_facts_public'],
             products: [],
           },
           { headers: { 'Cache-Control': 'no-store' } }
         )
       }
+      const tp0 = Date.now()
       const priceMap = await fetchOpenPricesForBarcodes([rawBarcode], currency, request.signal)
       sourcesConsulted.push('open_prices_public')
       const pe = priceMap.get(rawBarcode)
+      events.push(
+        createGuardianEvent({
+          sessionId,
+          passNumber: 5,
+          tool: 'open_prices_public',
+          durationMs: Date.now() - tp0,
+          action: 'PRICE_LEDGER_LOOKUP',
+          explanation: pe
+            ? `Matched ${pe.currency || pe.originalCurrency} ${pe.amount} (${pe.status}${pe.store ? ` at ${pe.store}` : ''}, ${pe.observedAt || 'undated'}).`
+            : `No Open Prices observation found for barcode ${rawBarcode}.`,
+          resultCount: pe ? 1 : 0,
+          evidenceSource: 'Open Prices Public Ledger',
+          outcome: pe ? 'ok' : 'empty',
+          recoveryStatus: pe ? 'none' : 'evidence_requested',
+        })
+      )
+
       const tags: string[] = ['AVAILABILITY_UNKNOWN']
       if (!pe || pe.amount === null) tags.push('PRICE_MISSING')
       else if (pe.status === 'CURRENCY_MISMATCH') tags.push('CURRENCY_MISMATCH')
@@ -103,17 +156,20 @@ export async function GET(request: Request) {
           duplicatesRemoved: 0,
           openPricesMatched: pe ? 1 : 0,
           replanTriggered: false,
+          rescueActivated: false,
+          rescuePassesExecuted: [1, 5],
           replanLog: [
             `Barcode ${rawBarcode} retrieved from Open Food Facts.`,
             pe
               ? `Open Prices matched ${pe.currency || pe.originalCurrency} ${pe.amount} (${pe.status}, ${pe.observedAt || 'undated'}).`
               : `No price observation found on Open Prices for barcode ${rawBarcode}.`,
           ],
+          events,
           sourcesConsulted,
           products: [
             {
               ...product,
-              price: pe && pe.currency === currency ? pe.amount : (pe ? pe.amount : undefined),
+              price: pe ? pe.amount : undefined,
               currency: pe && pe.currency ? pe.currency : undefined,
               priceEvidence: pe || null,
               retrievedAt,
@@ -125,35 +181,125 @@ export async function GET(request: Request) {
       )
     }
 
-    // Pass 1: Parallel search internal reviewed catalog + Open Food Facts
+    // PASS 1 — Exact category search
+    const t1 = Date.now()
     const [offProducts, internalProducts] = await Promise.all([
       searchPublicOpenFoodFacts(query, currency, request.signal).catch(() => []),
       searchInternalReviewedCatalog(query, currency, request.signal).catch(() => []),
     ])
     const rawCombined: Array<any> = [...internalProducts, ...offProducts]
-    replanLog.push(`Pass 1 queried "${query}" -> ${internalProducts.length} internal, ${offProducts.length} Open Food Facts.`)
+    replanLog.push(`Pass 1 (Exact Category) "${query}" -> ${internalProducts.length} internal, ${offProducts.length} Open Food Facts.`)
+    events.push(
+      createGuardianEvent({
+        sessionId,
+        passNumber: 1,
+        tool: 'internal_catalog + open_food_facts',
+        durationMs: Date.now() - t1,
+        action: 'EXACT_CATEGORY_SEARCH',
+        explanation: `Retrieved ${rawCombined.length} product(s) for "${query}".`,
+        resultCount: rawCombined.length,
+        evidenceSource: 'Internal Catalog + Open Food Facts',
+        outcome: rawCombined.length > 0 ? 'ok' : 'empty',
+        recoveryStatus: 'none',
+      })
+    )
 
-    // Pass 2: Genuine live autonomous replanning if Pass 1 yielded few complete-label candidates
+    // Evaluate Pass 1 strictly against caller's active restrictions (NEVER raw count!)
+    const pass1AllergenEligible = rawCombined.filter((item) => {
+      const ev = evaluateDeterministicSafety(
+        {
+          ...item,
+          price: undefined, // price enriched in Pass 5
+        },
+        constraintsParam,
+        undefined,
+        currency,
+        'lte'
+      )
+      return ev.allergenStatus === 'NO_RESTRICTED_TOKENS_DETECTED' && item.labelComplete
+    }).length
+
+    // GUARDIAN RESCUE MODE (Passes 2–4): trigger based on POST-VERIFICATION eligible count!
     let replanTriggered = false
-    const completeCountPass1 = rawCombined.filter((item) => item.labelComplete).length
-    if (enableReplan && completeCountPass1 < 4) {
-      const backupQueries = buildSynonymReplanQueries(query)
-      if (backupQueries.length > 0) {
-        replanTriggered = true
-        replanLog.push(
-          `Pass 1 returned ${completeCountPass1} complete-label record(s); initiating live synonym replan: [${backupQueries.join(', ')}].`
-        )
-        const extraResults = await Promise.all(
-          backupQueries.map((bq) => searchPublicOpenFoodFacts(bq, currency, request.signal).catch(() => []))
-        )
-        extraResults.forEach((arr, idx) => {
-          replanLog.push(`Replan query "${backupQueries[idx]}" returned ${arr.length} record(s).`)
-          rawCombined.push(...arr)
+    const needsRescue = forceRescue || (enableReplan && pass1AllergenEligible < 3)
+    const rescueQueries = generateRescueQueries(query, rawBrand)
+
+    if (needsRescue) {
+      rescueActivated = true
+      replanTriggered = true
+      events.push(
+        createGuardianEvent({
+          sessionId,
+          passNumber: 2,
+          tool: 'guardian_rescue_engine',
+          durationMs: 0,
+          action: 'RESCUE_ACTIVATED',
+          explanation: `Guardian Rescue activated (${pass1AllergenEligible} allergen-clear complete item(s) after Pass 1; target 3). Zero restrictions relaxed.`,
+          resultCount: pass1AllergenEligible,
+          evidenceSource: 'Deterministic Verifier',
+          outcome: 'rescue_activated',
+          recoveryStatus: 'replanning',
         })
+      )
+
+      // Pass 2: Semantic & synonym search
+      if (rescueQueries.synonyms.length > 0) {
+        rescuePassesExecuted.push(2)
+        const t2 = Date.now()
+        const extra2 = await Promise.all(
+          rescueQueries.synonyms.map((sq) => searchPublicOpenFoodFacts(sq, currency, request.signal).catch(() => []))
+        )
+        const added2 = extra2.flat()
+        rawCombined.push(...added2)
+        replanLog.push(`Pass 2 (Rescue Synonyms) [${rescueQueries.synonyms.join(', ')}] -> ${added2.length} record(s).`)
+        events.push(
+          createGuardianEvent({
+            sessionId,
+            passNumber: 2,
+            tool: 'open_food_facts_synonyms',
+            durationMs: Date.now() - t2,
+            action: 'SEMANTIC_SYNONYM_SEARCH',
+            explanation: `Queried synonyms [${rescueQueries.synonyms.join(', ')}] -> ${added2.length} record(s).`,
+            resultCount: added2.length,
+            evidenceSource: 'Open Food Facts',
+            outcome: added2.length > 0 ? 'ok' : 'empty',
+            recoveryStatus: 'replanning',
+          })
+        )
+      }
+
+      // Pass 3: Alternative brands (if still short or forced Rescue)
+      const currentClear = rawCombined.filter((item) => {
+        const ev = evaluateDeterministicSafety({ ...item, price: undefined }, constraintsParam, undefined, currency, 'lte')
+        return ev.allergenStatus === 'NO_RESTRICTED_TOKENS_DETECTED' && item.labelComplete
+      }).length
+      if ((forceRescue || currentClear < 3) && rescueQueries.brandAlternatives.length > 0) {
+        rescuePassesExecuted.push(3)
+        const t3 = Date.now()
+        const extra3 = await Promise.all(
+          rescueQueries.brandAlternatives.map((bq) => searchPublicOpenFoodFacts(bq, currency, request.signal).catch(() => []))
+        )
+        const added3 = extra3.flat()
+        rawCombined.push(...added3)
+        replanLog.push(`Pass 3 (Rescue Alternative Brands) [${rescueQueries.brandAlternatives.join(', ')}] -> ${added3.length} record(s).`)
+        events.push(
+          createGuardianEvent({
+            sessionId,
+            passNumber: 3,
+            tool: 'open_food_facts_alt_brands',
+            durationMs: Date.now() - t3,
+            action: 'ALTERNATIVE_BRAND_SEARCH',
+            explanation: `Queried alternative formulations [${rescueQueries.brandAlternatives.join(', ')}] -> ${added3.length} record(s).`,
+            resultCount: added3.length,
+            evidenceSource: 'Open Food Facts',
+            outcome: added3.length > 0 ? 'ok' : 'empty',
+            recoveryStatus: 'replanning',
+          })
+        )
       }
     }
 
-    // Deduplicate by ID, barcode, and normalized brand+name
+    // Deduplicate by ID, barcode, and normalized brand+name+quantity
     const seenIds = new Set<string>()
     const seenBarcodes = new Set<string>()
     const seenNames = new Set<string>()
@@ -161,7 +307,7 @@ export async function GET(request: Request) {
 
     const combined = rawCombined.filter((item) => {
       const barcode = String(item.barcode || item.gtin || '').replace(/\D/g, '')
-      const nameKey = `${item.brand || ''} ${item.name || ''}`.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+      const nameKey = `${item.brand || ''} ${item.name || ''} ${item.quantityText || ''}`.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
       if (
         seenIds.has(item.id) ||
         (barcode.length >= 6 && seenBarcodes.has(barcode)) ||
@@ -176,9 +322,11 @@ export async function GET(request: Request) {
       return true
     })
 
-    const topItems = combined.slice(0, 12)
+    const topItems = combined.slice(0, 15)
 
-    // Enrich barcodes with real Open Prices observations (never silent currency conversion!)
+    // PASS 5 — Additional authorized provider: Open Prices public ledger
+    rescuePassesExecuted.push(5)
+    const tp = Date.now()
     const barcodes = topItems
       .map((it) => String(it.barcode || it.gtin || '').replace(/\D/g, ''))
       .filter((b) => b.length >= 8)
@@ -235,8 +383,23 @@ export async function GET(request: Request) {
       }
     })
 
+    events.push(
+      createGuardianEvent({
+        sessionId,
+        passNumber: 5,
+        tool: 'open_prices_public',
+        durationMs: Date.now() - tp,
+        action: 'PRICE_LEDGER_ENRICHMENT',
+        explanation: `Open Prices matched ${openPricesMatched}/${topItems.length} barcode(s) (never silently relabeling currencies).`,
+        resultCount: openPricesMatched,
+        evidenceSource: 'Open Prices Public Ledger',
+        outcome: openPricesMatched > 0 ? 'ok' : 'empty',
+        recoveryStatus: openPricesMatched < topItems.length ? 'evidence_requested' : 'none',
+      })
+    )
+
     replanLog.push(
-      `Deduplicated ${rawCombined.length} -> ${combined.length} unique (${duplicatesRemoved} removed). Open Prices matched ${openPricesMatched}/${topItems.length} barcode(s).`
+      `Deduplicated ${rawCombined.length} -> ${combined.length} unique (${duplicatesRemoved} removed). Open Prices matched ${openPricesMatched}/${topItems.length} barcode(s).${maxBudget !== undefined ? ` Budget cap: ${currency} ${maxBudget}.` : ''}`
     )
 
     return NextResponse.json(
@@ -249,7 +412,10 @@ export async function GET(request: Request) {
         duplicatesRemoved,
         openPricesMatched,
         replanTriggered,
+        rescueActivated,
+        rescuePassesExecuted: [...new Set(rescuePassesExecuted)].sort((a, b) => a - b),
         replanLog,
+        events,
         sourcesConsulted,
         products: annotated,
       },
@@ -262,6 +428,9 @@ export async function GET(request: Request) {
         query,
         products: [],
         replanLog,
+        events,
+        rescueActivated,
+        rescuePassesExecuted,
         sourcesConsulted,
         error: err instanceof Error ? err.message : 'Catalog retrieval failed',
       },

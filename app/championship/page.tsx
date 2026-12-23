@@ -47,15 +47,19 @@ import { SmartSwapPanel, type ApprovedSwapPayload } from '@/components/SmartSwap
 import type { SwapProductInput } from '@/lib/guardian-agent/smart-swap-engine'
 import { assessPackagingImageFile, type ImageQualityResult } from '@scansafe/shared/analysis/image-quality'
 import {
+  appendSessionEvents,
   applyApprovedSwapToBasket,
   computeBasketTotals,
   createInitialShoppingSession,
   loadStoredSession,
   removeBasketItem,
   saveStoredSession,
+  setSessionScannedProduct,
   switchSessionMode,
   undoLastReplacement,
   updateBasketQuantity,
+  updateSessionBudget,
+  updateSessionConstraints,
   type ShoppingSessionMode,
   type UnifiedShoppingSession,
 } from '@scansafe/shared/analysis/shopping-session'
@@ -302,26 +306,30 @@ export default function ChampionshipDemoPage() {
   const [replanTargetQty, setReplanTargetQty] = useState(3)
   const [replanTriggered, setReplanTriggered] = useState(true)
 
-  // Scenario E state — strictly isolated per-product evidence + user shopping preferences
+  // Scenario E state — strictly isolated per-product evidence.
+  // Budget, currency, and restrictions ALL come from the single canonical `shoppingSession`!
   const [scanState, setScanState] = useState<IsolatedProductScanState>(() => createEmptyScanState('init'))
-  const [scanBudget, setScanBudget] = useState('30')
-  const [scanShoppingCurrency, setScanShoppingCurrency] = useState<Currency>('AED')
-  const [scanConstraints, setScanConstraints] = useState<Constraint[]>(['egg', 'peanut'])
   const [scanBusy, setScanBusy] = useState(false)
   const [imageQuality, setImageQuality] = useState<ImageQualityResult | null>(null)
   const activeScanAbortRef = useRef<AbortController | null>(null)
   const activeScanReqIdRef = useRef<string>('init')
   const fileRef = useRef<HTMLInputElement>(null)
 
-  // Unified Connected Shopping Session (Scenario E -> F -> G, persisted across browser refresh)
+  // ONE Canonical Unified Shopping Session shared by Scenarios E -> F -> G (persisted & migrated from 2.3.1!)
   const [shoppingSession, setShoppingSession] = useState<UnifiedShoppingSession>(() =>
-    createInitialShoppingSession('LIVE_MODE', 'AED', 100, ['egg', 'peanut'])
+    createInitialShoppingSession('LIVE_MODE', 'AED', null, [])
   )
+  const shoppingSessionRef = useRef<UnifiedShoppingSession>(shoppingSession)
+  useEffect(() => {
+    shoppingSessionRef.current = shoppingSession
+  }, [shoppingSession])
+
   const sessionHydratedRef = useRef(false)
   useEffect(() => {
     const saved = loadStoredSession()
     if (saved) {
       setShoppingSession(saved)
+      shoppingSessionRef.current = saved
     }
     sessionHydratedRef.current = true
   }, [])
@@ -331,10 +339,47 @@ export default function ChampionshipDemoPage() {
     }
   }, [shoppingSession])
 
+  // Derived aliases reading directly from canonical `shoppingSession` (ZERO conflicting state!)
+  const scanBudget = shoppingSession.maxBudget !== null ? String(shoppingSession.maxBudget) : ''
+  const scanShoppingCurrency = shoppingSession.currency
+  const scanConstraints = shoppingSession.constraints
+
+  const setScanBudget = (val: string) => {
+    const trimmed = val.trim()
+    if (trimmed === '') {
+      setShoppingSession((prev) => updateSessionBudget(prev, { maxBudget: null }))
+      return
+    }
+    const n = Number(trimmed)
+    if (Number.isFinite(n) && n >= 0) {
+      setShoppingSession((prev) => updateSessionBudget(prev, { maxBudget: n }))
+    }
+  }
+  const setScanShoppingCurrency = (cur: Currency) => {
+    setShoppingSession((prev) => updateSessionBudget(prev, { currency: cur }))
+  }
+  const setScanConstraints = (updater: Constraint[] | ((prev: Constraint[]) => Constraint[])) => {
+    setShoppingSession((prev) => {
+      const next = typeof updater === 'function' ? updater(prev.constraints) : updater
+      return updateSessionConstraints(prev, next)
+    })
+  }
+
   const basketTotals = useMemo(() => computeBasketTotals(shoppingSession), [shoppingSession])
 
+  const existingBasketOtherMinor = useMemo(() => {
+    return shoppingSession.basket.reduce((acc, item) => {
+      if (item.unitPrice !== null && item.currency === shoppingSession.currency) {
+        return acc + Math.round(item.unitPrice * 100) * item.quantity
+      }
+      return acc
+    }, 0)
+  }, [shoppingSession.basket, shoppingSession.currency])
+
   const scannedOriginalForSwap: SwapProductInput | null = useMemo(() => {
-    if (!scanState.name.trim() && !scanState.ingredients.trim()) return null
+    if (!scanState.name.trim() && !scanState.ingredients.trim()) {
+      return shoppingSession.activeScannedProduct
+    }
     return {
       id: `scan_${scanState.requestId}`,
       barcode: scanState.barcode || undefined,
@@ -353,22 +398,28 @@ export default function ChampionshipDemoPage() {
       currency: scanState.priceCurrency || undefined,
       priceProvenance: scanState.price !== null ? 'USER_CONFIRMED_PRICE' : 'PRICE_UNKNOWN',
     }
-  }, [scanState])
+  }, [scanState, shoppingSession.activeScannedProduct])
 
-  const handleApproveSwapToBasket = (payload: ApprovedSwapPayload) => {
-    setShoppingSession((prev) => {
-      const res = applyApprovedSwapToBasket(prev, {
-        opId: payload.opId,
-        approvalId: payload.approvalId,
-        original: payload.original,
-        replacement: payload.replacement,
-        replacementPrice: payload.replacementPrice,
-        replacementCurrency: payload.replacementCurrency,
-        priceStatus: payload.priceStatus,
-        priceSource: payload.priceSource,
-      })
-      return res.session
+  const handleApproveSwapToBasket = (payload: ApprovedSwapPayload): { ok: boolean; rejectionMessages?: string[] } => {
+    const res = applyApprovedSwapToBasket(shoppingSessionRef.current, {
+      opId: payload.opId,
+      approvalId: payload.approvalId,
+      expectedSessionRevision: payload.expectedSessionRevision,
+      approvalExpiresAt: payload.approvalExpiresAt,
+      original: payload.original,
+      replacement: payload.replacement,
+      replacementPrice: payload.replacementPrice,
+      replacementCurrency: payload.replacementCurrency,
+      priceStatus: payload.priceStatus,
+      priceSource: payload.priceSource,
+      quantity: payload.quantity,
     })
+    if (res.applied) {
+      shoppingSessionRef.current = res.session
+      setShoppingSession(res.session)
+      return { ok: true }
+    }
+    return { ok: false, rejectionMessages: res.rejectionMessages }
   }
 
   const handleSwapModeChange = (nextMode: ShoppingSessionMode) => {
@@ -383,6 +434,7 @@ export default function ChampionshipDemoPage() {
     setScanBusy(false)
     setImageQuality(null)
     setScanState(createEmptyScanState(nextId))
+    setShoppingSession((prev) => setSessionScannedProduct(prev, null))
   }
 
   const invalidateActiveApproval = () => {
@@ -424,9 +476,9 @@ export default function ChampionshipDemoPage() {
     setReplanTargetQty(3)
     setReplanTriggered(true)
     clearScenarioEProduct()
-    setScanShoppingCurrency('AED')
-    setScanBudget('30')
-    setScanConstraints(['egg', 'peanut'])
+    const fresh = createInitialShoppingSession('LIVE_MODE', 'AED', null, [])
+    shoppingSessionRef.current = fresh
+    setShoppingSession(fresh)
     setResetKey((k) => k + 1)
   }
 
@@ -923,6 +975,44 @@ export default function ChampionshipDemoPage() {
               </button>
             )
           })}
+        </div>
+
+        {/* Persistent Compact Guardian Mission Summary Bar (Single Source of Truth across E / F / G) */}
+        <div className="rounded-2xl border border-emerald-500/30 bg-zinc-950/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-300">
+            <span>
+              <strong className="text-emerald-400">{arabic ? 'تجنب:' : 'Avoiding:'}</strong>{' '}
+              {shoppingSession.constraints.length > 0
+                ? shoppingSession.constraints.map((c) => c.replace('_', ' ')).join(', ')
+                : arabic ? 'لا توجد قيود' : 'None'}
+            </span>
+            <span>
+              <strong className="text-emerald-400">{arabic ? 'الميزانية:' : 'Budget:'}</strong>{' '}
+              {shoppingSession.maxBudget !== null
+                ? `${shoppingSession.currency} ${shoppingSession.maxBudget.toFixed(2)}`
+                : arabic ? 'غير محددة' : 'Unset'}
+            </span>
+            <span>
+              <strong className="text-emerald-400">{arabic ? 'المتبقي:' : 'Remaining:'}</strong>{' '}
+              {basketTotals.remainingBudget !== null
+                ? `${shoppingSession.currency} ${basketTotals.remainingBudget.toFixed(2)}`
+                : '—'}
+            </span>
+            <span>
+              <strong className="text-emerald-400">{arabic ? 'الوضع:' : 'Mode:'}</strong> {shoppingSession.mode}
+            </span>
+            <span className="text-zinc-500">Rev #{shoppingSession.revision}</span>
+          </div>
+          {basketTotals.totalItems > 0 && (
+            <button
+              type="button"
+              onClick={() => setScenario('dubai_mission')}
+              className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-300 cursor-pointer"
+            >
+              {arabic ? `السلة (${basketTotals.totalItems})` : `Basket (${basketTotals.totalItems})`}
+              {basketTotals.flaggedItemCount > 0 ? ` · ${basketTotals.flaggedItemCount} flagged` : ''}
+            </button>
+          )}
         </div>
 
         {/* ==================== SCENARIO A ==================== */}
@@ -1646,23 +1736,24 @@ export default function ChampionshipDemoPage() {
             />
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              {(['egg', 'peanut', 'milk', 'gluten', 'halal', 'swaminarayan', 'jain'] as Constraint[]).map((c) => {
-                const on = scanConstraints.includes(c)
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() =>
-                      setScanConstraints((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]))
-                    }
-                    className={`rounded-full px-3 py-1 text-xs font-bold border cursor-pointer ${
-                      on ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-emerald-900 text-zinc-400'
-                    }`}
-                  >
-                    {arabic ? RULE_LABELS[c]?.ar || c : RULE_LABELS[c]?.en || c}
-                  </button>
-                )
-              })}
+                {['egg', 'peanut', 'milk', 'gluten', 'soy', 'tree_nut', 'halal', 'swaminarayan', 'jain'].map((rawC) => {
+                  const c = rawC as Constraint
+                  const on = scanConstraints.includes(c)
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() =>
+                        setScanConstraints((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]))
+                      }
+                      className={`rounded-full px-3 py-1 text-xs font-bold border cursor-pointer ${
+                        on ? 'bg-emerald-500 border-emerald-500 text-black' : 'border-emerald-900 text-zinc-400'
+                      }`}
+                    >
+                      {arabic ? RULE_LABELS[c]?.ar || c : RULE_LABELS[c]?.en || c.replace('_', ' ')}
+                    </button>
+                  )
+                })}
               <label className="inline-flex items-center gap-1.5 text-zinc-400 ms-auto cursor-pointer">
                 <input
                   type="checkbox"
@@ -1720,13 +1811,23 @@ export default function ChampionshipDemoPage() {
           </section>
         )}
 
-        {/* ==================== SCENARIO F: GUARDIAN SMART SWAP 2.0 (CONNECTED E->F->G) ==================== */}
+        {/* ==================== SCENARIO F: GUARDIAN SMART SWAP 2.0 (SINGLE CANONICAL SESSION) ==================== */}
         {scenario === 'smart_swap' && (
           <SmartSwapPanel
             key={`swap-${resetKey}`}
             arabic={arabic}
-            currency={shoppingSession.currency}
-            defaultMode={scannedOriginalForSwap ? 'LIVE_PRODUCT' : 'GUIDED_DEMO'}
+            controlledMode={shoppingSession.mode}
+            controlledCurrency={shoppingSession.currency}
+            controlledMaxBudget={shoppingSession.maxBudget}
+            controlledItemBudgetCap={shoppingSession.itemBudgetCap}
+            controlledConstraints={shoppingSession.constraints}
+            sessionId={shoppingSession.sessionId}
+            sessionRevision={shoppingSession.revision}
+            existingBasketOtherMinor={existingBasketOtherMinor}
+            onConstraintsChange={(next) => setScanConstraints(next)}
+            onBudgetChange={(next) => setShoppingSession((prev) => updateSessionBudget(prev, { maxBudget: next }))}
+            onCurrencyChange={(next) => setScanShoppingCurrency(next)}
+            onAgentEvents={(evts) => setShoppingSession((prev) => appendSessionEvents(prev, evts))}
             scannedOriginalProduct={scannedOriginalForSwap}
             onApproveSwapToBasket={handleApproveSwapToBasket}
             onModeChange={handleSwapModeChange}
@@ -1811,7 +1912,11 @@ export default function ChampionshipDemoPage() {
                   </div>
                   <div className="rounded-2xl border border-zinc-800 bg-black p-3.5">
                     <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'المتبقي' : 'Remaining'}</p>
-                    <p className="text-xl font-black text-white mt-0.5">{shoppingSession.currency} {basketTotals.remainingBudget.toFixed(2)}</p>
+                    <p className="text-xl font-black text-white mt-0.5">
+                      {basketTotals.remainingBudget !== null
+                        ? `${shoppingSession.currency} ${basketTotals.remainingBudget.toFixed(2)}`
+                        : 'Unset'}
+                    </p>
                   </div>
                 </div>
 
@@ -1824,13 +1929,25 @@ export default function ChampionshipDemoPage() {
                 ) : (
                   <div className="space-y-2">
                     {shoppingSession.basket.map((item) => (
-                      <div key={item.productId} className="rounded-xl border border-emerald-500/30 bg-black p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                      <div
+                        key={item.productId}
+                        className={`rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+                          item.flaggedForReviewReasons?.length
+                            ? 'border-amber-500/50 bg-amber-950/20'
+                            : 'border-emerald-500/30 bg-black'
+                        }`}
+                      >
                         <div>
                           <p className="font-bold text-white">{item.name}</p>
                           <p className="text-[11px] text-zinc-400">
                             {item.unitPrice != null && item.currency ? `${item.currency} ${item.unitPrice.toFixed(2)} each` : 'PRICE_MISSING'} · {item.priceStatus}
                             {item.replacedFromName ? ` · Replaced "${item.replacedFromName}"` : ''}
                           </p>
+                          {item.flaggedForReviewReasons?.map((fr, idx) => (
+                            <p key={idx} className="text-[11px] font-bold text-amber-300 mt-0.5">
+                              ⚠ {fr}
+                            </p>
+                          ))}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <button

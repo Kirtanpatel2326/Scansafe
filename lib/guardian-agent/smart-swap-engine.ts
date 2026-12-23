@@ -257,11 +257,17 @@ function buildSwapCandidate(
   const provenanceTags = deriveProvenanceTags(product, evaluation)
   const priceEvidenceStatus = derivePriceEvidenceStatus(product, evaluation, currency)
   const comparablePrices =
+    product.price !== undefined &&
+    product.price !== null &&
+    original.price !== undefined &&
+    original.price !== null &&
+    product.currency === currency &&
+    original.currency === currency &&
     evaluation.price !== null &&
     originalEval.price !== null &&
-    evaluation.currency === originalEval.currency &&
-    evaluation.currency === currency &&
-    priceEvidenceStatus !== 'CURRENCY_MISMATCH'
+    priceEvidenceStatus !== 'CURRENCY_MISMATCH' &&
+    priceEvidenceStatus !== 'PRICE_MISSING' &&
+    priceEvidenceStatus !== 'PRICE_EXPIRED'
 
   const priceDelta = comparablePrices
     ? (toMinorCurrencyUnits(evaluation.price!) - toMinorCurrencyUnits(originalEval.price!)) / 100
@@ -280,15 +286,19 @@ function buildSwapCandidate(
       ? Math.round(candQty.baseAmount - origQty.baseAmount)
       : null
 
+  // Fix cross-currency unit-price delta bug: strictly require explicit original.currency === currency
   const origUnit =
-    originalEval.currency === currency
+    original.currency === currency && original.price !== undefined && original.price !== null
       ? computeCompatibleUnitPrice(originalEval.price, currency, origQty)
       : null
   const candUnit =
-    evaluation.currency === currency && priceEvidenceStatus !== 'CURRENCY_MISMATCH'
+    product.currency === currency &&
+    product.price !== undefined &&
+    product.price !== null &&
+    priceEvidenceStatus !== 'CURRENCY_MISMATCH'
       ? computeCompatibleUnitPrice(evaluation.price, currency, candQty)
       : null
-  const unitSavings = computeUnitPriceSavings(origUnit, candUnit)
+  const unitSavings = origUnit && candUnit ? computeUnitPriceSavings(origUnit, candUnit) : null
 
   const unitPricePer100g =
     candUnit?.kind === 'mass_g' ? candUnit.per100Base : computeUnitPricePer100g(evaluation.price, product.quantityGrams)

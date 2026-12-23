@@ -1,6 +1,6 @@
 {
   "name": "scansafe",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
@@ -29,7 +29,8 @@
     "test:v231": "npx tsx scripts/test-v231-championship.ts",
     "test:v230": "npx tsx scripts/test-v230-championship.ts",
     "test:guardian:rls": "npx tsx scripts/test-guardian-rls.ts",
-    "test:guardian:integration": "npx tsx scripts/test-guardian-integration.ts"
+    "test:guardian:integration": "npx tsx scripts/test-guardian-integration.ts",
+    "test:v232": "npx tsx scripts/test-v232-championship.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.3",
