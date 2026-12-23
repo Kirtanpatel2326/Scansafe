@@ -49,6 +49,7 @@ import { assessPackagingImageFile, type ImageQualityResult } from '@scansafe/sha
 import {
   appendSessionEvents,
   applyApprovedSwapToBasket,
+  clearBasket,
   computeBasketTotals,
   createInitialShoppingSession,
   loadStoredSession,
@@ -57,9 +58,10 @@ import {
   setSessionScannedProduct,
   switchSessionMode,
   undoLastReplacement,
-  updateBasketQuantity,
+  updateBasketQuantityWithValidation,
   updateSessionBudget,
   updateSessionConstraints,
+  validateBasketQuantityMutation,
   type ShoppingSessionMode,
   type UnifiedShoppingSession,
 } from '@scansafe/shared/analysis/shopping-session'
@@ -310,6 +312,7 @@ export default function ChampionshipDemoPage() {
   // Budget, currency, and restrictions ALL come from the single canonical `shoppingSession`!
   const [scanState, setScanState] = useState<IsolatedProductScanState>(() => createEmptyScanState('init'))
   const [scanBusy, setScanBusy] = useState(false)
+  const [basketMutationError, setBasketMutationError] = useState<string | null>(null)
   const [imageQuality, setImageQuality] = useState<ImageQualityResult | null>(null)
   const activeScanAbortRef = useRef<AbortController | null>(null)
   const activeScanReqIdRef = useRef<string>('init')
@@ -1907,18 +1910,35 @@ export default function ChampionshipDemoPage() {
                     <p className="text-xl font-black text-emerald-400 mt-0.5">{shoppingSession.currency} {basketTotals.verifiedTotal.toFixed(2)}</p>
                   </div>
                   <div className="rounded-2xl border border-zinc-800 bg-black p-3.5">
-                    <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'التوفير المؤكد' : 'Verified Savings'}</p>
+                    <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'توفير السلة الحالي' : 'Current Verified Savings'}</p>
                     <p className="text-xl font-black text-emerald-300 mt-0.5">{shoppingSession.currency} {basketTotals.verifiedSavings.toFixed(2)}</p>
+                    {basketTotals.historicalSavingsTotal > 0 && basketTotals.historicalSavingsTotal !== basketTotals.verifiedSavings && (
+                      <p className="text-[9.5px] text-zinc-500 mt-0.5">
+                        Audit history: {shoppingSession.currency} {basketTotals.historicalSavingsTotal.toFixed(2)} (inactive)
+                      </p>
+                    )}
                   </div>
-                  <div className="rounded-2xl border border-zinc-800 bg-black p-3.5">
+                  <div className={`rounded-2xl border p-3.5 ${basketTotals.overBudgetBy !== null ? 'border-red-500/50 bg-red-950/20' : 'border-zinc-800 bg-black'}`}>
                     <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'المتبقي' : 'Remaining'}</p>
-                    <p className="text-xl font-black text-white mt-0.5">
+                    <p className={`text-xl font-black mt-0.5 ${basketTotals.overBudgetBy !== null ? 'text-red-300' : 'text-white'}`}>
                       {basketTotals.remainingBudget !== null
                         ? `${shoppingSession.currency} ${basketTotals.remainingBudget.toFixed(2)}`
                         : 'Unset'}
                     </p>
                   </div>
                 </div>
+
+                {basketTotals.overBudgetBy !== null && (
+                  <div className="rounded-xl border border-red-500/40 bg-red-950/25 px-3.5 py-2 text-xs font-bold text-red-200">
+                    Budget exceeded by {shoppingSession.currency} {basketTotals.overBudgetBy.toFixed(2)} — remove an item, reduce quantity, or raise your budget. Existing items are never silently deleted.
+                  </div>
+                )}
+
+                {basketMutationError && (
+                  <div className="rounded-xl border border-amber-500/45 bg-amber-950/25 px-3.5 py-2 text-xs font-bold text-amber-200">
+                    {basketMutationError}
+                  </div>
+                )}
 
                 {shoppingSession.basket.length === 0 ? (
                   <p className="text-xs text-zinc-400">
@@ -1928,53 +1948,100 @@ export default function ChampionshipDemoPage() {
                   </p>
                 ) : (
                   <div className="space-y-2">
-                    {shoppingSession.basket.map((item) => (
-                      <div
-                        key={item.productId}
-                        className={`rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
-                          item.flaggedForReviewReasons?.length
-                            ? 'border-amber-500/50 bg-amber-950/20'
-                            : 'border-emerald-500/30 bg-black'
-                        }`}
-                      >
-                        <div>
-                          <p className="font-bold text-white">{item.name}</p>
-                          <p className="text-[11px] text-zinc-400">
-                            {item.unitPrice != null && item.currency ? `${item.currency} ${item.unitPrice.toFixed(2)} each` : 'PRICE_MISSING'} · {item.priceStatus}
-                            {item.replacedFromName ? ` · Replaced "${item.replacedFromName}"` : ''}
-                          </p>
-                          {item.flaggedForReviewReasons?.map((fr, idx) => (
-                            <p key={idx} className="text-[11px] font-bold text-amber-300 mt-0.5">
-                              ⚠ {fr}
+                    {shoppingSession.basket.map((item) => {
+                      const incCheck = validateBasketQuantityMutation(shoppingSession, item.productId, item.quantity + 1)
+                      return (
+                        <div
+                          key={item.productId}
+                          className={`rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+                            item.flaggedForReviewReasons?.length
+                              ? 'border-amber-500/50 bg-amber-950/20'
+                              : 'border-emerald-500/30 bg-black'
+                          }`}
+                        >
+                          <div>
+                            <p className="font-bold text-white">{item.name}</p>
+                            <p className="text-[11px] text-zinc-400">
+                              {item.unitPrice != null && item.currency ? `${item.currency} ${item.unitPrice.toFixed(2)} each` : 'PRICE_MISSING'} · {item.priceStatus}
+                              {item.replacedFromName ? ` · Replaced "${item.replacedFromName}"` : ''}
                             </p>
-                          ))}
+                            {item.flaggedForReviewReasons?.map((fr, idx) => (
+                              <p key={idx} className="text-[11px] font-bold text-amber-300 mt-0.5">
+                                ⚠ {fr}
+                              </p>
+                            ))}
+                            {!incCheck.ok && incCheck.message && (
+                              <p className="text-[10.5px] font-semibold text-amber-300/90 mt-0.5">
+                                {incCheck.message}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              aria-label={`Decrease quantity for ${item.name}`}
+                              onClick={() => {
+                                setBasketMutationError(null)
+                                const res = updateBasketQuantityWithValidation(shoppingSessionRef.current, item.productId, -1)
+                                shoppingSessionRef.current = res.session
+                                setShoppingSession(res.session)
+                              }}
+                              className="rounded border border-zinc-700 px-2 py-0.5 font-bold text-zinc-200 cursor-pointer"
+                            >
+                              −
+                            </button>
+                            <span className="font-black text-white w-5 text-center">{item.quantity}</span>
+                            <button
+                              type="button"
+                              aria-label={`Increase quantity for ${item.name}`}
+                              disabled={!incCheck.ok}
+                              title={incCheck.ok ? 'Add 1 unit' : incCheck.message}
+                              onClick={() => {
+                                const res = updateBasketQuantityWithValidation(shoppingSessionRef.current, item.productId, 1)
+                                if (!res.applied) {
+                                  setBasketMutationError(res.message || 'Adding another unit violates your budget.')
+                                  return
+                                }
+                                setBasketMutationError(null)
+                                shoppingSessionRef.current = res.session
+                                setShoppingSession(res.session)
+                              }}
+                              className="rounded border border-zinc-700 px-2 py-0.5 font-bold text-zinc-200 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                            >
+                              +
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBasketMutationError(null)
+                                const next = removeBasketItem(shoppingSessionRef.current, item.productId)
+                                shoppingSessionRef.current = next
+                                setShoppingSession(next)
+                              }}
+                              className="rounded border border-red-500/30 text-red-300 px-2 py-0.5 text-[10px] font-bold cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setShoppingSession((prev) => updateBasketQuantity(prev, item.productId, -1))}
-                            className="rounded border border-zinc-700 px-2 py-0.5 font-bold text-zinc-200 cursor-pointer"
-                          >
-                            −
-                          </button>
-                          <span className="font-black text-white w-5 text-center">{item.quantity}</span>
-                          <button
-                            type="button"
-                            onClick={() => setShoppingSession((prev) => updateBasketQuantity(prev, item.productId, 1))}
-                            className="rounded border border-zinc-700 px-2 py-0.5 font-bold text-zinc-200 cursor-pointer"
-                          >
-                            +
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShoppingSession((prev) => removeBasketItem(prev, item.productId))}
-                            className="rounded border border-red-500/30 text-red-300 px-2 py-0.5 text-[10px] font-bold cursor-pointer"
-                          >
-                            Remove
-                          </button>
-                        </div>
+                      )
+                    })}
+                    {shoppingSession.basket.length > 0 && (
+                      <div className="pt-1 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBasketMutationError(null)
+                            const next = clearBasket(shoppingSessionRef.current)
+                            shoppingSessionRef.current = next
+                            setShoppingSession(next)
+                          }}
+                          className="text-[11px] font-semibold text-zinc-400 hover:text-red-300 cursor-pointer underline"
+                        >
+                          Clear Basket
+                        </button>
                       </div>
-                    ))}
+                    )}
                   </div>
                 )}
 

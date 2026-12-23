@@ -40,7 +40,11 @@ import {
   createOperationId,
   type ShoppingSessionMode,
 } from '@scansafe/shared/analysis/shopping-session'
-import type { PriceEvidence, PriceEvidenceStatus } from '@/lib/guardian-agent/price-evidence'
+import {
+  formatPriceEvidenceDisplay,
+  type PriceEvidence,
+  type PriceEvidenceStatus,
+} from '@/lib/guardian-agent/price-evidence'
 import type { Constraint, Currency } from '@/lib/guardian-agent/orchestrator/types'
 
 export interface ApprovedSwapPayload {
@@ -163,6 +167,7 @@ export function SmartSwapPanel({
   const [rescuePasses, setRescuePasses] = useState<number[]>([])
   const [showEvidenceDrawer, setShowEvidenceDrawer] = useState(false)
   const [liveStatus, setLiveStatus] = useState<string>('')
+  const [liveHonestSummary, setLiveHonestSummary] = useState<string>('')
   const [liveBusy, setLiveBusy] = useState(false)
   const [sourcesConsulted, setSourcesConsulted] = useState<string[]>([])
 
@@ -374,6 +379,7 @@ export function SmartSwapPanel({
       setLiveReplanLog(Array.isArray(json.replanLog) ? json.replanLog.map(String) : [])
       setRescueActivated(Boolean(json.rescueActivated))
       setRescuePasses(Array.isArray(json.rescuePassesExecuted) ? json.rescuePassesExecuted : [])
+      setLiveHonestSummary(typeof json.honestSummary === 'string' ? json.honestSummary : '')
       const evts: GuardianEventRecord[] = Array.isArray(json.events) ? json.events : []
       setLiveEvents(evts)
       onAgentEvents?.(evts)
@@ -409,6 +415,11 @@ export function SmartSwapPanel({
   const applyPriceOverride = (product: SwapProductInput): SwapProductInput => {
     const ov = priceOverrides[product.id]
     if (!ov) return product
+    // FIX 2: Retain original foreign price observation for full traceability after local confirmation
+    const priorForeign =
+      product.priceEvidence?.originalCurrency && product.priceEvidence.originalCurrency !== ov.currency
+        ? product.priceEvidence
+        : null
     return {
       ...product,
       price: ov.amount,
@@ -420,7 +431,13 @@ export function SmartSwapPanel({
         status: ov.currency === currency ? 'USER_CONFIRMED' : 'CURRENCY_MISMATCH',
         source: ov.source,
         observedAt: ov.observedAt,
-        notes: 'Confirmed inline by shopper during Smart Swap session.',
+        originalAmount: priorForeign?.originalAmount ?? product.priceEvidence?.originalAmount ?? ov.amount,
+        originalCurrency: priorForeign?.originalCurrency ?? product.priceEvidence?.originalCurrency ?? ov.currency,
+        store: priorForeign?.store ?? product.priceEvidence?.store ?? null,
+        location: priorForeign?.location ?? product.priceEvidence?.location ?? null,
+        notes: priorForeign
+          ? `Local ${ov.currency} price confirmed by shopper (original foreign ref: ${priorForeign.originalCurrency} ${priorForeign.originalAmount}).`
+          : 'Confirmed inline by shopper during Smart Swap session.',
       },
     }
   }
@@ -532,7 +549,7 @@ export function SmartSwapPanel({
       [productId]: {
         amount: Number(num.toFixed(2)),
         currency: editingPriceCur,
-        source: 'User-confirmed shelf price (Smart Swap 2.3.2)',
+        source: 'User-confirmed shelf price (Smart Swap 2.3.3)',
         observedAt: new Date().toISOString(),
       },
     }))
@@ -541,44 +558,59 @@ export function SmartSwapPanel({
   }
 
   const renderPriceVerifyBox = (product: SwapProductInput, currentStatus: PriceEvidenceStatus) => {
+    const disp = formatPriceEvidenceDisplay({
+      amount: product.price ?? null,
+      currency: product.currency ?? null,
+      priceEvidence: product.priceEvidence ?? null,
+      shoppingCurrency: currency,
+    })
+
     if (editingPriceId === product.id) {
       return (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-black p-2">
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={editingPriceVal}
-            onChange={(e) => setEditingPriceVal(e.target.value)}
-            placeholder="Shelf price"
-            aria-label="Confirmed shelf price"
-            className="w-24 rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-white"
-          />
-          <select
-            value={editingPriceCur}
-            onChange={(e) => setEditingPriceCur(e.target.value as Currency)}
-            aria-label="Confirmed shelf currency"
-            className="rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-white"
-          >
-            <option value="AED">AED</option>
-            <option value="USD">USD</option>
-            <option value="GBP">GBP</option>
-            <option value="INR">INR</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => saveInlinePrice(product.id)}
-            className="rounded bg-emerald-500 hover:bg-emerald-400 text-black px-2.5 py-1 text-[10px] font-black cursor-pointer"
-          >
-            {arabic ? 'حفظ وإعادة التقييم' : 'Confirm & Re-evaluate'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setEditingPriceId(null)}
-            className="rounded border border-zinc-700 text-zinc-400 px-2 py-1 text-[10px] cursor-pointer"
-          >
-            Cancel
-          </button>
+        <div className="mt-2 space-y-1.5 rounded-lg border border-emerald-500/40 bg-black p-2">
+          {disp.isForeign && (
+            <p className="text-[10px] text-amber-300 font-semibold">
+              Foreign reference: {disp.primaryLabel}
+              {disp.secondaryNote ? ` · ${disp.secondaryNote}` : ''} — enter local {currency} price separately.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={editingPriceVal}
+              onChange={(e) => setEditingPriceVal(e.target.value)}
+              placeholder={`Local ${currency} price`}
+              aria-label={`Confirmed local ${currency} shelf price`}
+              className="w-28 rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-white"
+            />
+            <select
+              value={editingPriceCur}
+              onChange={(e) => setEditingPriceCur(e.target.value as Currency)}
+              aria-label="Confirmed shelf currency"
+              className="rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-white"
+            >
+              <option value="AED">AED</option>
+              <option value="USD">USD</option>
+              <option value="GBP">GBP</option>
+              <option value="INR">INR</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => saveInlinePrice(product.id)}
+              className="rounded bg-emerald-500 hover:bg-emerald-400 text-black px-2.5 py-1 text-[10px] font-black cursor-pointer"
+            >
+              {arabic ? 'حفظ وإعادة التقييم' : 'Confirm & Re-evaluate'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingPriceId(null)}
+              className="rounded border border-zinc-700 text-zinc-400 px-2 py-1 text-[10px] cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
         </div>
       )
     }
@@ -588,14 +620,20 @@ export function SmartSwapPanel({
         type="button"
         onClick={() => {
           setEditingPriceId(product.id)
-          setEditingPriceVal(product.price != null ? String(product.price) : '')
-          setEditingPriceCur(product.currency || currency)
+          // FIX 2: NEVER prefill a foreign/unconfirmed amount (e.g. EUR 2.67) into a local AED confirmation field!
+          const hasConfirmedLocal =
+            product.priceEvidence &&
+            (product.priceEvidence.status === 'USER_CONFIRMED' || product.priceEvidence.status === 'RETAILER_VERIFIED') &&
+            product.priceEvidence.currency === currency &&
+            typeof product.priceEvidence.amount === 'number'
+          setEditingPriceVal(hasConfirmedLocal ? String(product.priceEvidence!.amount) : '')
+          setEditingPriceCur(currency)
         }}
         className="mt-1.5 inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 cursor-pointer"
       >
         <DollarSign className="w-2.5 h-2.5" />
-        {currentStatus === 'PRICE_MISSING'
-          ? arabic ? 'إضافة السعر والتحقق' : 'Add Shelf Price'
+        {currentStatus === 'PRICE_MISSING' || disp.isForeign
+          ? arabic ? 'إضافة السعر المحلي' : `Add Local ${currency} Price`
           : arabic ? 'تحديث / تأكيد السعر' : 'Verify / Edit Price'}
       </button>
     )
@@ -610,8 +648,8 @@ export function SmartSwapPanel({
             <h2 className="text-lg font-extrabold flex items-center gap-2 text-white">
               <Sparkles className="w-5 h-5 text-emerald-400" />
               {arabic
-                ? 'Guardian Smart Swap 2.3.2 — البديل الذكي وإنقاذ Guardian'
-                : 'Guardian Smart Swap 2.3.2 — Unified Session & Guardian Rescue'}
+                ? 'Guardian Smart Swap 2.3.3 — البديل الذكي وإنقاذ Guardian'
+                : 'Guardian Smart Swap 2.3.3 — Unified Session & Guardian Rescue'}
             </h2>
             <p className="text-xs text-zinc-400 max-w-2xl">
               {arabic
@@ -775,6 +813,7 @@ export function SmartSwapPanel({
             }`}
           >
             <p className="font-semibold">{liveStatus}</p>
+            {liveHonestSummary && <p className="text-[11px] text-zinc-300">{liveHonestSummary}</p>}
             {sourcesConsulted.length > 0 && (
               <p className="text-[10px] text-zinc-400">
                 Sources consulted: {sourcesConsulted.join(' · ')}
@@ -1026,7 +1065,12 @@ export function SmartSwapPanel({
                       <div className="flex justify-between gap-2 text-xs font-bold text-white">
                         <span>{c.product.name}</span>
                         <span className="text-emerald-400 shrink-0">
-                          {c.evaluation.price != null ? `${c.evaluation.currency} ${c.evaluation.price.toFixed(2)}` : 'PRICE_MISSING'}
+                          {formatPriceEvidenceDisplay({
+                            amount: c.product.price ?? null,
+                            currency: c.product.currency ?? null,
+                            priceEvidence: c.product.priceEvidence ?? null,
+                            shoppingCurrency: currency,
+                          }).primaryLabel}
                         </span>
                       </div>
                       <p className="text-[11px] text-zinc-400 mt-0.5">{c.reasonForRecommendation}</p>
@@ -1056,7 +1100,12 @@ export function SmartSwapPanel({
                     >
                       <span>{c.product.name}</span>
                       <span className="text-emerald-400 font-bold">
-                        {c.evaluation.currency} {c.evaluation.price?.toFixed(2)}
+                        {formatPriceEvidenceDisplay({
+                          amount: c.product.price ?? null,
+                          currency: c.product.currency ?? null,
+                          priceEvidence: c.product.priceEvidence ?? null,
+                          shoppingCurrency: currency,
+                        }).primaryLabel}
                       </span>
                     </button>
                   ))}
@@ -1096,20 +1145,29 @@ export function SmartSwapPanel({
                     <ShieldAlert className="w-3.5 h-3.5" />
                     Excluded ({swapResult.excluded.length})
                   </h3>
-                  {swapResult.excluded.map((c) => (
-                    <div key={c.product.id} className="rounded-xl border border-red-500/30 bg-red-950/15 p-2.5 text-xs space-y-1">
-                      <div className="flex justify-between gap-2">
-                        <p className="font-bold text-white">{c.product.name}</p>
-                        {c.evaluation.price != null && (
-                          <span className="text-[10px] font-bold text-red-300 shrink-0">
-                            {c.evaluation.currency} {c.evaluation.price.toFixed(2)}
+                  {swapResult.excluded.map((c) => {
+                    const pDisp = formatPriceEvidenceDisplay({
+                      amount: c.product.price ?? null,
+                      currency: c.product.currency ?? null,
+                      priceEvidence: c.product.priceEvidence ?? null,
+                      shoppingCurrency: currency,
+                    })
+                    return (
+                      <div key={c.product.id} className="rounded-xl border border-red-500/30 bg-red-950/15 p-2.5 text-xs space-y-1">
+                        <div className="flex justify-between gap-2">
+                          <p className="font-bold text-white">{c.product.name}</p>
+                          <span className={`text-[10px] font-bold shrink-0 ${pDisp.isForeign ? 'text-amber-300' : 'text-red-300'}`}>
+                            {pDisp.primaryLabel}
                           </span>
+                        </div>
+                        {pDisp.secondaryNote && (
+                          <p className="text-[10px] text-zinc-400">{pDisp.secondaryNote}</p>
                         )}
+                        <p className="text-[11px] text-red-200/80">{c.evaluation.reasons[0]}</p>
+                        {renderPriceVerifyBox(c.product, c.priceEvidenceStatus)}
                       </div>
-                      <p className="text-[11px] text-red-200/80">{c.evaluation.reasons[0]}</p>
-                      {renderPriceVerifyBox(c.product, c.priceEvidenceStatus)}
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </div>

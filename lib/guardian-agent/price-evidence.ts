@@ -16,7 +16,8 @@ export type PriceEvidenceStatus =
   | 'ESTIMATED_CONVERSION'
   | 'PRICE_MISSING'
   | 'PRICE_EXPIRED'
-  | 'CURRENCY_MISMATCH';
+  | 'CURRENCY_MISMATCH'
+  | 'CURRENCY_UNKNOWN';
 
 export interface PriceEvidence {
   amount: number | null;
@@ -220,13 +221,132 @@ export interface OpenPriceObservation {
  * Returns observations honestly tagged as HISTORICAL_PRICE (or PRICE_EXPIRED if >365d).
  * Never fabricates or silently converts currencies.
  */
+/**
+ * Canonical price presentation utility (Fix 2 — Zero Foreign Currency Mislabeling).
+ * Used across Product Cards, Excluded Candidates, Eligible Candidates, Needs Verification,
+ * Smart Swap, Rescue, Basket, Savings, and Championship Demo.
+ *
+ * NEVER replaces an unknown or foreign source currency with the shopping currency.
+ */
+export interface FormattedPriceDisplay {
+  primaryLabel: string; // e.g. "EUR 2.67", "AED 14.00", "Price unavailable"
+  secondaryNote: string | null; // e.g. "Observed in France · Sherpa · Local AED price unverified"
+  isForeign: boolean;
+  isMissing: boolean;
+  isUnknownCurrency: boolean;
+  displayCurrency: string | null;
+  displayAmount: number | null;
+}
+
+export function formatPriceEvidenceDisplay(params: {
+  amount?: number | null;
+  currency?: string | null;
+  priceEvidence?: PriceEvidence | null;
+  shoppingCurrency: Currency;
+}): FormattedPriceDisplay {
+  const pe = params.priceEvidence ?? null;
+  const localConfirmed =
+    pe &&
+    (pe.status === 'USER_CONFIRMED' || pe.status === 'RETAILER_VERIFIED') &&
+    typeof pe.amount === 'number' &&
+    Number.isFinite(pe.amount) &&
+    pe.currency === params.shoppingCurrency;
+
+  if (localConfirmed) {
+    const foreignRef =
+      pe.originalCurrency && pe.originalCurrency !== params.shoppingCurrency && typeof pe.originalAmount === 'number'
+        ? ` (foreign ref: ${pe.originalCurrency} ${pe.originalAmount.toFixed(2)})`
+        : '';
+    return {
+      primaryLabel: `${params.shoppingCurrency} ${pe.amount!.toFixed(2)}`,
+      secondaryNote: `${pe.status === 'USER_CONFIRMED' ? 'User-confirmed local price' : 'Retailer-verified local price'}${foreignRef}`,
+      isForeign: false,
+      isMissing: false,
+      isUnknownCurrency: false,
+      displayCurrency: params.shoppingCurrency,
+      displayAmount: pe.amount!,
+    };
+  }
+
+  // Prefer explicit original source amount & currency from PriceEvidence (NEVER coerce to shoppingCurrency!)
+  const rawAmount =
+    pe && typeof pe.originalAmount === 'number' && Number.isFinite(pe.originalAmount)
+      ? pe.originalAmount
+      : pe && typeof pe.amount === 'number' && Number.isFinite(pe.amount)
+      ? pe.amount
+      : typeof params.amount === 'number' && Number.isFinite(params.amount)
+      ? params.amount
+      : null;
+
+  const rawCurrency =
+    (pe?.originalCurrency && pe.originalCurrency.trim().toUpperCase()) ||
+    (pe?.currency && pe.currency.trim().toUpperCase()) ||
+    (params.currency && params.currency.trim().toUpperCase()) ||
+    null;
+
+  if (rawAmount === null) {
+    return {
+      primaryLabel: 'Price unavailable',
+      secondaryNote: 'Price unavailable — add shelf price.',
+      isForeign: false,
+      isMissing: true,
+      isUnknownCurrency: false,
+      displayCurrency: null,
+      displayAmount: null,
+    };
+  }
+
+  if (!rawCurrency) {
+    return {
+      primaryLabel: `${rawAmount.toFixed(2)} (currency unknown)`,
+      secondaryNote: 'Price currency unavailable — verification required.',
+      isForeign: false,
+      isMissing: false,
+      isUnknownCurrency: true,
+      displayCurrency: null,
+      displayAmount: rawAmount,
+    };
+  }
+
+  if (rawCurrency !== params.shoppingCurrency) {
+    const place = [pe?.location, pe?.store].filter(Boolean).join(' · ');
+    const when = pe?.observedAt ? ` (${pe.observedAt})` : '';
+    return {
+      primaryLabel: `${rawCurrency} ${rawAmount.toFixed(2)}`,
+      secondaryNote: `${place ? `Observed in ${place}${when} · ` : ''}Local ${params.shoppingCurrency} price unverified`,
+      isForeign: true,
+      isMissing: false,
+      isUnknownCurrency: false,
+      displayCurrency: rawCurrency,
+      displayAmount: rawAmount,
+    };
+  }
+
+  // Matching shopping currency
+  const place = [pe?.store, pe?.observedAt].filter(Boolean).join(' · ');
+  return {
+    primaryLabel: `${rawCurrency} ${rawAmount.toFixed(2)}`,
+    secondaryNote:
+      pe?.status === 'HISTORICAL_PRICE'
+        ? `Historical observation${place ? ` (${place})` : ''} — confirm current shelf price`
+        : pe?.status === 'PRICE_EXPIRED'
+        ? `Expired price observation${place ? ` (${place})` : ''} — confirm current shelf price`
+        : null,
+    isForeign: false,
+    isMissing: false,
+    isUnknownCurrency: false,
+    displayCurrency: rawCurrency,
+    displayAmount: rawAmount,
+  };
+}
+
 export async function fetchOpenPricesForBarcodes(
   barcodes: string[],
   preferredCurrency: Currency,
   signal?: AbortSignal
 ): Promise<Map<string, PriceEvidence>> {
   const result = new Map<string, PriceEvidence>();
-  const cleanCodes = [...new Set(barcodes.map((b) => b.replace(/\D/g, '')).filter((b) => b.length >= 8))].slice(0, 8);
+  const cleanCodes = [...new Set(barcodes.map((b) => b.replace(/\D/g, '')).filter((b) => b.length >= 8))].slice(0, 15);
   if (cleanCodes.length === 0 || signal?.aborted) return result;
 
   await Promise.all(
@@ -239,7 +359,7 @@ export async function fetchOpenPricesForBarcodes(
         const res = await fetch(url, {
           signal: controller.signal,
           headers: {
-            'User-Agent': 'ScanSafe-Guardian/2.3.1 (audit@scansafe.co.in)',
+            'User-Agent': 'ScanSafe-Guardian/2.3.3 (audit@scansafe.co.in)',
             Accept: 'application/json',
           },
         });

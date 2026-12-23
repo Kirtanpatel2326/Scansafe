@@ -46,28 +46,28 @@ async function okAsync(name: string, fn: () => Promise<void>) {
 async function main() {
   const root = path.resolve(__dirname, '..')
 
-  ok('Version 2.3.2 consistent across root, locks, mobile, Expo, Android, iOS & shared contract', () => {
-    assert.equal(APP_VERSION, '2.3.2')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.2')
+  ok('Version 2.3.3 consistent across root, locks, mobile, Expo, Android, iOS & shared contract', () => {
+    assert.equal(APP_VERSION, '2.3.3')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.3')
     const rlock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'))
-    assert.equal(rlock.version, '2.3.2')
-    assert.equal(rlock.packages[''].version, '2.3.2')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.2')
+    assert.equal(rlock.version, '2.3.3')
+    assert.equal(rlock.packages[''].version, '2.3.3')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.3')
     const mlock = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8'))
-    assert.equal(mlock.version, '2.3.2')
-    assert.equal(mlock.packages[''].version, '2.3.2')
+    assert.equal(mlock.version, '2.3.3')
+    assert.equal(mlock.packages[''].version, '2.3.3')
     const appJson = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(appJson.expo.version, '2.3.2')
-    assert.equal(appJson.expo.android.versionCode, 232)
-    assert.equal(appJson.expo.ios.buildNumber, '232')
+    assert.equal(appJson.expo.version, '2.3.3')
+    assert.equal(appJson.expo.android.versionCode, 233)
+    assert.equal(appJson.expo.ios.buildNumber, '233')
   })
 
-  await okAsync('/api/version returns 2.3.2 status ok', async () => {
+  await okAsync('/api/version returns 2.3.3 status ok', async () => {
     const res = await getVersion()
     assert.equal(res.status, 200)
     const body = await res.json()
     assert.equal(body.app, 'ScanSafe Guardian AI')
-    assert.equal(body.version, '2.3.2')
+    assert.equal(body.version, '2.3.3')
     assert.equal(body.status, 'ok')
   })
 

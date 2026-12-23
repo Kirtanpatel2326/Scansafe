@@ -8,6 +8,73 @@
  * Never fabricates alternatives when no verified match exists.
  */
 
+import { evaluateDeterministicSafety } from './orchestrator/verifier'
+import type { Constraint } from './orchestrator/types'
+import type { PriceEvidence } from './price-evidence'
+
+export type CanonicalEligibilityBucket =
+  | 'ELIGIBLE'
+  | 'NEEDS_PRICE'
+  | 'NEEDS_LABEL_VERIFICATION'
+  | 'CURRENCY_MISMATCH'
+  | 'OVER_BUDGET'
+  | 'ALLERGEN_CONFLICT'
+  | 'UNAVAILABLE'
+  | 'INSUFFICIENT_EVIDENCE'
+
+export function classifyCanonicalEligibility(
+  item: Record<string, unknown>,
+  constraints: Constraint[],
+  currency: 'INR' | 'AED' | 'USD' | 'GBP',
+  maxBudget: number | undefined
+): CanonicalEligibilityBucket {
+  const pe = (item.priceEvidence && typeof item.priceEvidence === 'object' ? item.priceEvidence : null) as PriceEvidence | null
+  const hasLocalConfirmedPrice =
+    typeof item.price === 'number' &&
+    Number.isFinite(item.price) &&
+    item.currency === currency &&
+    (!pe || (pe.status !== 'CURRENCY_MISMATCH' && pe.status !== 'PRICE_EXPIRED'))
+
+  const ev = evaluateDeterministicSafety(
+    {
+      id: String(item.id || ''),
+      name: String(item.name || ''),
+      ingredients: String(item.ingredients || ''),
+      allergenStatement: String(item.allergenStatement || ''),
+      labelComplete: Boolean(item.labelComplete),
+      evidenceSource: String(item.evidenceSource || ''),
+      sourceType: 'OPEN_FOOD_FACTS_CROWDSOURCED',
+      verificationStatus: 'CROWDSOURCED_COMMUNITY',
+      evidenceLimitations: [],
+      price: hasLocalConfirmedPrice ? (item.price as number) : undefined,
+      currency: hasLocalConfirmedPrice ? currency : undefined,
+    },
+    constraints,
+    maxBudget,
+    currency,
+    'lte'
+  )
+
+  if (ev.allergenStatus === 'CONTAINS' || ev.allergenStatus === 'MAY_CONTAIN') {
+    return 'ALLERGEN_CONFLICT'
+  }
+  if (!item.labelComplete || ev.allergenStatus === 'UNKNOWN' || ev.allergenStatus === 'CONFLICTING') {
+    return 'NEEDS_LABEL_VERIFICATION'
+  }
+  if (pe?.status === 'CURRENCY_MISMATCH' || (typeof item.price === 'number' && item.currency && item.currency !== currency)) {
+    return 'CURRENCY_MISMATCH'
+  }
+  if (pe?.status === 'PRICE_EXPIRED') {
+    return 'NEEDS_PRICE'
+  }
+  if (maxBudget !== undefined) {
+    if (!hasLocalConfirmedPrice) return 'NEEDS_PRICE'
+    if (ev.budgetStatus === 'OVER_BUDGET') return 'OVER_BUDGET'
+  }
+  if (!hasLocalConfirmedPrice) return 'NEEDS_PRICE'
+  return ev.status === 'candidate' ? 'ELIGIBLE' : 'INSUFFICIENT_EVIDENCE'
+}
+
 export interface GuardianEventRecord {
   eventId: string
   sessionId: string

@@ -1,19 +1,17 @@
 /**
- * ScanSafe Guardian AI 2.3.2 — Unified Canonical Shopping Session & Basket State
+ * ScanSafe Guardian AI 2.3.3 — Unified Canonical Shopping Session & Basket State
  *
- * SINGLE source of truth shared across Scenario E (Real Product Scan),
- * Scenario F (Smart Swap + Guardian Rescue), and Scenario G (Connected Basket).
- *
- * Guarantees:
- * - Zero conflicting component defaults (empty restrictions stay empty, AED 12 stays AED 12,
- *   AED 17.50 stays AED 17.50, unset budget stays null).
- * - Safe migration from v2.3.1 stored sessions.
- * - Mandatory Final Approval Safety Gate (`validateFinalApprovalGate`) before every basket write.
- * - Restriction edits invalidate approvals & FLAG affected basket items (never silently delete).
- * - Idempotent mutations (`processedOpIds` stops double-clicks).
+ * Fixes:
+ * - FIX 1: Deterministic `validateBasketMutation()` enforced inside `updateBasketQuantity()`,
+ *   add, replace, direct qty set, and approval gate — IMPOSSIBLE to bypass hard budget with "+".
+ * - FIX 3: Separates `CURRENT_BASKET_SAVINGS` (exclusively from active replacement lines
+ *   still in `session.basket`, tracking `rootOriginalUnitPrice` & `originalBaselineQty` to prevent
+ *   chained double-counting and extra-unit fake savings) from `HISTORICAL_REPLACEMENT_ACTIVITY`.
+ *   Removing/clearing a replacement ALWAYS drops current verified savings to AED 0.
+ * - Preserves all v2.3.2 invariants + migrates v2.3.1 / v2.3.2 sessions cleanly.
  */
 
-import { evaluateDeterministicSafety } from '../../../lib/guardian-agent/orchestrator/verifier'
+import { evaluateDeterministicSafety, toMinorCurrencyUnits } from '../../../lib/guardian-agent/orchestrator/verifier'
 import { validateFinalApprovalGate, type ApprovalRejectionCode } from '../../../lib/guardian-agent/approval-gate'
 import type { GuardianEventRecord } from '../../../lib/guardian-agent/rescue-engine'
 import type { Constraint, Currency } from '../../../lib/guardian-agent/orchestrator/types'
@@ -42,6 +40,12 @@ export interface BasketEntry {
   evidenceSource: string
   mode: ShoppingSessionMode
   approvalId?: string
+  /** Root original baseline for chained-replacement-safe active savings (Fix 3). */
+  rootOriginalProductId?: string
+  rootOriginalName?: string
+  rootOriginalUnitPrice?: number | null
+  rootOriginalCurrency?: Currency | null
+  originalBaselineQty?: number
   replacedFromName?: string
   replacedFromPrice?: number | null
   flaggedForReviewReasons?: string[]
@@ -65,7 +69,7 @@ export interface ReplacementRecord {
 }
 
 export interface UnifiedShoppingSession {
-  version: '2.3.2'
+  version: '2.3.3'
   sessionId: string
   revision: number
   mode: ShoppingSessionMode
@@ -73,7 +77,7 @@ export interface UnifiedShoppingSession {
   region: string
   missionGoal: string
   currency: Currency
-  /** Total basket budget ceiling (null = unset; NEVER silently defaulted to 100 on edits). */
+  /** Total basket budget ceiling (null = unset; NEVER silently defaulted). */
   maxBudget: number | null
   /** Optional explicit per-item ceiling distinct from total basket budget. */
   itemBudgetCap: number | null
@@ -87,8 +91,10 @@ export interface UnifiedShoppingSession {
   updatedAt: string
 }
 
-export const SESSION_STORAGE_KEY = 'scansafe_shopping_session_v232'
+export const SESSION_STORAGE_KEY = 'scansafe_shopping_session_v233'
+export const LEGACY_SESSION_KEY_232 = 'scansafe_shopping_session_v232'
 export const LEGACY_SESSION_KEY_231 = 'scansafe_shopping_session_v231'
+export const MAX_BASKET_ITEM_QUANTITY = 20
 
 export function createOperationId(prefix: string = 'op'): string {
   const rand =
@@ -105,7 +111,7 @@ export function createInitialShoppingSession(
   constraints: Constraint[] = []
 ): UnifiedShoppingSession {
   return {
-    version: '2.3.2',
+    version: '2.3.3',
     sessionId: createOperationId('sess'),
     revision: 1,
     mode,
@@ -125,10 +131,6 @@ export function createInitialShoppingSession(
   }
 }
 
-/**
- * Revalidates existing user-owned basket entries whenever restrictions change.
- * Flags incompatible entries clearly for review — NEVER silently deletes them!
- */
 export function revalidateBasketAgainstConstraints(
   basket: BasketEntry[],
   constraints: Constraint[],
@@ -255,11 +257,6 @@ export function appendSessionEvents(
   }
 }
 
-/**
- * Switching modes IMMEDIATELY clears incompatible scanned product, basket items
- * from other modes, and replacement history — PRESERVING user's chosen budget,
- * currency, and restrictions!
- */
 export function switchSessionMode(
   session: UnifiedShoppingSession,
   nextMode: ShoppingSessionMode
@@ -278,6 +275,104 @@ export function switchSessionMode(
   }
 }
 
+/**
+ * FIX 1 — Shared Deterministic Basket Mutation Validator.
+ * Checks projected integer minor-unit basket total before EVERY quantity increase/set!
+ */
+export interface BasketMutationCheckResult {
+  ok: boolean
+  code?: ApprovalRejectionCode
+  message?: string
+  projectedTotalMinor: number
+  remainingBeforeMinor: number | null
+  exceedByMinor: number | null
+}
+
+export function validateBasketQuantityMutation(
+  session: UnifiedShoppingSession,
+  productId: string,
+  nextQty: number
+): BasketMutationCheckResult {
+  const item = session.basket.find((b) => b.productId === productId)
+  if (!item) {
+    return { ok: false, code: 'INVALID_QUANTITY', message: 'Item not found in basket.', projectedTotalMinor: 0, remainingBeforeMinor: null, exceedByMinor: null }
+  }
+  if (!Number.isInteger(nextQty) || nextQty < 0 || nextQty > MAX_BASKET_ITEM_QUANTITY) {
+    return {
+      ok: false,
+      code: 'INVALID_QUANTITY',
+      message: `Quantity must be a whole number between 0 and ${MAX_BASKET_ITEM_QUANTITY}.`,
+      projectedTotalMinor: 0,
+      remainingBeforeMinor: null,
+      exceedByMinor: null,
+    }
+  }
+
+  // Always allow decreasing quantity or removing (nextQty === 0 or nextQty < item.quantity)
+  if (nextQty <= item.quantity) {
+    return { ok: true, projectedTotalMinor: 0, remainingBeforeMinor: null, exceedByMinor: null }
+  }
+
+  // Validate price evidence & currency on increments
+  if (item.unitPrice === null || !Number.isFinite(item.unitPrice) || item.unitPrice < 0) {
+    return {
+      ok: false,
+      code: 'PRICE_MISSING',
+      message: 'Confirm a valid local price before adding more units.',
+      projectedTotalMinor: 0,
+      remainingBeforeMinor: null,
+      exceedByMinor: null,
+    }
+  }
+  if (item.currency !== session.currency) {
+    return {
+      ok: false,
+      code: 'CURRENCY_MISMATCH',
+      message: `Cannot add units: item is priced in ${item.currency || 'unknown currency'}, not ${session.currency}.`,
+      projectedTotalMinor: 0,
+      remainingBeforeMinor: null,
+      exceedByMinor: null,
+    }
+  }
+
+  // Exact integer minor-unit arithmetic
+  const otherMinor = session.basket.reduce((acc, b) => {
+    if (b.productId === productId) return acc
+    if (b.unitPrice !== null && Number.isFinite(b.unitPrice) && b.currency === session.currency) {
+      return acc + toMinorCurrencyUnits(b.unitPrice) * b.quantity
+    }
+    return acc
+  }, 0)
+  const unitMinor = toMinorCurrencyUnits(item.unitPrice)
+  const currentTotalMinor = otherMinor + unitMinor * item.quantity
+  const projectedTotalMinor = otherMinor + unitMinor * nextQty
+
+  if (session.maxBudget !== null && Number.isFinite(session.maxBudget)) {
+    const budgetMinor = toMinorCurrencyUnits(session.maxBudget)
+    const remainingBeforeMinor = budgetMinor - currentTotalMinor
+    if (projectedTotalMinor > budgetMinor) {
+      const exceedByMinor = projectedTotalMinor - budgetMinor
+      const remDisplay = Math.max(0, remainingBeforeMinor) / 100
+      return {
+        ok: false,
+        code: 'OVER_BASKET_BUDGET',
+        message: `Adding another unit would exceed your ${session.currency} ${session.maxBudget.toFixed(2)} budget by ${session.currency} ${(exceedByMinor / 100).toFixed(2)}. You have ${session.currency} ${remDisplay.toFixed(2)} remaining.`,
+        projectedTotalMinor,
+        remainingBeforeMinor,
+        exceedByMinor,
+      }
+    }
+    return {
+      ok: true,
+      projectedTotalMinor,
+      remainingBeforeMinor,
+      exceedByMinor: 0,
+    }
+  }
+
+  return { ok: true, projectedTotalMinor, remainingBeforeMinor: null, exceedByMinor: null }
+}
+
 export interface SwapBasketApplyResult {
   session: UnifiedShoppingSession
   applied: boolean
@@ -285,10 +380,6 @@ export interface SwapBasketApplyResult {
   rejectionMessages: string[]
 }
 
-/**
- * Atomic, idempotent basket mutation guarded by the single canonical
- * `validateFinalApprovalGate()` safety gate.
- */
 export function applyApprovedSwapToBasket(
   session: UnifiedShoppingSession,
   params: {
@@ -312,7 +403,7 @@ export function applyApprovedSwapToBasket(
   const existingBasketOtherMinor = session.basket.reduce((acc, item) => {
     if (item.productId === params.original.id || item.productId === params.replacement.id) return acc
     if (item.unitPrice !== null && item.currency === session.currency) {
-      return acc + Math.round(item.unitPrice * 100) * item.quantity
+      return acc + toMinorCurrencyUnits(item.unitPrice) * item.quantity
     }
     return acc
   }, 0)
@@ -345,15 +436,29 @@ export function applyApprovedSwapToBasket(
     }
   }
 
-  const comparableSavings =
-    typeof params.original.price === 'number' &&
-    typeof params.replacementPrice === 'number' &&
-    params.original.currency &&
-    params.original.currency === params.replacementCurrency &&
-    params.original.currency === session.currency
-      ? params.original.price > params.replacementPrice
-        ? Number(((params.original.price - params.replacementPrice) * qty).toFixed(2))
-        : 0
+  // FIX 3: Preserve ROOT original product baseline across chained replacements (AED 21 -> AED 15 -> AED 10 = AED 11 saved!)
+  const rootOriginalProductId = prevSnapshot?.rootOriginalProductId ?? params.original.id
+  const rootOriginalName = prevSnapshot?.rootOriginalName ?? params.original.name
+  const rootOriginalUnitPrice =
+    prevSnapshot?.rootOriginalUnitPrice !== undefined
+      ? prevSnapshot.rootOriginalUnitPrice
+      : typeof params.original.price === 'number' && params.original.currency === session.currency
+      ? params.original.price
+      : null
+  const rootOriginalCurrency: Currency | null =
+    prevSnapshot?.rootOriginalCurrency ??
+    (params.original.currency === session.currency ? params.original.currency : null)
+  const originalBaselineQty = prevSnapshot?.originalBaselineQty ?? 1
+
+  const comparableQty = Math.min(qty, originalBaselineQty)
+  const recordSavings =
+    rootOriginalUnitPrice !== null &&
+    rootOriginalCurrency === session.currency &&
+    params.replacementPrice !== null &&
+    params.replacementCurrency === session.currency
+      ? Number(
+          (((toMinorCurrencyUnits(rootOriginalUnitPrice) - toMinorCurrencyUnits(params.replacementPrice)) * comparableQty) / 100).toFixed(2)
+        )
       : null
 
   const newEntry: BasketEntry = {
@@ -376,6 +481,11 @@ export function applyApprovedSwapToBasket(
     evidenceSource: params.replacement.evidenceSource,
     mode: session.mode,
     approvalId: params.approvalId,
+    rootOriginalProductId,
+    rootOriginalName,
+    rootOriginalUnitPrice,
+    rootOriginalCurrency,
+    originalBaselineQty,
     replacedFromName: params.original.name,
     replacedFromPrice: typeof params.original.price === 'number' ? params.original.price : null,
     addedAt: new Date().toISOString(),
@@ -404,7 +514,7 @@ export function applyApprovedSwapToBasket(
     replacementName: params.replacement.name,
     replacementPrice: params.replacementPrice,
     currency: params.replacementCurrency,
-    savingsAmount: comparableSavings,
+    savingsAmount: recordSavings !== null && recordSavings > 0 ? recordSavings : 0,
     approvalId: params.approvalId,
     previousEntrySnapshot: prevSnapshot,
   }
@@ -438,20 +548,50 @@ export function undoLastReplacement(session: UnifiedShoppingSession): UnifiedSho
   }
 }
 
+export interface QuantityUpdateResult {
+  session: UnifiedShoppingSession
+  applied: boolean
+  code?: ApprovalRejectionCode
+  message?: string
+}
+
+/**
+ * FIX 1 — Enforces hard budget & quantity validation INSIDE the shared mutation layer!
+ * Never allows "+" to push basket total past `session.maxBudget`.
+ */
+export function updateBasketQuantityWithValidation(
+  session: UnifiedShoppingSession,
+  productId: string,
+  delta: number
+): QuantityUpdateResult {
+  const item = session.basket.find((b) => b.productId === productId)
+  if (!item) return { session, applied: false, code: 'INVALID_QUANTITY', message: 'Item not found in basket.' }
+  const nextQty = item.quantity + delta
+  const check = validateBasketQuantityMutation(session, productId, nextQty)
+  if (!check.ok) {
+    return { session, applied: false, code: check.code, message: check.message }
+  }
+  const nextBasket = session.basket
+    .map((b) => (b.productId === productId ? { ...b, quantity: nextQty } : b))
+    .filter((b) => b.quantity > 0)
+  return {
+    applied: true,
+    session: {
+      ...session,
+      revision: session.revision + 1,
+      basket: nextBasket,
+      updatedAt: new Date().toISOString(),
+    },
+  }
+}
+
+/** Backwards-compatible wrapper that strictly enforces the budget gate! */
 export function updateBasketQuantity(
   session: UnifiedShoppingSession,
   productId: string,
   delta: number
 ): UnifiedShoppingSession {
-  const nextBasket = session.basket
-    .map((b) => (b.productId === productId ? { ...b, quantity: b.quantity + delta } : b))
-    .filter((b) => b.quantity > 0)
-  return {
-    ...session,
-    revision: session.revision + 1,
-    basket: nextBasket,
-    updatedAt: new Date().toISOString(),
-  }
+  return updateBasketQuantityWithValidation(session, productId, delta).session
 }
 
 export function removeBasketItem(session: UnifiedShoppingSession, productId: string): UnifiedShoppingSession {
@@ -463,11 +603,26 @@ export function removeBasketItem(session: UnifiedShoppingSession, productId: str
   }
 }
 
+export function clearBasket(session: UnifiedShoppingSession): UnifiedShoppingSession {
+  return {
+    ...session,
+    revision: session.revision + 1,
+    basket: [],
+    updatedAt: new Date().toISOString(),
+  }
+}
+
 export interface BasketTotalsSummary {
   totalItems: number
   verifiedTotal: number
+  /** FIX 3: Computed EXCLUSIVELY from active replacement items currently in `session.basket`! */
   verifiedSavings: number
+  /** Additional cost if active replacement(s) cost more than original baseline. */
+  additionalCost: number
+  /** Separate audit-only sum from historical replacements (NEVER shown as current savings!). */
+  historicalSavingsTotal: number
   remainingBudget: number | null
+  overBudgetBy: number | null
   unpricedItemCount: number
   mismatchedCurrencyCount: number
   flaggedItemCount: number
@@ -477,6 +632,8 @@ export interface BasketTotalsSummary {
 export function computeBasketTotals(session: UnifiedShoppingSession): BasketTotalsSummary {
   let totalItems = 0
   let verifiedTotalMinor = 0
+  let currentSavingsMinor = 0
+  let additionalCostMinor = 0
   let unpricedItemCount = 0
   let mismatchedCurrencyCount = 0
   let flaggedItemCount = 0
@@ -489,28 +646,49 @@ export function computeBasketTotals(session: UnifiedShoppingSession): BasketTota
     } else if (item.currency !== session.currency) {
       mismatchedCurrencyCount += 1
     } else {
-      verifiedTotalMinor += Math.round(item.unitPrice * 100) * item.quantity
+      verifiedTotalMinor += toMinorCurrencyUnits(item.unitPrice) * item.quantity
+
+      // FIX 3: Active basket savings ONLY when item replaced a compatible-currency original baseline
+      if (
+        typeof item.rootOriginalUnitPrice === 'number' &&
+        Number.isFinite(item.rootOriginalUnitPrice) &&
+        item.rootOriginalCurrency === session.currency
+      ) {
+        const baselineQty = item.originalBaselineQty ?? 1
+        const comparableQty = Math.min(item.quantity, baselineQty)
+        const diffMinor =
+          (toMinorCurrencyUnits(item.rootOriginalUnitPrice) - toMinorCurrencyUnits(item.unitPrice)) * comparableQty
+        if (diffMinor > 0) currentSavingsMinor += diffMinor
+        else if (diffMinor < 0) additionalCostMinor += Math.abs(diffMinor)
+      }
     }
   }
 
-  const verifiedSavingsMinor = session.replacementHistory.reduce((acc, rec) => {
+  // Audit-only historical replacement activity (NEVER included in `verifiedSavings`!)
+  const historicalSavingsMinor = session.replacementHistory.reduce((acc, rec) => {
     if (rec.currency === session.currency && typeof rec.savingsAmount === 'number' && rec.savingsAmount > 0) {
-      return acc + Math.round(rec.savingsAmount * 100)
+      return acc + toMinorCurrencyUnits(rec.savingsAmount)
     }
     return acc
   }, 0)
 
   const verifiedTotal = verifiedTotalMinor / 100
-  const remainingBudget =
-    session.maxBudget !== null && Number.isFinite(session.maxBudget)
-      ? Number(((Math.round(session.maxBudget * 100) - verifiedTotalMinor) / 100).toFixed(2))
-      : null
+  let remainingBudget: number | null = null
+  let overBudgetBy: number | null = null
+  if (session.maxBudget !== null && Number.isFinite(session.maxBudget)) {
+    const diffMinor = toMinorCurrencyUnits(session.maxBudget) - verifiedTotalMinor
+    remainingBudget = Number((diffMinor / 100).toFixed(2))
+    if (diffMinor < 0) overBudgetBy = Number((Math.abs(diffMinor) / 100).toFixed(2))
+  }
 
   return {
     totalItems,
     verifiedTotal: Number(verifiedTotal.toFixed(2)),
-    verifiedSavings: Number((verifiedSavingsMinor / 100).toFixed(2)),
+    verifiedSavings: Number((currentSavingsMinor / 100).toFixed(2)),
+    additionalCost: Number((additionalCostMinor / 100).toFixed(2)),
+    historicalSavingsTotal: Number((historicalSavingsMinor / 100).toFixed(2)),
     remainingBudget,
+    overBudgetBy,
     unpricedItemCount,
     mismatchedCurrencyCount,
     flaggedItemCount,
@@ -522,20 +700,9 @@ export function computeBasketTotals(session: UnifiedShoppingSession): BasketTota
   }
 }
 
-/**
- * Safely migrates stored v2.3.1 sessions into canonical v2.3.2 without losing
- * user budget, currency, constraints, or basket items.
- */
 export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShoppingSession | null {
   try {
-    if (raw.version === '2.3.2' && Array.isArray(raw.basket) && Array.isArray(raw.constraints)) {
-      const s = raw as unknown as UnifiedShoppingSession
-      return {
-        ...s,
-        basket: revalidateBasketAgainstConstraints(s.basket, s.constraints, s.currency),
-      }
-    }
-    if (raw.version === '2.3.1' && Array.isArray(raw.basket)) {
+    if ((raw.version === '2.3.3' || raw.version === '2.3.2' || raw.version === '2.3.1') && Array.isArray(raw.basket)) {
       const currency = (raw.currency as Currency) || 'AED'
       const constraints = Array.isArray(raw.constraints) ? (raw.constraints as Constraint[]) : []
       const maxBudget = typeof raw.maxBudget === 'number' && Number.isFinite(raw.maxBudget) ? raw.maxBudget : null
@@ -553,28 +720,45 @@ export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShopp
         unitPrice: typeof b.unitPrice === 'number' && Number.isFinite(b.unitPrice) ? b.unitPrice : null,
         currency: typeof b.currency === 'string' ? (b.currency as Currency) : null,
         priceStatus: (b.priceStatus as PriceEvidenceStatus) || 'PRICE_MISSING',
-        priceSource: String(b.priceSource || 'Migrated from v2.3.1 session'),
-        evidenceSource: String(b.evidenceSource || 'Migrated from v2.3.1 session'),
+        priceSource: String(b.priceSource || 'Migrated session'),
+        evidenceSource: String(b.evidenceSource || 'Migrated session'),
         mode: (b.mode as ShoppingSessionMode) || 'LIVE_MODE',
+        rootOriginalProductId: typeof b.rootOriginalProductId === 'string' ? b.rootOriginalProductId : undefined,
+        rootOriginalName: typeof b.rootOriginalName === 'string' ? b.rootOriginalName : (typeof b.replacedFromName === 'string' ? b.replacedFromName : undefined),
+        rootOriginalUnitPrice:
+          typeof b.rootOriginalUnitPrice === 'number'
+            ? b.rootOriginalUnitPrice
+            : typeof b.replacedFromPrice === 'number'
+            ? b.replacedFromPrice
+            : null,
+        rootOriginalCurrency:
+          typeof b.rootOriginalCurrency === 'string'
+            ? (b.rootOriginalCurrency as Currency)
+            : typeof b.replacedFromPrice === 'number' && typeof b.currency === 'string'
+            ? (b.currency as Currency)
+            : null,
+        originalBaselineQty: typeof b.originalBaselineQty === 'number' ? b.originalBaselineQty : 1,
+        replacedFromName: typeof b.replacedFromName === 'string' ? b.replacedFromName : undefined,
+        replacedFromPrice: typeof b.replacedFromPrice === 'number' ? b.replacedFromPrice : null,
         addedAt: String(b.addedAt || new Date().toISOString()),
       }))
       return {
-        version: '2.3.2',
+        version: '2.3.3',
         sessionId: String(raw.sessionId || createOperationId('sess')),
-        revision: (typeof raw.revision === 'number' ? raw.revision : 1) + 1,
+        revision: (typeof raw.revision === 'number' ? raw.revision : 1),
         mode: (raw.mode as ShoppingSessionMode) || 'LIVE_MODE',
-        activeProfileName: 'Primary Shopper',
-        region: currency === 'AED' ? 'UAE (Dubai)' : 'Global',
-        missionGoal: '',
+        activeProfileName: typeof raw.activeProfileName === 'string' ? raw.activeProfileName : 'Primary Shopper',
+        region: typeof raw.region === 'string' ? raw.region : currency === 'AED' ? 'UAE (Dubai)' : 'Global',
+        missionGoal: typeof raw.missionGoal === 'string' ? raw.missionGoal : '',
         currency,
         maxBudget,
-        itemBudgetCap: null,
+        itemBudgetCap: typeof raw.itemBudgetCap === 'number' ? raw.itemBudgetCap : null,
         constraints,
         activeScannedProduct: (raw.activeScannedProduct as SwapProductInput) || null,
         basket: revalidateBasketAgainstConstraints(migratedBasket, constraints, currency),
         replacementHistory: Array.isArray(raw.replacementHistory) ? (raw.replacementHistory as ReplacementRecord[]) : [],
         processedOpIds: Array.isArray(raw.processedOpIds) ? (raw.processedOpIds as string[]) : [],
-        agentEvents: [],
+        agentEvents: Array.isArray(raw.agentEvents) ? (raw.agentEvents as GuardianEventRecord[]) : [],
         updatedAt: new Date().toISOString(),
       }
     }
@@ -587,7 +771,10 @@ export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShopp
 export function loadStoredSession(): UnifiedShoppingSession | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY) || window.localStorage.getItem(LEGACY_SESSION_KEY_231)
+    const raw =
+      window.localStorage.getItem(SESSION_STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_SESSION_KEY_232) ||
+      window.localStorage.getItem(LEGACY_SESSION_KEY_231)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Record<string, unknown>
     return migrateLegacySession(parsed)
