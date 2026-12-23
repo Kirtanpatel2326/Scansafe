@@ -65,6 +65,7 @@ import {
   type ShoppingSessionMode,
   type UnifiedShoppingSession,
 } from '@scansafe/shared/analysis/shopping-session'
+import { UndoInteractionGuard, UNDO_LOCK_WINDOW_MS } from '@scansafe/shared/analysis/undo-guard'
 import { runGuardianSmartSwap } from '@/lib/guardian-agent/smart-swap-engine'
 import { optimizeSmartBasket } from '@/lib/guardian-agent/basket-optimizer'
 import {
@@ -313,10 +314,24 @@ export default function ChampionshipDemoPage() {
   const [scanState, setScanState] = useState<IsolatedProductScanState>(() => createEmptyScanState('init'))
   const [scanBusy, setScanBusy] = useState(false)
   const [basketMutationError, setBasketMutationError] = useState<string | null>(null)
+  const [basketMutationErrorPair, setBasketMutationErrorPair] = useState<{ en: string; ar: string } | null>(null)
+  const [undoLocked, setUndoLocked] = useState(false)
   const [imageQuality, setImageQuality] = useState<ImageQualityResult | null>(null)
   const activeScanAbortRef = useRef<AbortController | null>(null)
   const activeScanReqIdRef = useRef<string>('init')
-  const undoInFlightRef = useRef<boolean>(false)
+  const undoGuardRef = useRef<UndoInteractionGuard | null>(null)
+  useEffect(() => {
+    const guard = new UndoInteractionGuard(UNDO_LOCK_WINDOW_MS, () => {
+      setUndoLocked(false)
+    })
+    undoGuardRef.current = guard
+    return () => {
+      guard.dispose()
+      if (undoGuardRef.current === guard) {
+        undoGuardRef.current = null
+      }
+    }
+  }, [])
   const fileRef = useRef<HTMLInputElement>(null)
 
   // ONE Canonical Unified Shopping Session shared by Scenarios E -> F -> G (persisted & migrated from 2.3.1!)
@@ -428,33 +443,56 @@ export default function ChampionshipDemoPage() {
 
   const handleSwapModeChange = (nextMode: ShoppingSessionMode) => {
     setBasketMutationError(null)
+    setBasketMutationErrorPair(null)
     setShoppingSession((prev) => switchSessionMode(prev, nextMode))
   }
 
   const handleUndoLastReplacement = () => {
-    if (undoInFlightRef.current) return
-    undoInFlightRef.current = true
-    try {
-      const current = shoppingSessionRef.current
-      const res = undoLastReplacementWithValidation(current, {
-        expectedSessionRevision: current.revision,
-      })
-      if (!res.applied) {
-        if (res.mode === 'BLOCKED') {
-          const msg = arabic
-            ? res.explanationAr || res.rejectionMessagesAr.join(' ') || 'لا يمكن التراجع وفق القيود والميزانية الحالية.'
-            : res.explanation || res.rejectionMessages.join(' ') || 'Cannot undo under your current restrictions and budget.'
-          setBasketMutationError(msg)
-        }
-        return
-      }
-      setBasketMutationError(null)
-      shoppingSessionRef.current = res.session
-      setShoppingSession(res.session)
-    } finally {
-      undoInFlightRef.current = false
+    const current = shoppingSessionRef.current
+    if (current.replacementHistory.length === 0) return
+    const targetRecord = current.replacementHistory[0]
+    const guard = undoGuardRef.current
+    if (!guard) return
+
+    const binding = {
+      sessionId: current.sessionId,
+      revision: current.revision,
+      targetReplacementOpId: targetRecord.opId,
+      opId: `undo_${targetRecord.opId}`,
     }
+
+    const acquired = guard.tryAcquire(binding)
+    if (!acquired.allowed || !acquired.opId) {
+      return
+    }
+
+    setUndoLocked(true)
+    const res = undoLastReplacementWithValidation(current, {
+      opId: acquired.opId,
+      expectedSessionId: binding.sessionId,
+      expectedReplacementOpId: binding.targetReplacementOpId,
+      expectedSessionRevision: binding.revision,
+    })
+
+    if (!res.applied) {
+      if (res.mode === 'BLOCKED') {
+        const enMsg = res.explanation || res.rejectionMessages.join(' ') || 'Cannot undo under your current restrictions and budget.'
+        const arMsg = res.explanationAr || res.rejectionMessagesAr.join(' ') || 'لا يمكن التراجع وفق القيود والميزانية الحالية.'
+        setBasketMutationErrorPair({ en: enMsg, ar: arMsg })
+        setBasketMutationError(arabic ? arMsg : enMsg)
+      }
+      return
+    }
+
+    setBasketMutationErrorPair(null)
+    setBasketMutationError(null)
+    shoppingSessionRef.current = res.session
+    setShoppingSession(res.session)
   }
+
+  const activeBasketErrorMessage = basketMutationErrorPair
+    ? (arabic ? basketMutationErrorPair.ar : basketMutationErrorPair.en)
+    : basketMutationError
 
   const clearScenarioEProduct = () => {
     activeScanAbortRef.current?.abort()
@@ -1864,7 +1902,8 @@ export default function ChampionshipDemoPage() {
             onRequestScanOriginal={() => setScenario('real_scan')}
             onOpenBasket={() => setScenario('dubai_mission')}
             onUndoLastReplacement={handleUndoLastReplacement}
-            undoError={basketMutationError}
+            undoDisabled={undoLocked}
+            undoError={activeBasketErrorMessage}
             canUndo={shoppingSession.replacementHistory.length > 0}
           />
         )}
@@ -1901,7 +1940,7 @@ export default function ChampionshipDemoPage() {
               <section className="rounded-3xl border border-emerald-500/40 bg-zinc-950 p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-950/30 px-3 py-0.5 text-[10px] font-black uppercase text-emerald-300">
+                    <span data-testid="basket-revision" className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-950/30 px-3 py-0.5 text-[10px] font-black uppercase text-emerald-300">
                       {shoppingSession.mode} · Revision #{shoppingSession.revision}
                     </span>
                     <h2 className="text-lg font-black text-white mt-1">
@@ -1912,8 +1951,17 @@ export default function ChampionshipDemoPage() {
                     {shoppingSession.replacementHistory.length > 0 && (
                       <button
                         type="button"
+                        data-testid="undo-last-swap-btn"
+                        disabled={undoLocked}
+                        aria-busy={undoLocked}
+                        onKeyDown={(e) => {
+                          if (e.repeat && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault()
+                            e.stopPropagation()
+                          }
+                        }}
                         onClick={handleUndoLastReplacement}
-                        className="rounded-xl border border-zinc-700 hover:border-amber-500/50 px-3 py-1.5 font-bold text-zinc-200 cursor-pointer"
+                        className="rounded-xl border border-zinc-700 hover:border-amber-500/50 px-3 py-1.5 font-bold text-zinc-200 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                       >
                         {arabic ? 'تراجع عن آخر استبدال' : 'Undo Last Swap'}
                       </button>
@@ -1962,9 +2010,9 @@ export default function ChampionshipDemoPage() {
                   </div>
                 )}
 
-                {basketMutationError && (
-                  <div role="alert" className="rounded-xl border border-amber-500/45 bg-amber-950/25 px-3.5 py-2 text-xs font-bold text-amber-200">
-                    {basketMutationError}
+                {activeBasketErrorMessage && (
+                  <div role="alert" data-testid="basket-mutation-error" className="rounded-xl border border-amber-500/45 bg-amber-950/25 px-3.5 py-2 text-xs font-bold text-amber-200">
+                    {activeBasketErrorMessage}
                   </div>
                 )}
 
@@ -2075,7 +2123,7 @@ export default function ChampionshipDemoPage() {
 
                 {shoppingSession.replacementHistory.length > 0 && (
                   <div className="pt-2 border-t border-zinc-800 space-y-1 text-[11px] text-zinc-400">
-                    <p className="text-[10px] font-bold uppercase text-emerald-400">Replacement History ({shoppingSession.replacementHistory.length})</p>
+                    <p data-testid="basket-history-count" className="text-[10px] font-bold uppercase text-emerald-400">Replacement History ({shoppingSession.replacementHistory.length})</p>
                     {shoppingSession.replacementHistory.slice(0, 5).map((r) => (
                       <p key={r.opId}>
                         • Replaced <strong>{r.originalName}</strong> → <strong className="text-emerald-300">{r.replacementName}</strong>

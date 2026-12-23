@@ -87,6 +87,7 @@ export interface SmartSwapPanelProps {
   onRequestScanOriginal?: () => void
   onOpenBasket?: () => void
   onUndoLastReplacement?: () => void
+  undoDisabled?: boolean
   undoError?: string | null
   canUndo?: boolean
 }
@@ -140,6 +141,7 @@ export function SmartSwapPanel({
   onRequestScanOriginal,
   onOpenBasket,
   onUndoLastReplacement,
+  undoDisabled = false,
   undoError = null,
   canUndo = false,
 }: SmartSwapPanelProps) {
@@ -551,7 +553,7 @@ export function SmartSwapPanel({
       [productId]: {
         amount: Number(num.toFixed(2)),
         currency: editingPriceCur,
-        source: 'User-confirmed shelf price (Smart Swap 2.3.4)',
+        source: 'User-confirmed shelf price (Smart Swap 2.3.5)',
         observedAt: new Date().toISOString(),
       },
     }))
@@ -650,8 +652,8 @@ export function SmartSwapPanel({
             <h2 className="text-lg font-extrabold flex items-center gap-2 text-white">
               <Sparkles className="w-5 h-5 text-emerald-400" />
               {arabic
-                ? 'Guardian Smart Swap 2.3.4 — البديل الذكي وإنقاذ Guardian'
-                : 'Guardian Smart Swap 2.3.4 — Unified Session & Guardian Rescue'}
+                ? 'Guardian Smart Swap 2.3.5 — البديل الذكي وإنقاذ Guardian'
+                : 'Guardian Smart Swap 2.3.5 — Unified Session & Guardian Rescue'}
             </h2>
             <p className="text-xs text-zinc-400 max-w-2xl">
               {arabic
@@ -1240,8 +1242,17 @@ export function SmartSwapPanel({
               {canUndo && onUndoLastReplacement && (
                 <button
                   type="button"
+                  data-testid="undo-swap-panel-btn"
+                  disabled={undoDisabled}
+                  aria-busy={undoDisabled}
+                  onKeyDown={(e) => {
+                    if (e.repeat && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault()
+                      e.stopPropagation()
+                    }
+                  }}
                   onClick={onUndoLastReplacement}
-                  className="inline-flex items-center gap-1 rounded-xl border border-zinc-700 hover:border-amber-500/50 text-zinc-200 px-3 py-2 text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-xl border border-zinc-700 hover:border-amber-500/50 text-zinc-200 px-3 py-2 text-xs font-bold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Undo2 className="w-3.5 h-3.5" />
                   {arabic ? 'تراجع' : 'Undo Swap'}

@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "ScanSafe 2.3.4",
+    "name": "ScanSafe 2.3.5",
     "slug": "scansafe-mobile",
-    "version": "2.3.4",
+    "version": "2.3.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "scansafe",
@@ -16,7 +16,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "in.co.scansafe.app",
-      "buildNumber": "234",
+      "buildNumber": "235",
       "usesAppleSignIn": true,
       "associatedDomains": [
         "applinks:scansafe.co.in",
@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "in.co.scansafe.app",
-      "versionCode": 234,
+      "versionCode": 235,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#040B08"

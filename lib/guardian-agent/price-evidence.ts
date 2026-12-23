@@ -359,7 +359,7 @@ export async function fetchOpenPricesForBarcodes(
         const res = await fetch(url, {
           signal: controller.signal,
           headers: {
-            'User-Agent': 'ScanSafe-Guardian/2.3.4 (audit@scansafe.co.in)',
+            'User-Agent': 'ScanSafe-Guardian/2.3.5 (audit@scansafe.co.in)',
             Accept: 'application/json',
           },
         });

@@ -72,7 +72,7 @@ export interface ReplacementRecord {
 }
 
 export interface UnifiedShoppingSession {
-  version: '2.3.4'
+  version: '2.3.5'
   sessionId: string
   revision: number
   mode: ShoppingSessionMode
@@ -94,7 +94,8 @@ export interface UnifiedShoppingSession {
   updatedAt: string
 }
 
-export const SESSION_STORAGE_KEY = 'scansafe_shopping_session_v234'
+export const SESSION_STORAGE_KEY = 'scansafe_shopping_session_v235'
+export const LEGACY_SESSION_KEY_234 = 'scansafe_shopping_session_v234'
 export const LEGACY_SESSION_KEY_233 = 'scansafe_shopping_session_v233'
 export const LEGACY_SESSION_KEY_232 = 'scansafe_shopping_session_v232'
 export const LEGACY_SESSION_KEY_231 = 'scansafe_shopping_session_v231'
@@ -115,7 +116,7 @@ export function createInitialShoppingSession(
   constraints: Constraint[] = []
 ): UnifiedShoppingSession {
   return {
-    version: '2.3.4',
+    version: '2.3.5',
     sessionId: createOperationId('sess'),
     revision: 1,
     mode,
@@ -564,6 +565,8 @@ export function applyApprovedSwapToBasket(
 
 export interface UndoReplacementOptions {
   opId?: string
+  expectedSessionId?: string
+  expectedReplacementOpId?: string
   expectedSessionRevision?: number
   nowMs?: number
 }
@@ -723,10 +726,36 @@ export function undoLastReplacementWithValidation(
   }
 
   const [latest, ...rest] = session.replacementHistory
-  const effectiveOpId = options?.opId ?? `undo_${latest.opId}`
+  const effectiveOpId = options?.opId ?? `undo_${options?.expectedReplacementOpId ?? latest.opId}`
 
-  // Guard 1: Duplicate undo / idempotency
-  if (!effectiveOpId || session.processedOpIds.includes(effectiveOpId)) {
+  // Guard 0a: Session ID binding
+  if (
+    options?.expectedSessionId !== undefined &&
+    options.expectedSessionId !== session.sessionId
+  ) {
+    const msg = 'Undo target session changed before execution. Review basket before undoing.'
+    const msgAr = 'تغيّرت جلسة التسوق المستهدفة قبل التنفيذ. راجع السلة قبل التراجع.'
+    return {
+      session,
+      applied: false,
+      mode: 'BLOCKED',
+      rejectionCodes: ['SESSION_REVISION_CHANGED'],
+      rejectionMessages: [msg],
+      rejectionMessagesAr: [msgAr],
+      explanation: msg,
+      explanationAr: msgAr,
+      restoredProductId: null,
+      removedProductId: null,
+    }
+  }
+
+  // Guard 1: Duplicate undo / idempotency (checks both effectiveOpId and targeted replacement record)
+  if (
+    !effectiveOpId ||
+    session.processedOpIds.includes(effectiveOpId) ||
+    (options?.expectedReplacementOpId !== undefined &&
+      session.processedOpIds.includes(`undo_${options.expectedReplacementOpId}`))
+  ) {
     const msg = 'This undo operation was already executed (duplicate action blocked).'
     const msgAr = 'تم تنفيذ عملية التراجع هذه مسبقًا (تم منع التكرار).'
     return {
@@ -734,6 +763,27 @@ export function undoLastReplacementWithValidation(
       applied: false,
       mode: 'BLOCKED',
       rejectionCodes: ['DUPLICATE_ACTION'],
+      rejectionMessages: [msg],
+      rejectionMessagesAr: [msgAr],
+      explanation: msg,
+      explanationAr: msgAr,
+      restoredProductId: null,
+      removedProductId: null,
+    }
+  }
+
+  // Guard 1b: Target replacement record binding
+  if (
+    options?.expectedReplacementOpId !== undefined &&
+    options.expectedReplacementOpId !== latest.opId
+  ) {
+    const msg = 'The targeted replacement record changed before undo completed. Review basket before undoing.'
+    const msgAr = 'تغيّر سجل الاستبدال المستهدف قبل إتمام التراجع. راجع السلة قبل التراجع.'
+    return {
+      session,
+      applied: false,
+      mode: 'BLOCKED',
+      rejectionCodes: ['SESSION_REVISION_CHANGED'],
       rejectionMessages: [msg],
       rejectionMessagesAr: [msgAr],
       explanation: msg,
@@ -1068,7 +1118,7 @@ export function computeBasketTotals(session: UnifiedShoppingSession): BasketTota
 
 export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShoppingSession | null {
   try {
-    if ((raw.version === '2.3.4' || raw.version === '2.3.3' || raw.version === '2.3.2' || raw.version === '2.3.1') && Array.isArray(raw.basket)) {
+    if ((raw.version === '2.3.5' || raw.version === '2.3.4' || raw.version === '2.3.3' || raw.version === '2.3.2' || raw.version === '2.3.1') && Array.isArray(raw.basket)) {
       const currency = (raw.currency as Currency) || 'AED'
       const constraints = Array.isArray(raw.constraints) ? (raw.constraints as Constraint[]) : []
       const maxBudget = typeof raw.maxBudget === 'number' && Number.isFinite(raw.maxBudget) ? raw.maxBudget : null
@@ -1110,7 +1160,7 @@ export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShopp
         addedAt: String(b.addedAt || new Date().toISOString()),
       }))
       return {
-        version: '2.3.4',
+        version: '2.3.5',
         sessionId: String(raw.sessionId || createOperationId('sess')),
         revision: (typeof raw.revision === 'number' ? raw.revision : 1),
         mode: (raw.mode as ShoppingSessionMode) || 'LIVE_MODE',
@@ -1140,6 +1190,7 @@ export function loadStoredSession(): UnifiedShoppingSession | null {
   try {
     const raw =
       window.localStorage.getItem(SESSION_STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_SESSION_KEY_234) ||
       window.localStorage.getItem(LEGACY_SESSION_KEY_233) ||
       window.localStorage.getItem(LEGACY_SESSION_KEY_232) ||
       window.localStorage.getItem(LEGACY_SESSION_KEY_231)

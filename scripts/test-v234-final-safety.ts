@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.4 — Final Safety Hotfix Regression Suite
+ * ScanSafe Guardian AI 2.3.5 — Final Safety Hotfix Regression Suite
  *
  * Covers ALL 15 mandatory Undo safety test cases + legacy v2.3.3 migration +
  * version consistency across root, lockfiles, mobile, Expo, Android, and iOS.
@@ -106,29 +106,29 @@ function buildExactAuditScenario(): UnifiedShoppingSession {
 
 async function main() {
   const root = path.resolve(__dirname, '..')
-  console.log('Running ScanSafe Guardian AI 2.3.4 Final Safety Hotfix Regression Suite...\n')
+  console.log('Running ScanSafe Guardian AI 2.3.5 Final Safety Hotfix Regression Suite...\n')
 
-  ok('Version 2.3.4 consistent across root, lockfiles, mobile, Expo, Android, and iOS', () => {
-    assert.equal(APP_VERSION, '2.3.4')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.4')
+  ok('Version 2.3.5 consistent across root, lockfiles, mobile, Expo, Android, and iOS', () => {
+    assert.equal(APP_VERSION, '2.3.5')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.5')
     const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'))
-    assert.equal(lock.version, '2.3.4')
-    assert.equal(lock.packages[''].version, '2.3.4')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.4')
+    assert.equal(lock.version, '2.3.5')
+    assert.equal(lock.packages[''].version, '2.3.5')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.5')
     const mlock = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8'))
-    assert.equal(mlock.version, '2.3.4')
-    assert.equal(mlock.packages[''].version, '2.3.4')
+    assert.equal(mlock.version, '2.3.5')
+    assert.equal(mlock.packages[''].version, '2.3.5')
     const aj = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(aj.expo.version, '2.3.4')
-    assert.equal(aj.expo.android.versionCode, 234)
-    assert.equal(aj.expo.ios.buildNumber, '234')
+    assert.equal(aj.expo.version, '2.3.5')
+    assert.equal(aj.expo.android.versionCode, 235)
+    assert.equal(aj.expo.ios.buildNumber, '235')
   })
 
-  await okAsync('/api/version returns 2.3.4 ok', async () => {
+  await okAsync('/api/version returns 2.3.5 ok', async () => {
     const res = await getVersion()
     assert.equal(res.status, 200)
     const body = await res.json()
-    assert.equal(body.version, '2.3.4')
+    assert.equal(body.version, '2.3.5')
     assert.equal(body.status, 'ok')
   })
 
@@ -290,7 +290,7 @@ async function main() {
     const raw = JSON.parse(JSON.stringify(sess)) as Record<string, unknown>
     const restored = migrateLegacySession(raw)
     assert.ok(restored)
-    assert.equal(restored!.version, '2.3.4')
+    assert.equal(restored!.version, '2.3.5')
     const res = undoLastReplacementWithValidation(restored!)
     assert.equal(res.applied, false)
     assert.ok(res.rejectionCodes.includes('ALLERGEN_CONFLICT'))
@@ -428,7 +428,7 @@ async function main() {
   })
 
   // Bonus: Expired price observation (>12 months) blocked on Undo + v2.3.3 migration
-  ok('16. Expired price snapshot (>12 months) is BLOCKED on Undo and v2.3.3 migrates cleanly to v2.3.4', () => {
+  ok('16. Expired price snapshot (>12 months) is BLOCKED on Undo and v2.3.3 migrates cleanly to v2.3.5', () => {
     const sess = buildExactAuditScenario()
     const expiredSess: UnifiedShoppingSession = {
       ...sess,
@@ -458,14 +458,14 @@ async function main() {
       }],
     })
     assert.ok(migrated)
-    assert.equal(migrated!.version, '2.3.4')
+    assert.equal(migrated!.version, '2.3.5')
     assert.ok((migrated!.basket[0].flaggedForReviewReasons?.length ?? 0) >= 2, 'Should flag both allergen conflict and currency mismatch!')
   })
 
-  console.log(`\n✅ ScanSafe 2.3.4 Final Safety Hotfix Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.5 Final Safety Hotfix Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {
-  console.error('❌ v2.3.4 suite failed:', err)
+  console.error('❌ v2.3.5 suite failed:', err)
   process.exit(1)
 })
