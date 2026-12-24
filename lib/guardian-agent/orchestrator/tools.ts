@@ -1,6 +1,95 @@
 import { ProductEvidence } from './types'
 import { createClient } from '@/lib/supabase-server'
 import { stripDietaryQueryModifiers } from './planner'
+import { barcodesMatchIdentity, normalizeBarcodeVariants } from '../barcode'
+
+export { barcodesMatchIdentity, normalizeBarcodeVariants }
+
+function mapOffProductToEvidence(
+  p: any,
+  currency: 'INR' | 'AED' | 'USD' | 'GBP',
+  fallbackCode?: string
+): ProductEvidence & { barcode?: string; imageUrl?: string; quantityText?: string } {
+  const code = String(p.code || fallbackCode || '').replace(/\D/g, '')
+  const toText = (v: unknown): string =>
+    Array.isArray(v) ? v.map((x) => String(x ?? '').trim()).filter(Boolean).join(', ') : typeof v === 'string' ? v.trim() : v != null ? String(v).trim() : ''
+  const name = toText(p.product_name) || toText(p.product_name_en) || (code ? `Product ${code}` : 'Packaged Product')
+  const brand = toText(p.brands) || toText(p.brand_owner) || 'Unknown Brand'
+  const ingredients = toText(p.ingredients_text) || toText(p.ingredients_text_en) || toText(p.ingredients_text_ar) || ''
+  const allergensList = Array.isArray(p.allergens_tags)
+    ? p.allergens_tags.map((t: string) => t.replace(/^[a-z]+:/i, '').replace(/-/g, ' ')).filter(Boolean)
+    : []
+  const tracesList = Array.isArray(p.traces_tags)
+    ? p.traces_tags.map((t: string) => t.replace(/^[a-z]+:/i, '').replace(/-/g, ' ')).filter(Boolean)
+    : []
+  const statementParts: string[] = []
+  if (allergensList.length > 0) statementParts.push(`Contains: ${allergensList.join(', ')}.`)
+  else if (typeof p.allergens === 'string' && p.allergens.trim()) statementParts.push(`Contains: ${p.allergens.trim()}.`)
+  if (tracesList.length > 0) statementParts.push(`May contain: ${tracesList.join(', ')}.`)
+  else if (typeof p.traces === 'string' && p.traces.trim()) statementParts.push(`May contain: ${p.traces.trim()}.`)
+  const allergenStatement = statementParts.join(' ') || 'No explicit allergen tags in public record.'
+
+  const sourceUrl = p.url || (code ? `https://world.openfoodfacts.org/product/${code}` : undefined)
+  const imageUrl = p.image_front_small_url || p.image_front_url || p.image_url || undefined
+  const quantityText =
+    typeof p.quantity === 'string' && p.quantity.trim()
+      ? p.quantity.trim()
+      : typeof p.product_quantity === 'number' && p.product_quantity > 0
+      ? `${p.product_quantity}${p.product_quantity_unit || 'g'}`
+      : undefined
+
+  const categoriesTags = Array.isArray(p.categories_tags)
+    ? p.categories_tags.map((t: string) => t.replace(/^[a-z]+:/i, '').replace(/-/g, ' '))
+    : []
+  const labelsTags = Array.isArray(p.labels_tags)
+    ? p.labels_tags.map((t: string) => t.replace(/^[a-z]+:/i, '').replace(/-/g, ' '))
+    : []
+
+  const sugarsPer100g =
+    typeof p.nutriments?.sugars_100g === 'number'
+      ? p.nutriments.sugars_100g
+      : typeof p.nutriments?.sugars === 'number'
+      ? p.nutriments.sugars
+      : undefined
+
+  const isOrganicDeclared =
+    labelsTags.some((l: string) => /organic|biologique|bio/i.test(l)) ||
+    /organic/i.test(p.labels || '') ||
+    /organic/i.test(name)
+
+  return {
+    id: `off_${code || Math.random().toString(36).slice(2)}`,
+    name,
+    brand,
+    barcode: code || undefined,
+    imageUrl,
+    quantityText,
+    ingredients: ingredients || 'Ingredient list unpopulated in public database record.',
+    allergenStatement,
+    labelComplete: Boolean(ingredients && ingredients.trim().length >= 8),
+    evidenceSource: `Open Food Facts Public Knowledgebase (Crowdsourced Volunteer Data, Code: ${code || 'N/A'})`,
+    sourceType: 'OPEN_FOOD_FACTS_CROWDSOURCED',
+    verificationStatus: 'CROWDSOURCED_COMMUNITY',
+    evidenceLimitations: [
+      'Crowdsourced public database entry; community volunteers may upload unverified or outdated ingredient formulations.',
+      'Does NOT constitute authoritative manufacturer confirmation.',
+    ],
+    sourceUrl,
+    price: undefined,
+    currency,
+    gtin: code || undefined,
+    retrievedAt:
+      typeof p.last_modified_t === 'number' && Number.isFinite(p.last_modified_t)
+        ? new Date(p.last_modified_t * 1000).toISOString()
+        : typeof p.last_modified_datetime === 'string' && p.last_modified_datetime
+        ? p.last_modified_datetime
+        : new Date().toISOString(),
+    sugarsPer100g,
+    isOrganicDeclared,
+    certificationsDeclared: labelsTags,
+    categoriesDeclared: categoriesTags,
+  }
+}
 
 /**
  * Real research tool adapters for permitted information sources.
@@ -143,30 +232,75 @@ export async function searchInternalReviewedCatalog(
 export async function searchPublicOpenFoodFacts(
   query: string,
   currency: 'INR' | 'AED' | 'USD' | 'GBP' = 'INR',
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: { pageSize?: number; page?: number; categoriesTag?: string }
 ): Promise<ProductEvidence[]> {
   if (signal?.aborted) return []
   const controller = new AbortController()
   let timer: NodeJS.Timeout | undefined
+  const pageSize = Math.max(5, Math.min(40, options?.pageSize ?? 20))
+  const page = Math.max(1, Math.min(5, options?.page ?? 1))
+  const fields = 'code,product_name,product_name_en,brands,brand_owner,ingredients_text,ingredients_text_en,ingredients_text_ar,allergens,allergens_tags,traces,traces_tags,url,image_front_small_url,image_front_url,image_url,quantity,product_quantity,product_quantity_unit,categories_tags,labels_tags,labels,nutriments,last_modified_t,last_modified_datetime'
 
   if (signal) {
     signal.addEventListener('abort', () => controller.abort(), { once: true })
   }
 
   try {
-    timer = setTimeout(() => controller.abort(), 8000)
-    const fetchOff = async (q: string) => {
+    timer = setTimeout(() => controller.abort(), 9000)
+
+    const fetchCategoryV2 = async (catTag: string) => {
+      try {
+        const endpoint = `https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(catTag)}&page_size=${pageSize}&page=${page}&fields=${encodeURIComponent(fields)}`
+        const res = await fetch(endpoint, {
+          signal: controller.signal,
+          headers: {
+            'User-Agent': 'ScanSafe-Guardian/2.3.6 (audit@scansafe.co.in)',
+            Accept: 'application/json',
+          },
+        })
+        if (!res.ok) return []
+        const text = await res.text()
+        if (!text.trim().startsWith('{')) return []
+        const json = JSON.parse(text)
+        return Array.isArray(json.products) ? json.products : []
+      } catch {
+        return []
+      }
+    }
+
+    const fetchSearchALicious = async (q: string) => {
+      try {
+        const endpoint = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=${pageSize}&page=${page}&fields=${encodeURIComponent(fields)}`
+        const res = await fetch(endpoint, {
+          signal: controller.signal,
+          headers: {
+            'User-Agent': 'ScanSafe-Guardian/2.3.6 (audit@scansafe.co.in)',
+            Accept: 'application/json',
+          },
+        })
+        if (!res.ok) return []
+        const text = await res.text()
+        if (!text.trim().startsWith('{')) return []
+        const json = JSON.parse(text)
+        return Array.isArray(json.hits) ? json.hits : []
+      } catch {
+        return []
+      }
+    }
+
+    const fetchOffLegacy = async (q: string) => {
       const hosts = ['world.openfoodfacts.net', 'world.openfoodfacts.org', 'us.openfoodfacts.org']
       for (const host of hosts) {
         if (controller.signal.aborted) break
         try {
-          const endpoint = `https://${host}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=5`
+          const endpoint = `https://${host}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=${pageSize}&page=${page}&fields=${encodeURIComponent(fields)}`
           const res = await fetch(endpoint, {
             signal: controller.signal,
             headers: {
-              'User-Agent': 'ScanSafe-Guardian/2.0 (audit@scansafe.co.in)',
-              'Accept': 'application/json'
-            }
+              'User-Agent': 'ScanSafe-Guardian/2.3.6 (audit@scansafe.co.in)',
+              Accept: 'application/json',
+            },
           })
           if (!res.ok) continue
           const text = await res.text()
@@ -182,85 +316,36 @@ export async function searchPublicOpenFoodFacts(
       return []
     }
 
-    let products = await fetchOff(query)
-    if (products.length === 0) {
-      // Smart fallback: strip dietary/cultural adjectives while preserving core food category nouns
-      const stripped = stripDietaryQueryModifiers(query)
-      if (stripped && stripped.toLowerCase() !== query.toLowerCase()) {
-        products = await fetchOff(stripped)
+    let products: any[] = []
+    if (options?.categoriesTag) {
+      products = await fetchCategoryV2(options.categoriesTag)
+    } else {
+      // Primary: fast JSON Search-a-licious engine; fallback: cgi/search.pl hosts
+      products = await fetchSearchALicious(query)
+      if (products.length === 0) {
+        products = await fetchOffLegacy(query)
       }
       if (products.length === 0) {
-        const baseTerm = stripped || query
-        const words = baseTerm.trim().split(/\s+/)
-        // Avoid stripping to single words that invert category (e.g., "seed butter" -> "butter")
-        if (words.length > 2 && !/seed\s+butter/i.test(baseTerm)) {
-          const fallbackQuery = words.slice(-2).join(' ')
-          products = await fetchOff(fallbackQuery)
-        } else if (/seed\s+butter/i.test(baseTerm)) {
-          products = await fetchOff('seed butter')
+        const stripped = stripDietaryQueryModifiers(query)
+        if (stripped && stripped.toLowerCase() !== query.toLowerCase()) {
+          products = await fetchSearchALicious(stripped)
+          if (products.length === 0) products = await fetchOffLegacy(stripped)
+        }
+        if (products.length === 0) {
+          const baseTerm = stripped || query
+          const words = baseTerm.trim().split(/\s+/)
+          if (words.length > 2 && !/seed\s+butter/i.test(baseTerm)) {
+            const fallbackQuery = words.slice(-2).join(' ')
+            products = await fetchSearchALicious(fallbackQuery)
+            if (products.length === 0) products = await fetchOffLegacy(fallbackQuery)
+          } else if (/seed\s+butter/i.test(baseTerm)) {
+            products = await fetchSearchALicious('seed butter')
+          }
         }
       }
     }
 
-    return products.slice(0, 8).map((p: any) => {
-      const name = p.product_name || p.product_name_en || 'Packaged Product'
-      const brand = p.brands || p.brand_owner || 'Brand'
-      const ingredients = p.ingredients_text || p.ingredients_text_en || p.ingredients_text_ar || ''
-      const allergens = (p.allergens_tags || []).map((t: string) => t.replace(/^[a-z]+:/i, '')).join(', ')
-
-      const sourceUrl = p.url || (p.code ? `https://world.openfoodfacts.org/product/${p.code}` : undefined)
-      const imageUrl = p.image_front_small_url || p.image_front_url || p.image_url || undefined
-      const quantityText = typeof p.quantity === 'string' && p.quantity.trim()
-        ? p.quantity.trim()
-        : (typeof p.product_quantity === 'number' && p.product_quantity > 0
-            ? `${p.product_quantity}${p.product_quantity_unit || 'g'}`
-            : undefined)
-
-      const categoriesTags = (p.categories_tags || []).map((t: string) => t.replace(/^[a-z]+:/i, '').replace(/-/g, ' '))
-      const labelsTags = (p.labels_tags || []).map((t: string) => t.replace(/^[a-z]+:/i, '').replace(/-/g, ' '))
-
-      const sugarsPer100g = typeof p.nutriments?.sugars_100g === 'number'
-        ? p.nutriments.sugars_100g
-        : (typeof p.nutriments?.sugars === 'number' ? p.nutriments.sugars : undefined)
-
-      const isOrganicDeclared = labelsTags.some((l: string) => /organic|biologique|bio/i.test(l)) ||
-        /organic/i.test(p.labels || '') ||
-        /organic/i.test(name)
-
-      return {
-        id: `off_${p.code || Math.random().toString(36).slice(2)}`,
-        name,
-        brand,
-        barcode: p.code ? String(p.code) : undefined,
-        imageUrl,
-        quantityText,
-        ingredients: ingredients || 'Ingredient list unpopulated in public database record.',
-        allergenStatement: allergens ? `Contains / May Contain: ${allergens}` : (p.allergens || 'No explicit allergen tags in public record.'),
-        labelComplete: Boolean(ingredients),
-        evidenceSource: `Open Food Facts Public Knowledgebase (Crowdsourced Volunteer Data, Code: ${p.code || 'N/A'})`,
-        sourceType: 'OPEN_FOOD_FACTS_CROWDSOURCED',
-        verificationStatus: 'CROWDSOURCED_COMMUNITY',
-        evidenceLimitations: [
-          'Crowdsourced public database entry; community volunteers may upload unverified or outdated ingredient formulations.',
-          'Does NOT constitute authoritative manufacturer confirmation.'
-        ],
-        sourceUrl,
-        price: undefined,
-        currency,
-        gtin: p.code,
-        // Preserve Open Food Facts modification timestamp for real staleness verification
-        retrievedAt:
-          typeof p.last_modified_t === 'number' && Number.isFinite(p.last_modified_t)
-            ? new Date(p.last_modified_t * 1000).toISOString()
-            : typeof p.last_modified_datetime === 'string' && p.last_modified_datetime
-            ? p.last_modified_datetime
-            : new Date().toISOString(),
-        sugarsPer100g,
-        isOrganicDeclared,
-        certificationsDeclared: labelsTags,
-        categoriesDeclared: categoriesTags
-      }
-    })
+    return products.slice(0, pageSize).map((p: any) => mapOffProductToEvidence(p, currency))
   } catch (err) {
     console.warn('Open Food Facts public query failed or timed out:', err)
     return []
@@ -273,59 +358,43 @@ export async function lookupOpenFoodFactsByBarcode(
   barcode: string,
   currency: 'INR' | 'AED' | 'USD' | 'GBP' = 'AED',
   signal?: AbortSignal
-): Promise<(ProductEvidence & { barcode?: string; imageUrl?: string; quantityText?: string }) | null> {
-  const clean = barcode.replace(/\D/g, '')
-  if (clean.length < 8 || signal?.aborted) return null
+): Promise<(ProductEvidence & { barcode?: string; imageUrl?: string; quantityText?: string; canonicalBarcode?: string }) | null> {
+  const originalInput = String(barcode || '').replace(/\D/g, '')
+  if (originalInput.length < 8 || signal?.aborted) return null
+  const variants = normalizeBarcodeVariants(originalInput)
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 7000)
+  const timer = setTimeout(() => controller.abort(), 8000)
   if (signal) signal.addEventListener('abort', () => controller.abort(), { once: true })
   try {
-    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json`, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'ScanSafe-Guardian/2.3.1 (audit@scansafe.co.in)',
-        Accept: 'application/json',
-      },
-    })
-    if (!res.ok) return null
-    const json = await res.json()
-    if (json?.status !== 1 || !json?.product) return null
-    const p = json.product
-    const ingredients = p.ingredients_text || p.ingredients_text_en || p.ingredients_text_ar || ''
-    const allergens = (p.allergens_tags || []).map((t: string) => t.replace(/^[a-z]+:/i, '')).join(', ')
-    const quantityText = typeof p.quantity === 'string' && p.quantity.trim()
-      ? p.quantity.trim()
-      : (typeof p.product_quantity === 'number' && p.product_quantity > 0
-          ? `${p.product_quantity}${p.product_quantity_unit || 'g'}`
-          : undefined)
-    return {
-      id: `off_${clean}`,
-      barcode: clean,
-      name: p.product_name || p.product_name_en || `Product ${clean}`,
-      brand: p.brands || p.brand_owner || 'Unknown Brand',
-      imageUrl: p.image_front_small_url || p.image_front_url || p.image_url || undefined,
-      quantityText,
-      ingredients,
-      allergenStatement: allergens ? `Contains / May Contain: ${allergens}` : (p.allergens || ''),
-      labelComplete: Boolean(ingredients),
-      evidenceSource: `Open Food Facts Public Knowledgebase (Barcode: ${clean})`,
-      sourceType: 'OPEN_FOOD_FACTS_CROWDSOURCED',
-      verificationStatus: 'CROWDSOURCED_COMMUNITY',
-      evidenceLimitations: [
-        'Crowdsourced public record; verify physical label before consuming.',
-      ],
-      sourceUrl: `https://world.openfoodfacts.org/product/${clean}`,
-      price: undefined,
-      currency,
-      gtin: clean,
-      retrievedAt:
-        typeof p.last_modified_t === 'number' && Number.isFinite(p.last_modified_t)
-          ? new Date(p.last_modified_t * 1000).toISOString()
-          : new Date().toISOString(),
-      sugarsPer100g: typeof p.nutriments?.sugars_100g === 'number' ? p.nutriments.sugars_100g : undefined,
-      categoriesDeclared: (p.categories_tags || []).map((t: string) => t.replace(/^[a-z]+:/i, '').replace(/-/g, ' ')),
+    for (const candidateCode of variants) {
+      if (controller.signal.aborted) break
+      try {
+        const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(candidateCode)}.json`, {
+          signal: controller.signal,
+          headers: {
+            'User-Agent': 'ScanSafe-Guardian/2.3.6 (audit@scansafe.co.in)',
+            Accept: 'application/json',
+          },
+        })
+        if (!res.ok) continue
+        const json = await res.json()
+        if (json?.status !== 1 || !json?.product) continue
+        const mapped = mapOffProductToEvidence(json.product, currency, candidateCode)
+        // Preserve original leading zeros in user's barcode while keeping canonical EAN-13 reference!
+        return {
+          ...mapped,
+          id: `off_${originalInput}`,
+          barcode: originalInput,
+          gtin: originalInput,
+          canonicalBarcode: String(json.product.code || candidateCode),
+          evidenceSource: `Open Food Facts Public Knowledgebase (Barcode: ${originalInput}${
+            json.product.code && String(json.product.code) !== originalInput ? ` / EAN-13: ${json.product.code}` : ''
+          })`,
+        }
+      } catch {
+        // Try next barcode variant (UPC-A <-> EAN-13)
+      }
     }
-  } catch {
     return null
   } finally {
     clearTimeout(timer)

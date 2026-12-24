@@ -14,6 +14,7 @@
  */
 
 import { evaluateDeterministicSafety, toMinorCurrencyUnits } from '../../../lib/guardian-agent/orchestrator/verifier'
+import { barcodesMatchIdentity } from '../../../lib/guardian-agent/barcode'
 import { validateFinalApprovalGate, type ApprovalRejectionCode } from '../../../lib/guardian-agent/approval-gate'
 import type { GuardianEventRecord } from '../../../lib/guardian-agent/rescue-engine'
 import type { Constraint, Currency } from '../../../lib/guardian-agent/orchestrator/types'
@@ -72,7 +73,7 @@ export interface ReplacementRecord {
 }
 
 export interface UnifiedShoppingSession {
-  version: '2.3.5'
+  version: '2.3.6'
   sessionId: string
   revision: number
   mode: ShoppingSessionMode
@@ -86,6 +87,8 @@ export interface UnifiedShoppingSession {
   itemBudgetCap: number | null
   /** Active mandatory restrictions (empty array stays empty!). */
   constraints: Constraint[]
+  /** Explicit user opt-in before Tier 3 adjacent formats (e.g. chocolate drinks) may appear. */
+  allowAdjacentFormats?: boolean
   activeScannedProduct: SwapProductInput | null
   basket: BasketEntry[]
   replacementHistory: ReplacementRecord[]
@@ -94,12 +97,22 @@ export interface UnifiedShoppingSession {
   updatedAt: string
 }
 
-export const SESSION_STORAGE_KEY = 'scansafe_shopping_session_v235'
+export const SESSION_STORAGE_KEY = 'scansafe_shopping_session_v236'
+export const LEGACY_SESSION_KEY_235 = 'scansafe_shopping_session_v235'
 export const LEGACY_SESSION_KEY_234 = 'scansafe_shopping_session_v234'
 export const LEGACY_SESSION_KEY_233 = 'scansafe_shopping_session_v233'
 export const LEGACY_SESSION_KEY_232 = 'scansafe_shopping_session_v232'
 export const LEGACY_SESSION_KEY_231 = 'scansafe_shopping_session_v231'
 export const MAX_BASKET_ITEM_QUANTITY = 20
+
+/**
+ * Isolates persisted shopping sessions across authenticated user accounts
+ * and anonymous guests to guarantee zero cross-account data leakage.
+ */
+export function getScopedSessionStorageKey(userId?: string | null): string {
+  const clean = typeof userId === 'string' ? userId.trim().replace(/[^a-zA-Z0-9_-]/g, '') : ''
+  return clean ? `${SESSION_STORAGE_KEY}_user_${clean}` : `${SESSION_STORAGE_KEY}_anon`
+}
 
 export function createOperationId(prefix: string = 'op'): string {
   const rand =
@@ -116,7 +129,7 @@ export function createInitialShoppingSession(
   constraints: Constraint[] = []
 ): UnifiedShoppingSession {
   return {
-    version: '2.3.5',
+    version: '2.3.6',
     sessionId: createOperationId('sess'),
     revision: 1,
     mode,
@@ -127,6 +140,7 @@ export function createInitialShoppingSession(
     maxBudget: typeof maxBudget === 'number' && Number.isFinite(maxBudget) && maxBudget >= 0 ? Number(maxBudget.toFixed(2)) : null,
     itemBudgetCap: null,
     constraints: [...new Set(constraints)],
+    allowAdjacentFormats: false,
     activeScannedProduct: null,
     basket: [],
     replacementHistory: [],
@@ -265,10 +279,47 @@ export function setSessionScannedProduct(
   session: UnifiedShoppingSession,
   product: SwapProductInput | null
 ): UnifiedShoppingSession {
+  // Preserve existing original product price when barcode lookup matches the SAME identity!
+  // Clear previous price/stale fields when switching to a genuinely DIFFERENT product.
+  // NEVER modify shopping budget, currency, or dietary restrictions.
+  let resolvedProduct = product
+  if (product && session.activeScannedProduct) {
+    const sameIdentity =
+      product.id === session.activeScannedProduct.id ||
+      barcodesMatchIdentity(product.barcode, session.activeScannedProduct.barcode)
+    if (
+      sameIdentity &&
+      (product.price === undefined || product.price === null) &&
+      typeof session.activeScannedProduct.price === 'number' &&
+      Number.isFinite(session.activeScannedProduct.price)
+    ) {
+      resolvedProduct = {
+        ...product,
+        price: session.activeScannedProduct.price,
+        currency: session.activeScannedProduct.currency ?? product.currency,
+        priceProvenance: session.activeScannedProduct.priceProvenance ?? product.priceProvenance,
+        priceEvidence: session.activeScannedProduct.priceEvidence ?? product.priceEvidence,
+      }
+    }
+  }
   return {
     ...session,
     revision: session.revision + 1,
-    activeScannedProduct: product,
+    activeScannedProduct: resolvedProduct,
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+export function updateSessionSearchPreferences(
+  session: UnifiedShoppingSession,
+  patch: { allowAdjacentFormats?: boolean; missionGoal?: string }
+): UnifiedShoppingSession {
+  return {
+    ...session,
+    revision: session.revision + 1,
+    allowAdjacentFormats:
+      patch.allowAdjacentFormats !== undefined ? patch.allowAdjacentFormats : Boolean(session.allowAdjacentFormats),
+    missionGoal: patch.missionGoal !== undefined ? patch.missionGoal : session.missionGoal,
     updatedAt: new Date().toISOString(),
   }
 }
@@ -1118,7 +1169,7 @@ export function computeBasketTotals(session: UnifiedShoppingSession): BasketTota
 
 export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShoppingSession | null {
   try {
-    if ((raw.version === '2.3.5' || raw.version === '2.3.4' || raw.version === '2.3.3' || raw.version === '2.3.2' || raw.version === '2.3.1') && Array.isArray(raw.basket)) {
+    if ((raw.version === '2.3.6' || raw.version === '2.3.5' || raw.version === '2.3.4' || raw.version === '2.3.3' || raw.version === '2.3.2' || raw.version === '2.3.1') && Array.isArray(raw.basket)) {
       const currency = (raw.currency as Currency) || 'AED'
       const constraints = Array.isArray(raw.constraints) ? (raw.constraints as Constraint[]) : []
       const maxBudget = typeof raw.maxBudget === 'number' && Number.isFinite(raw.maxBudget) ? raw.maxBudget : null
@@ -1160,7 +1211,7 @@ export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShopp
         addedAt: String(b.addedAt || new Date().toISOString()),
       }))
       return {
-        version: '2.3.5',
+        version: '2.3.6',
         sessionId: String(raw.sessionId || createOperationId('sess')),
         revision: (typeof raw.revision === 'number' ? raw.revision : 1),
         mode: (raw.mode as ShoppingSessionMode) || 'LIVE_MODE',
@@ -1171,6 +1222,7 @@ export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShopp
         maxBudget,
         itemBudgetCap: typeof raw.itemBudgetCap === 'number' ? raw.itemBudgetCap : null,
         constraints,
+        allowAdjacentFormats: Boolean(raw.allowAdjacentFormats),
         activeScannedProduct: (raw.activeScannedProduct as SwapProductInput) || null,
         basket: revalidateBasketAgainstConstraints(migratedBasket, constraints, currency),
         replacementHistory: Array.isArray(raw.replacementHistory) ? (raw.replacementHistory as ReplacementRecord[]) : [],
@@ -1185,15 +1237,20 @@ export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShopp
   return null
 }
 
-export function loadStoredSession(): UnifiedShoppingSession | null {
+export function loadStoredSession(userId?: string | null): UnifiedShoppingSession | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw =
-      window.localStorage.getItem(SESSION_STORAGE_KEY) ||
-      window.localStorage.getItem(LEGACY_SESSION_KEY_234) ||
-      window.localStorage.getItem(LEGACY_SESSION_KEY_233) ||
-      window.localStorage.getItem(LEGACY_SESSION_KEY_232) ||
-      window.localStorage.getItem(LEGACY_SESSION_KEY_231)
+    const scopedKey = getScopedSessionStorageKey(userId)
+    // Authenticated accounts ONLY load their own scoped key (prevents cross-account leakage!)
+    const raw = userId
+      ? window.localStorage.getItem(scopedKey)
+      : window.localStorage.getItem(scopedKey) ||
+        window.localStorage.getItem(SESSION_STORAGE_KEY) ||
+        window.localStorage.getItem(LEGACY_SESSION_KEY_235) ||
+        window.localStorage.getItem(LEGACY_SESSION_KEY_234) ||
+        window.localStorage.getItem(LEGACY_SESSION_KEY_233) ||
+        window.localStorage.getItem(LEGACY_SESSION_KEY_232) ||
+        window.localStorage.getItem(LEGACY_SESSION_KEY_231)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Record<string, unknown>
     return migrateLegacySession(parsed)
@@ -1202,10 +1259,10 @@ export function loadStoredSession(): UnifiedShoppingSession | null {
   }
 }
 
-export function saveStoredSession(session: UnifiedShoppingSession): boolean {
-  if (typeof window === 'undefined') return false
+export function saveStoredSession(session: UnifiedShoppingSession, userId?: string | null, consented: boolean = true): boolean {
+  if (typeof window === 'undefined' || !consented) return false
   try {
-    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
+    window.localStorage.setItem(getScopedSessionStorageKey(userId), JSON.stringify(session))
     return true
   } catch {
     return false

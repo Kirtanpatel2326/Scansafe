@@ -13,7 +13,22 @@ import { parseMoneyBudgetQuery } from '@scansafe/shared/money/currency'
 import { APP_VERSION } from '@scansafe/shared/contracts/version'
 import { createScanRequestId } from '@scansafe/shared/analysis/scan-session'
 import { SmartBasketPanel } from '@/components/SmartBasketPanel'
-import { SmartSwapPanel } from '@/components/SmartSwapPanel'
+import { SmartSwapPanel, type ApprovedSwapPayload } from '@/components/SmartSwapPanel'
+import type { SwapProductInput } from '@/lib/guardian-agent/smart-swap-engine'
+import {
+  applyApprovedSwapToBasket,
+  createInitialShoppingSession,
+  loadStoredSession,
+  saveStoredSession,
+  setSessionScannedProduct,
+  switchSessionMode,
+  undoLastReplacementWithValidation,
+  updateSessionBudget,
+  updateSessionConstraints,
+  type ShoppingSessionMode,
+  type UnifiedShoppingSession,
+} from '@scansafe/shared/analysis/shopping-session'
+import { UndoInteractionGuard, UNDO_LOCK_WINDOW_MS } from '@scansafe/shared/analysis/undo-guard'
 import type { Constraint, ProductEvidence } from '@/lib/guardian-agent/orchestrator/types'
 import type { User } from '@supabase/supabase-js'
 import {
@@ -184,16 +199,82 @@ export default function GuardianAgentPage() {
   // Affirmative Consent Gate
   const [approveSave, setApproveSave] = useState(false)
 
-  // Review fix: clear affirmative save approval on ANY material edit (never revive stale approval!)
+  // Unified Canonical Shopping Session shared across Autonomous Agent <-> Smart Swap <-> Smart Basket
+  const [shoppingSession, setShoppingSession] = useState<UnifiedShoppingSession>(() =>
+    createInitialShoppingSession('LIVE_MODE', 'INR', 250, ['swaminarayan'])
+  )
+  const shoppingSessionRef = useRef<UnifiedShoppingSession>(shoppingSession)
+  const sessionHydratedRef = useRef(false)
+  const [undoLocked, setUndoLocked] = useState(false)
+  const [swapUndoError, setSwapUndoError] = useState<string | null>(null)
+  const undoGuardRef = useRef<UndoInteractionGuard | null>(null)
+
+  useEffect(() => {
+    shoppingSessionRef.current = shoppingSession
+  }, [shoppingSession])
+
+  useEffect(() => {
+    const guard = new UndoInteractionGuard(UNDO_LOCK_WINDOW_MS, () => setUndoLocked(false))
+    undoGuardRef.current = guard
+    return () => {
+      guard.dispose()
+      if (undoGuardRef.current === guard) undoGuardRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const saved = loadStoredSession(user?.id ?? null)
+    if (saved) {
+      setShoppingSession(saved)
+      shoppingSessionRef.current = saved
+      setCurrencyRaw(saved.currency)
+      setBudgetRaw(saved.maxBudget !== null ? String(saved.maxBudget) : '')
+      setConstraintsRaw(saved.constraints)
+    }
+    sessionHydratedRef.current = true
+  }, [user?.id])
+
+  useEffect(() => {
+    if (sessionHydratedRef.current) {
+      saveStoredSession(shoppingSession, user?.id ?? null, true)
+    }
+  }, [shoppingSession, user?.id])
+
+  // Review fix: clear affirmative save approval on ANY material edit & sync canonical session!
   const setGoal = (val: string) => { setApproveSave(false); setGoalRaw(val) }
-  const setBudget = (val: string) => { setApproveSave(false); setBudgetRaw(val) }
+  const setBudget = (val: string) => {
+    setApproveSave(false)
+    setBudgetRaw(val)
+    const trimmed = val.trim()
+    const num = trimmed === '' ? null : Number(trimmed)
+    if (trimmed === '' || (num !== null && Number.isFinite(num) && num >= 0)) {
+      setShoppingSession(prev => {
+        const next = updateSessionBudget(prev, { maxBudget: num })
+        shoppingSessionRef.current = next
+        return next
+      })
+    }
+  }
   const setConstraints = (updater: string[] | ((prev: string[]) => string[])) => {
     setApproveSave(false)
-    setConstraintsRaw(updater)
+    setConstraintsRaw(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater
+      setShoppingSession(curr => {
+        const updated = updateSessionConstraints(curr, next as Constraint[])
+        shoppingSessionRef.current = updated
+        return updated
+      })
+      return next
+    })
   }
   const setCurrency = (next: 'INR' | 'AED' | 'USD' | 'GBP') => {
     setApproveSave(false)
     setCurrencyRaw(next)
+    setShoppingSession(prev => {
+      const updated = updateSessionBudget(prev, { currency: next })
+      shoppingSessionRef.current = updated
+      return updated
+    })
     // Sync ONLY untouched blank rows to the newly selected currency; NEVER overwrite entered evidence!
     setProducts(curr =>
       curr.map(p =>
@@ -202,6 +283,99 @@ export default function GuardianAgentPage() {
           : p
       )
     )
+  }
+
+  const transferProductToSmartSwap = (p: {
+    id: string
+    name: string
+    brand?: string
+    barcode?: string
+    ingredients?: string
+    allergenStatement?: string
+    labelComplete?: boolean
+    evidenceSource?: string
+    sourceType?: ProductEvidence['sourceType']
+    verificationStatus?: ProductEvidence['verificationStatus']
+    evidenceLimitations?: string[]
+    price?: number | null
+    currency?: 'INR' | 'AED' | 'USD' | 'GBP' | null
+  }) => {
+    const swapOriginal: SwapProductInput = {
+      id: p.id || `agent_${Date.now()}`,
+      barcode: p.barcode || undefined,
+      name: p.name || 'Uploaded Product',
+      brand: p.brand || undefined,
+      ingredients: p.ingredients || '',
+      allergenStatement: p.allergenStatement || '',
+      labelComplete: Boolean(p.labelComplete && (p.ingredients || '').trim()),
+      evidenceSource: p.evidenceSource || 'Guardian Autonomous Agent Evidence',
+      sourceType: p.sourceType || 'USER_UPLOADED_LABEL',
+      verificationStatus: p.verificationStatus || 'MANUALLY_PROVIDED',
+      evidenceLimitations: p.evidenceLimitations || [],
+      price: typeof p.price === 'number' && Number.isFinite(p.price) ? p.price : undefined,
+      currency: p.currency || undefined,
+      priceProvenance: typeof p.price === 'number' ? 'USER_CONFIRMED_PRICE' : 'PRICE_UNKNOWN',
+    }
+    const parsedBudget = budget.trim() === '' ? null : Number(budget)
+    let next = setSessionScannedProduct(shoppingSessionRef.current, swapOriginal)
+    next = updateSessionConstraints(next, constraints as Constraint[])
+    next = updateSessionBudget(next, {
+      currency,
+      maxBudget: parsedBudget !== null && Number.isFinite(parsedBudget) && parsedBudget >= 0 ? parsedBudget : shoppingSessionRef.current.maxBudget,
+    })
+    shoppingSessionRef.current = next
+    setShoppingSession(next)
+    setSwapUndoError(null)
+    setActiveWorkspaceTab('swap')
+  }
+
+  const handleAgentApproveSwapToBasket = (payload: ApprovedSwapPayload): { ok: boolean; rejectionMessages?: string[] } => {
+    const res = applyApprovedSwapToBasket(shoppingSessionRef.current, {
+      opId: payload.opId,
+      approvalId: payload.approvalId,
+      expectedSessionRevision: payload.expectedSessionRevision,
+      approvalExpiresAt: payload.approvalExpiresAt,
+      original: payload.original,
+      replacement: payload.replacement,
+      replacementPrice: payload.replacementPrice,
+      replacementCurrency: payload.replacementCurrency,
+      priceStatus: payload.priceStatus,
+      priceSource: payload.priceSource,
+      quantity: payload.quantity,
+    })
+    if (res.applied) {
+      shoppingSessionRef.current = res.session
+      setShoppingSession(res.session)
+      return { ok: true }
+    }
+    return { ok: false, rejectionMessages: res.rejectionMessages }
+  }
+
+  const handleAgentUndoLastReplacement = () => {
+    const current = shoppingSessionRef.current
+    if (current.replacementHistory.length === 0 || !undoGuardRef.current) return
+    const target = current.replacementHistory[0]
+    const acq = undoGuardRef.current.tryAcquire({
+      sessionId: current.sessionId,
+      revision: current.revision,
+      targetReplacementOpId: target.opId,
+      opId: `undo_${target.opId}`,
+    })
+    if (!acq.allowed || !acq.opId) return
+    setUndoLocked(true)
+    const res = undoLastReplacementWithValidation(current, {
+      opId: acq.opId,
+      expectedSessionId: current.sessionId,
+      expectedReplacementOpId: target.opId,
+      expectedSessionRevision: current.revision,
+    })
+    if (!res.applied) {
+      if (res.mode === 'BLOCKED') setSwapUndoError(res.explanation || res.rejectionMessages.join(' '))
+      return
+    }
+    setSwapUndoError(null)
+    shoppingSessionRef.current = res.session
+    setShoppingSession(res.session)
   }
 
   // Evidence Inputs
@@ -861,11 +1035,65 @@ export default function GuardianAgentPage() {
         </div>
 
         {activeWorkspaceTab === 'basket' && (
-          <SmartBasketPanel currency={currency} initialBudget={currency === 'INR' ? 500 : 150} />
+          <SmartBasketPanel
+            currency={shoppingSession.currency}
+            initialBudget={shoppingSession.maxBudget ?? (shoppingSession.currency === 'INR' ? 500 : 150)}
+          />
         )}
 
         {activeWorkspaceTab === 'swap' && (
-          <SmartSwapPanel currency={currency} defaultMode="LIVE_PRODUCT" />
+          <SmartSwapPanel
+            currency={shoppingSession.currency}
+            defaultMode="LIVE_PRODUCT"
+            controlledMode={shoppingSession.mode}
+            controlledCurrency={shoppingSession.currency}
+            controlledMaxBudget={shoppingSession.maxBudget}
+            controlledItemBudgetCap={shoppingSession.itemBudgetCap}
+            controlledConstraints={shoppingSession.constraints}
+            sessionId={shoppingSession.sessionId}
+            sessionRevision={shoppingSession.revision}
+            existingBasketOtherMinor={shoppingSession.basket.reduce((acc, item) => {
+              if (item.unitPrice !== null && item.currency === shoppingSession.currency) {
+                return acc + Math.round(item.unitPrice * 100) * item.quantity
+              }
+              return acc
+            }, 0)}
+            scannedOriginalProduct={
+              shoppingSession.activeScannedProduct ||
+              (() => {
+                const mp = products.find(p => p.name.trim() || p.ingredients.trim())
+                if (!mp) return null
+                return {
+                  id: mp.id,
+                  name: mp.name || 'Uploaded Product',
+                  ingredients: mp.ingredients || '',
+                  allergenStatement: mp.allergenStatement || '',
+                  labelComplete: Boolean(mp.labelComplete),
+                  evidenceSource: mp.evidenceSource || 'Guardian Agent Evidence',
+                  sourceType: 'USER_UPLOADED_LABEL' as const,
+                  verificationStatus: 'MANUALLY_PROVIDED' as const,
+                  evidenceLimitations: [],
+                  price: mp.price,
+                  currency: mp.currency || undefined,
+                }
+              })()
+            }
+            onConstraintsChange={(next) => setConstraints(next)}
+            onBudgetChange={(next) => setBudget(next !== null ? String(next) : '')}
+            onCurrencyChange={(next) => setCurrency(next)}
+            onModeChange={(nextMode: ShoppingSessionMode) => {
+              const updated = switchSessionMode(shoppingSessionRef.current, nextMode)
+              shoppingSessionRef.current = updated
+              setShoppingSession(updated)
+            }}
+            onApproveSwapToBasket={handleAgentApproveSwapToBasket}
+            onUndoLastReplacement={handleAgentUndoLastReplacement}
+            undoDisabled={undoLocked}
+            undoError={swapUndoError}
+            canUndo={shoppingSession.replacementHistory.length > 0}
+            onOpenBasket={() => setActiveWorkspaceTab('basket')}
+            onRequestScanOriginal={() => setActiveWorkspaceTab('agent')}
+          />
         )}
 
         {/* Task History Drawer (If toggled) */}
@@ -1592,6 +1820,27 @@ export default function GuardianAgentPage() {
                             {store.label} <ExternalLink className="w-2.5 h-2.5" />
                           </a>
                         ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const matchedManual = products.find(mp => mp.id === p.id || mp.name.trim().toLowerCase() === p.name.trim().toLowerCase())
+                            transferProductToSmartSwap({
+                              id: p.id,
+                              name: p.name,
+                              ingredients: matchedManual?.ingredients || '',
+                              allergenStatement: matchedManual?.allergenStatement || '',
+                              labelComplete: Boolean(matchedManual?.labelComplete),
+                              evidenceSource: p.evidenceSource,
+                              sourceType: (matchedManual ? 'USER_UPLOADED_LABEL' : p.sourceType) as ProductEvidence['sourceType'],
+                              price: p.price ?? matchedManual?.price,
+                              currency: ((p.currency || matchedManual?.currency || '') || undefined) as 'INR' | 'AED' | 'USD' | 'GBP' | undefined,
+                            })
+                          }}
+                          className="inline-flex items-center gap-1 rounded bg-emerald-500 hover:bg-emerald-400 text-black px-2.5 py-0.5 text-[10px] font-black transition cursor-pointer"
+                        >
+                          <Sparkles className="w-2.5 h-2.5" />
+                          Find Smart Swaps for This Product
+                        </button>
                         {p.sourceUrl && (
                           <a
                             href={p.sourceUrl}

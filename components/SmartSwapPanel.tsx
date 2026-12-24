@@ -23,6 +23,7 @@ import {
   type SmartSwapCandidate,
   type SwapProductInput,
 } from '@/lib/guardian-agent/smart-swap-engine'
+import { barcodesMatchIdentity } from '@/lib/guardian-agent/barcode'
 import {
   canApproveShortlist,
   createApprovalRecord,
@@ -174,6 +175,9 @@ export function SmartSwapPanel({
   const [liveHonestSummary, setLiveHonestSummary] = useState<string>('')
   const [liveBusy, setLiveBusy] = useState(false)
   const [sourcesConsulted, setSourcesConsulted] = useState<string[]>([])
+  const [serverDuplicatesRemoved, setServerDuplicatesRemoved] = useState<number>(0)
+  const [serverTotalRaw, setServerTotalRaw] = useState<number>(0)
+  const [allowAdjacentFormats, setAllowAdjacentFormats] = useState<boolean>(false)
 
   // Inline "Verify / Confirm Price" overrides keyed by product ID
   const [priceOverrides, setPriceOverrides] = useState<
@@ -305,7 +309,22 @@ export function SmartSwapPanel({
         return
       }
       const mapped = mapServerProduct(json.products[0])
-      setLiveOriginal(mapped)
+      // Preserve existing original product price when barcode lookup matches the SAME product identity!
+      const priorOrig = liveOriginal || scannedOriginalProduct
+      const mergedOrig =
+        priorOrig &&
+        barcodesMatchIdentity(priorOrig.barcode, mapped.barcode) &&
+        mapped.price === undefined &&
+        priorOrig.price !== undefined
+          ? {
+              ...mapped,
+              price: priorOrig.price,
+              currency: priorOrig.currency ?? mapped.currency,
+              priceProvenance: priorOrig.priceProvenance ?? mapped.priceProvenance,
+              priceEvidence: priorOrig.priceEvidence ?? mapped.priceEvidence,
+            }
+          : mapped
+      setLiveOriginal(mergedOrig)
       setLiveReplanLog(Array.isArray(json.replanLog) ? json.replanLog.map(String) : [])
       const evts: GuardianEventRecord[] = Array.isArray(json.events) ? json.events : []
       setLiveEvents(evts)
@@ -364,6 +383,7 @@ export function SmartSwapPanel({
         sessionId,
       })
       if (forceRescue) qs.set('rescue', '1')
+      if (allowAdjacentFormats) qs.set('allowAdjacent', '1')
       if (maxBudget !== null) qs.set('maxBudget', String(maxBudget))
       if (activeOriginalProduct?.brand) qs.set('brand', activeOriginalProduct.brand)
 
@@ -383,6 +403,8 @@ export function SmartSwapPanel({
       setLiveReplanLog(Array.isArray(json.replanLog) ? json.replanLog.map(String) : [])
       setRescueActivated(Boolean(json.rescueActivated))
       setRescuePasses(Array.isArray(json.rescuePassesExecuted) ? json.rescuePassesExecuted : [])
+      setServerDuplicatesRemoved(typeof json.duplicatesRemoved === 'number' ? json.duplicatesRemoved : 0)
+      setServerTotalRaw(typeof json.totalRaw === 'number' ? json.totalRaw : 0)
       setLiveHonestSummary(typeof json.honestSummary === 'string' ? json.honestSummary : '')
       const evts: GuardianEventRecord[] = Array.isArray(json.events) ? json.events : []
       setLiveEvents(evts)
@@ -470,15 +492,18 @@ export function SmartSwapPanel({
       pass1Candidates: rawPass1.map(applyPriceOverride),
       pass2Candidates: rawPass2.map(applyPriceOverride),
       externalReplanLog: mode === 'LIVE_PRODUCT' ? liveReplanLog : undefined,
+      externalDuplicatesRemoved: mode === 'LIVE_PRODUCT' ? serverDuplicatesRemoved : 0,
+      externalTotalRaw: mode === 'LIVE_PRODUCT' ? serverTotalRaw : undefined,
+      allowAdjacentFormats,
       constraints,
       currency,
       maxBudget: maxBudget !== null ? maxBudget : undefined,
       budgetOperator: 'lte',
-      targetCount: 3,
+      targetCount: 5,
       enableReplanning: true,
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, activeOriginalProduct, liveResults, liveReplanLog, constraints, currency, maxBudget, priceOverrides, sessionRevision])
+  }, [mode, activeOriginalProduct, liveResults, liveReplanLog, serverDuplicatesRemoved, serverTotalRaw, allowAdjacentFormats, constraints, currency, maxBudget, priceOverrides, sessionRevision])
 
   const selectedSwap: SmartSwapCandidate | null = useMemo(() => {
     if (!swapResult) return null
@@ -553,7 +578,7 @@ export function SmartSwapPanel({
       [productId]: {
         amount: Number(num.toFixed(2)),
         currency: editingPriceCur,
-        source: 'User-confirmed shelf price (Smart Swap 2.3.5)',
+        source: 'User-confirmed shelf price (Smart Swap 2.3.6)',
         observedAt: new Date().toISOString(),
       },
     }))
@@ -652,8 +677,8 @@ export function SmartSwapPanel({
             <h2 className="text-lg font-extrabold flex items-center gap-2 text-white">
               <Sparkles className="w-5 h-5 text-emerald-400" />
               {arabic
-                ? 'Guardian Smart Swap 2.3.5 — البديل الذكي وإنقاذ Guardian'
-                : 'Guardian Smart Swap 2.3.5 — Unified Session & Guardian Rescue'}
+                ? 'Guardian Smart Swap 2.3.6 — البديل الذكي وإنقاذ Guardian'
+                : 'Guardian Smart Swap 2.3.6 — Unified Session & Guardian Rescue'}
             </h2>
             <p className="text-xs text-zinc-400 max-w-2xl">
               {arabic
@@ -1045,9 +1070,23 @@ export function SmartSwapPanel({
                   : `Eligible Comparison Candidates (${swapResult.recommended.length})`}
               </h3>
               {swapResult.recommended.length === 0 ? (
-                <p className="text-xs text-zinc-500">
-                  Zero eligible alternatives matched your active restrictions and budget. Guardian never weakens restrictions to fill results.
-                </p>
+                <div className="space-y-2 text-xs text-zinc-400">
+                  <p className="font-semibold text-zinc-200">
+                    {arabic
+                      ? 'لم يتم التحقق من بديل مطابق لمتطلباتك الحالية.'
+                      : 'No replacement has been verified under your current requirements.'}
+                  </p>
+                  {liveHonestSummary && <p className="text-[11px] text-amber-200/90">{liveHonestSummary}</p>}
+                  <label className="inline-flex items-center gap-2 text-[11px] text-zinc-300 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={allowAdjacentFormats}
+                      onChange={(e) => setAllowAdjacentFormats(e.target.checked)}
+                      className="accent-emerald-500"
+                    />
+                    {arabic ? 'السماح بعرض صيغ منتجات مجاورة منفصلة (Tier 3)' : 'Include other product formats separately (Tier 3)'}
+                  </label>
+                </div>
               ) : (
                 swapResult.recommended.map((c) => (
                   <div
@@ -1124,20 +1163,44 @@ export function SmartSwapPanel({
                     <AlertTriangle className="w-3.5 h-3.5" />
                     Needs Verification ({swapResult.researchLeads.length})
                   </h3>
-                  {swapResult.researchLeads.slice(0, 6).map((c) => (
-                    <div key={c.product.id} className="rounded-xl border border-amber-500/30 bg-amber-950/15 p-2.5 text-xs space-y-1">
+                  {swapResult.researchLeads.slice(0, 25).map((c) => {
+                    const isAllergenClear =
+                      c.evaluation.allergenStatus === 'NO_RESTRICTED_TOKENS_DETECTED' &&
+                      c.product.labelComplete &&
+                      (c.categoryRelevance?.tier === 'TIER_1_DIRECT' || c.categoryRelevance?.tier === 'TIER_2_RELATED')
+                    return (
+                    <div key={c.product.id} className={`rounded-xl border p-2.5 text-xs space-y-1 ${isAllergenClear ? 'border-emerald-500/40 bg-emerald-950/15' : 'border-amber-500/30 bg-amber-950/15'}`}>
                       <div className="flex justify-between gap-2">
                         <p className="font-bold text-white">{c.product.name}</p>
-                        <span className="text-[10px] font-bold text-amber-300 shrink-0">
-                          {formatPriceStatusBadge(c.priceEvidenceStatus)}
+                        <span className={`text-[10px] font-bold shrink-0 ${isAllergenClear ? 'text-emerald-300' : 'text-amber-300'}`}>
+                          {isAllergenClear ? 'NO CONFLICT · CONFIRM PRICE' : formatPriceStatusBadge(c.priceEvidenceStatus)}
                         </span>
                       </div>
+                      {c.categoryRelevance && (
+                        <p className="text-[10px] text-zinc-400">
+                          {c.categoryRelevance.tier.replace(/_/g, ' ')} · {c.categoryRelevance.explanation}
+                        </p>
+                      )}
                       <p className="text-[11px] text-amber-200/80">{c.evaluation.reasons[0]}</p>
                       {c.product.priceEvidence?.store && (
                         <p className="text-[10px] text-zinc-400">
                           Observed: {c.product.priceEvidence.originalCurrency} {c.product.priceEvidence.originalAmount} at {c.product.priceEvidence.store} ({c.product.priceEvidence.observedAt || 'undated'})
                         </p>
                       )}
+                      {renderPriceVerifyBox(c.product, c.priceEvidenceStatus)}
+                    </div>
+                  )})}
+                </div>
+              )}
+              {allowAdjacentFormats && swapResult.adjacentAlternatives.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-zinc-800">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-sky-300">
+                    Other Product Formats ({swapResult.adjacentAlternatives.length}) — Tier 3 Adjacent
+                  </h3>
+                  {swapResult.adjacentAlternatives.slice(0, 10).map((c) => (
+                    <div key={c.product.id} className="rounded-xl border border-zinc-700 bg-black p-2.5 text-xs space-y-1">
+                      <p className="font-bold text-white">{c.product.name}</p>
+                      <p className="text-[10px] text-zinc-400">{c.categoryRelevance?.explanation}</p>
                       {renderPriceVerifyBox(c.product, c.priceEvidenceStatus)}
                     </div>
                   ))}

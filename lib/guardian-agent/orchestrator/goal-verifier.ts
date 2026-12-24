@@ -501,7 +501,7 @@ export function evaluateProductGoalRelevance(
   explicitOpsMap?: Map<string, AuditableVerificationOperation | null>
 ): GoalRelevanceResult {
   const nameLower = (product.name || '').toLowerCase()
-  const brandLower = (product.brand || '').toLowerCase()
+  const brandLower = String(product.brand || '').toLowerCase()
   const ingredientsLower = (product.ingredients || '').toLowerCase()
   const allergenLower = (product.allergenStatement || '').toLowerCase()
   const categoriesList = (product.categoriesDeclared || []).map(c => c.toLowerCase())

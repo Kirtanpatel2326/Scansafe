@@ -26,7 +26,7 @@ function sleep(ms) {
 function makeTwoSwapSession({ maxBudget = 30, constraints = [], secondProdMilk = false } = {}) {
   const now = new Date().toISOString()
   return {
-    version: '2.3.5',
+    version: '2.3.6',
     sessionId: `cdp_test_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     revision: 4,
     mode: 'LIVE_MODE',
@@ -208,13 +208,18 @@ async function realTap(cdp, x, y) {
 }
 
 async function openScenarioG(cdp) {
-  // Click Scenario G card ("G — Family Mission" / button containing "Family Mission")
-  await cdp.eval(`(() => {
-    const btns = Array.from(document.querySelectorAll('button'));
-    const g = btns.find(b => b.innerText.includes('G —') || b.innerText.includes('Family Mission'));
-    if (g) g.click();
-  })()`)
-  await waitForSelector(cdp, '[data-testid="basket-revision"]')
+  const start = Date.now()
+  while (Date.now() - start < 15000) {
+    const present = await cdp.eval(`Boolean(document.querySelector('[data-testid="basket-revision"]'))`)
+    if (present) return true
+    await cdp.eval(`(() => {
+      const btns = Array.from(document.querySelectorAll('button'));
+      const g = btns.find(b => b.innerText.includes('G —') || b.innerText.includes('Family Mission'));
+      if (g) g.click();
+    })()`)
+    await sleep(300)
+  }
+  throw new Error('Timeout waiting for Scenario G ([data-testid="basket-revision"])')
 }
 
 async function openScenarioF(cdp) {
@@ -238,7 +243,7 @@ async function seedAndLoad(cdp, sessionObj, mobile = false) {
   await sleep(1200)
   await cdp.eval(`(() => {
     localStorage.clear();
-    localStorage.setItem('scansafe_shopping_session_v235', ${JSON.stringify(JSON.stringify(sessionObj))});
+    localStorage.setItem('scansafe_shopping_session_v236_anon', ${JSON.stringify(JSON.stringify(sessionObj))});
   })()`)
   await cdp.send('Page.reload', { ignoreCache: true })
   await waitForSelector(cdp, 'header')
@@ -247,7 +252,7 @@ async function seedAndLoad(cdp, sessionObj, mobile = false) {
 }
 
 async function getStoredSession(cdp) {
-  return cdp.eval(`JSON.parse(localStorage.getItem('scansafe_shopping_session_v235') || 'null')`)
+  return cdp.eval(`JSON.parse(localStorage.getItem('scansafe_shopping_session_v236_anon') || 'null')`)
 }
 
 async function main() {

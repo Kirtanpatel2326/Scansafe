@@ -12,6 +12,8 @@
  */
 
 import { evaluateDeterministicSafety, toMinorCurrencyUnits } from './orchestrator/verifier'
+import { evaluateCategoryRelevance, type CategoryRelevanceResult } from './category-taxonomy'
+import { barcodesMatchIdentity } from './barcode'
 import { getLocalizedRetailerLinks } from './basket-optimizer'
 import {
   computeCompatibleUnitPrice,
@@ -45,6 +47,7 @@ export interface SwapProductInput extends ProductEvidence {
   priceProvenance?: EvidenceProvenanceTag
   priceEvidence?: PriceEvidence | null
   availabilityStatus?: 'AVAILABILITY_UNKNOWN' | 'IN_STOCK_VERIFIED' | 'OUT_OF_STOCK_VERIFIED'
+  categoryRelevance?: CategoryRelevanceResult
   retrievedAt?: string
 }
 
@@ -78,6 +81,7 @@ export interface SmartSwapCandidate {
   unitPriceDisplay: string | null // e.g. "AED 7.00 / 100g" or "AED 2.50 / unit"
   unitPriceSavingsLabel: string | null
   similarityScore: number // 0..1 category/token overlap against original
+  categoryRelevance?: CategoryRelevanceResult
   reasonForRecommendation: string
   remainingUncertainties: string[]
   retailerSearchLinks: Array<{ label: string; url: string; colorClass: string; kind: 'retailer_search_link' }>
@@ -100,6 +104,7 @@ export interface SmartSwapResult {
   replanningTriggered: boolean
   recommended: SmartSwapCandidate[]
   additionalAlternatives: SmartSwapCandidate[]
+  adjacentAlternatives: SmartSwapCandidate[]
   researchLeads: SmartSwapCandidate[]
   excluded: SmartSwapCandidate[]
   timeline: SwapExecutionEvent[]
@@ -113,6 +118,9 @@ export interface SmartSwapRequest {
   pass1Candidates: SwapProductInput[]
   pass2Candidates?: SwapProductInput[]
   externalReplanLog?: string[]
+  externalDuplicatesRemoved?: number
+  externalTotalRaw?: number
+  allowAdjacentFormats?: boolean
   constraints: Constraint[]
   currency: Currency
   maxBudget?: number
@@ -159,7 +167,7 @@ export function deduplicateSwapProducts(items: SwapProductInput[]): {
     const barcodeKey = item.barcode ? item.barcode.replace(/\D/g, '') : ''
     const nameKey = normalizeTextKey(`${item.brand || ''} ${item.name || ''} ${item.quantityText || item.quantityGrams || ''}`)
 
-    const dupByBarcode = barcodeKey.length >= 6 && seenBarcodes.has(barcodeKey)
+    const dupByBarcode = barcodeKey.length >= 6 && [...seenBarcodes].some((b) => barcodesMatchIdentity(b, barcodeKey))
     const dupByName = nameKey.length >= 4 && seenNameBrand.has(nameKey)
 
     if (dupByBarcode || dupByName) {
@@ -308,6 +316,25 @@ function buildSwapCandidate(
       : computeUnitPricePer100g(originalEval.price, original.quantityGrams)
 
   const similarityScore = computeSimilarityScore(original, product)
+  const categoryRelevance =
+    product.categoryRelevance ??
+    evaluateCategoryRelevance(
+      {
+        name: original.name,
+        brand: original.brand,
+        ingredients: original.ingredients,
+        categoriesDeclared: original.categoriesDeclared,
+        quantityText: original.quantityText,
+      },
+      {
+        name: product.name,
+        brand: product.brand,
+        ingredients: product.ingredients,
+        categoriesDeclared: product.categoriesDeclared,
+        quantityText: product.quantityText,
+      },
+      false
+    )
 
   const remainingUncertainties: string[] = [...(product.evidenceLimitations || [])]
   if (provenanceTags.includes('PRICE_UNKNOWN') || priceEvidenceStatus === 'PRICE_MISSING') {
@@ -353,6 +380,7 @@ function buildSwapCandidate(
     unitPriceDisplay: candUnit?.displayLabel || null,
     unitPriceSavingsLabel: unitSavings?.savingsLabel || null,
     similarityScore,
+    categoryRelevance,
     reasonForRecommendation,
     remainingUncertainties,
     retailerSearchLinks,
@@ -419,8 +447,9 @@ export function runGuardianSmartSwap(req: SmartSwapRequest): SmartSwapResult {
     })
 
   const dedup1 = deduplicateSwapProducts(filterOutOriginal(req.pass1Candidates))
-  let duplicatesRemoved = dedup1.duplicatesRemoved
-  let rawTotal = req.pass1Candidates.length
+  // Single canonical duplicate metric: include server-side deduplication count so banner & timeline ALWAYS match!
+  let duplicatesRemoved = dedup1.duplicatesRemoved + (req.externalDuplicatesRemoved ?? 0)
+  let rawTotal = Math.max(req.pass1Candidates.length, req.externalTotalRaw ?? req.pass1Candidates.length)
 
   const pass1Evaluated = dedup1.unique.map((p) => ({
     product: p,
@@ -430,7 +459,7 @@ export function runGuardianSmartSwap(req: SmartSwapRequest): SmartSwapResult {
 
   log(
     'DEDUPLICATED',
-    `Unique pool: ${dedup1.unique.length} product(s) (${dedup1.duplicatesRemoved} duplicate(s) removed).`
+    `Unique pool: ${dedup1.unique.length} product(s) (${duplicatesRemoved} duplicate(s) removed).`
   )
   log(
     'VERIFIED',
@@ -465,31 +494,58 @@ export function runGuardianSmartSwap(req: SmartSwapRequest): SmartSwapResult {
     )
   }
 
-  const mapped = combinedEvaluated.map(({ product, eval: ev }) =>
-    buildSwapCandidate(product, ev, req.originalProduct, originalEvaluation, req.currency)
-  )
+  const mapped = combinedEvaluated.map(({ product, eval: ev }) => {
+    const built = buildSwapCandidate(product, ev, req.originalProduct, originalEvaluation, req.currency)
+    // Apply structured taxonomy relevance (re-evaluates allowAdjacentFormats cleanly!)
+    built.categoryRelevance = evaluateCategoryRelevance(
+      {
+        name: req.originalProduct.name,
+        brand: req.originalProduct.brand,
+        ingredients: req.originalProduct.ingredients,
+        categoriesDeclared: req.originalProduct.categoriesDeclared,
+        quantityText: req.originalProduct.quantityText,
+      },
+      {
+        name: product.name,
+        brand: product.brand,
+        ingredients: product.ingredients,
+        categoriesDeclared: product.categoriesDeclared,
+        quantityText: product.quantityText,
+      },
+      Boolean(req.allowAdjacentFormats)
+    )
+    return built
+  })
 
-  // Transparent 7-factor deterministic ranking inside eligible candidates only:
-  // (Hard restriction compliance & budget compliance are already strictly enforced by verifier!)
-  // 1. Evidence completeness (lower uncertainty score first)
-  // 2. Price (lowest verified price first for direct affordability)
-  // 3. Category similarity (higher overlap wins ties)
-  // 4. Lower sugar (when known)
-  // 5. Compatible unit price (when known)
-  // 6. Local availability
-  // 7. Stable ID tie-break
+  // Apply hard exclusions BEFORE ranking:
+  // Incompatible categories (e.g. culinary truffle deli slice, protein bars, plain nuts, cosmetics)
+  // and Tier 3 adjacent categories (unless explicitly requested) NEVER enter eligible recommendations!
+  const isDirectOrRelated = (m: SmartSwapCandidate) =>
+    m.categoryRelevance?.tier === 'TIER_1_DIRECT' || m.categoryRelevance?.tier === 'TIER_2_RELATED'
+  const isAdjacent = (m: SmartSwapCandidate) => m.categoryRelevance?.tier === 'TIER_3_ADJACENT'
+  const isIncompatibleCat = (m: SmartSwapCandidate) => m.categoryRelevance?.tier === 'INCOMPATIBLE'
+  const isCatUnverified = (m: SmartSwapCandidate) => m.categoryRelevance?.tier === 'CATEGORY_UNVERIFIED'
+
   const eligibleSorted = mapped
-    .filter((m) => m.evaluation.status === 'candidate')
+    .filter((m) => m.evaluation.status === 'candidate' && (isDirectOrRelated(m) || (req.allowAdjacentFormats && isAdjacent(m))))
     .sort((a, b) => {
-      const pa = a.evaluation.price ?? Number.MAX_SAFE_INTEGER
-      const pb = b.evaluation.price ?? Number.MAX_SAFE_INTEGER
-      if (pa !== pb) return pa - pb
+      // 1. Category relevance tier first (Tier 1 Direct before Tier 2 Related before Tier 3 Adjacent)
+      const tierRank = (t?: string) => (t === 'TIER_1_DIRECT' ? 0 : t === 'TIER_2_RELATED' ? 1 : 2)
+      const tr = tierRank(a.categoryRelevance?.tier) - tierRank(b.categoryRelevance?.tier)
+      if (tr !== 0) return tr
+      // 2. Evidence completeness (lower uncertainty first)
       if (a.evaluation.uncertaintyScore !== b.evaluation.uncertaintyScore) {
         return a.evaluation.uncertaintyScore - b.evaluation.uncertaintyScore
       }
+      // 3. Verified local price affordability
+      const pa = a.evaluation.price ?? Number.MAX_SAFE_INTEGER
+      const pb = b.evaluation.price ?? Number.MAX_SAFE_INTEGER
+      if (pa !== pb) return pa - pb
+      // 4. Token similarity
       if (a.similarityScore !== b.similarityScore) {
         return b.similarityScore - a.similarityScore
       }
+      // 5. Sugar, unit price, stable ID tie-break
       const sa = a.product.sugarsPer100g ?? Number.MAX_SAFE_INTEGER
       const sb = b.product.sugarsPer100g ?? Number.MAX_SAFE_INTEGER
       if (sa !== sb) return sa - sb
@@ -499,14 +555,38 @@ export function runGuardianSmartSwap(req: SmartSwapRequest): SmartSwapResult {
       return a.product.id.localeCompare(b.product.id)
     })
 
-  const recommended = eligibleSorted.slice(0, targetCount)
-  const additionalAlternatives = eligibleSorted.slice(targetCount)
-  const researchLeads = mapped.filter((m) => m.evaluation.status === 'needs_review')
-  const excluded = mapped.filter((m) => m.evaluation.status === 'excluded')
+  // Keep Tier 1/2 primary recommendations cleanly separate from Tier 3 adjacent product formats!
+  const directEligible = eligibleSorted.filter((m) => isDirectOrRelated(m))
+  const recommended = directEligible.slice(0, targetCount)
+  const additionalAlternatives = directEligible.slice(targetCount)
+  const adjacentAlternatives = mapped.filter(
+    (m) => isAdjacent(m) && (req.allowAdjacentFormats ? m.evaluation.status !== 'excluded' : false)
+  )
+  const excluded = mapped.filter(
+    (m) => m.evaluation.status === 'excluded' || isIncompatibleCat(m)
+  )
+  const researchLeads = mapped.filter(
+    (m) =>
+      !excluded.includes(m) &&
+      !recommended.includes(m) &&
+      !additionalAlternatives.includes(m) &&
+      !adjacentAlternatives.includes(m) &&
+      (m.evaluation.status === 'needs_review' || isCatUnverified(m) || (isAdjacent(m) && !req.allowAdjacentFormats))
+  )
+  // Keep allergen-compatible items missing local price at the TOP of researchLeads so users see them first!
+  researchLeads.sort((a, b) => {
+    const rank = (m: SmartSwapCandidate) => {
+      if (isDirectOrRelated(m) && m.evaluation.allergenStatus === 'NO_RESTRICTED_TOKENS_DETECTED' && m.product.labelComplete) return 0
+      if (isDirectOrRelated(m)) return 1
+      if (isCatUnverified(m)) return 2
+      return 3
+    }
+    return rank(a) - rank(b)
+  })
 
   log(
     'SHORTLIST_PREPARED',
-    `${eligibleSorted.length} eligible · ${recommended.length} recommended · ${additionalAlternatives.length} additional alternative(s) · ${researchLeads.length} needs verification · ${excluded.length} excluded.`
+    `${directEligible.length} eligible · ${recommended.length} recommended · ${additionalAlternatives.length} additional alternative(s) · ${adjacentAlternatives.length} adjacent format(s) · ${researchLeads.length} needs verification · ${excluded.length} excluded.`
   )
   log('APPROVAL_REQUESTED', 'Waiting for explicit user approval before updating basket or saving.')
 
@@ -529,6 +609,7 @@ export function runGuardianSmartSwap(req: SmartSwapRequest): SmartSwapResult {
     replanningTriggered,
     recommended,
     additionalAlternatives,
+    adjacentAlternatives,
     researchLeads,
     excluded,
     timeline,

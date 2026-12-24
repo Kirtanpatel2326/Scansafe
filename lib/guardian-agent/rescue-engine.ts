@@ -9,8 +9,9 @@
  */
 
 import { evaluateDeterministicSafety } from './orchestrator/verifier'
+import { classifyProductTaxonomy } from './category-taxonomy'
 import type { Constraint } from './orchestrator/types'
-import type { PriceEvidence } from './price-evidence'
+import { isLocallyConfirmedPriceStatus, type PriceEvidence } from './price-evidence'
 
 export type CanonicalEligibilityBucket =
   | 'ELIGIBLE'
@@ -33,7 +34,8 @@ export function classifyCanonicalEligibility(
     typeof item.price === 'number' &&
     Number.isFinite(item.price) &&
     item.currency === currency &&
-    (!pe || (pe.status !== 'CURRENCY_MISMATCH' && pe.status !== 'PRICE_EXPIRED'))
+    (!pe || (pe.status !== 'CURRENCY_MISMATCH' && pe.status !== 'FOREIGN_PRICE' && pe.status !== 'PRICE_EXPIRED')) &&
+    (!pe || isLocallyConfirmedPriceStatus(pe.status) || pe.status === 'HISTORICAL_PRICE')
 
   const ev = evaluateDeterministicSafety(
     {
@@ -116,34 +118,62 @@ export const RESCUE_PASS_DEFINITIONS: RescuePassDefinition[] = [
   { passNumber: 8, name: 'Final Decision', strategy: 'FINAL_DECISION', description: 'Return strongest eligible matches or explain exact blocking constraint.' },
 ]
 
-export function generateRescueQueries(originalQuery: string, originalBrand?: string): {
+export function generateRescueQueries(originalQuery: string, originalBrand?: string, constraints?: Constraint[]): {
   exact: string
+  categoryTags: string[]
   synonyms: string[]
   brandAlternatives: string[]
+  restrictionAwareQueries: string[]
+  multilingualQueries: string[]
   packageVariants: string[]
+  adjacentQueries: string[]
 } {
   const q = (originalQuery || '').toLowerCase().trim()
+  const tax = classifyProductTaxonomy({ name: originalQuery, brand: originalBrand })
+  const active = new Set((constraints || []).map((c) => c.toLowerCase()))
+  const categoryTags: string[] = []
   const synonyms: string[] = []
   const brandAlternatives: string[] = []
+  const restrictionAwareQueries: string[] = []
+  const multilingualQueries: string[] = []
   const packageVariants: string[] = []
+  const adjacentQueries: string[] = []
 
-  if (/biscuit|cookie|wafer|cracker/.test(q)) {
-    synonyms.push('oat biscuit', 'digestive biscuit')
-    brandAlternatives.push('plain cocoa cookie', 'wholegrain biscuit')
+  if (tax.categoryId === 'chocolate_truffle_confectionery' || tax.categoryId === 'chocolate_bar_solid' || (/chocolate|choco|cocoa|lindor|praline|truffle/.test(q) && !/biscuit|cookie|wafer|drink|milk|spread|protein/.test(q))) {
+    categoryTags.push('en:chocolate-truffles', 'en:dark-chocolates', 'en:chocolates')
+    synonyms.push('dark chocolate', 'plain dark chocolate', 'chocolate truffles', 'dark chocolate confectionery')
+    brandAlternatives.push('vegan dark chocolate', 'cocoa bar', 'dark chocolate bar', 'allergy-friendly chocolate')
+    if (active.has('milk')) restrictionAwareQueries.push('dairy free chocolate', 'milk free chocolate')
+    if (active.has('soy')) restrictionAwareQueries.push('soy free chocolate', 'dark chocolate sunflower lecithin', 'chocolate without soy lecithin')
+    if (active.has('tree_nut')) restrictionAwareQueries.push('nut free dark chocolate')
+    if (restrictionAwareQueries.length === 0) restrictionAwareQueries.push('dairy free chocolate', 'soy free chocolate', 'vegan dark chocolate')
+    multilingualQueries.push('chocolat noir sans lait', 'شوكولاتة داكنة')
+    packageVariants.push('small dark chocolate bar')
+    adjacentQueries.push('dark chocolate biscuit', 'chocolate oat drink')
+  } else if (tax.categoryId === 'chocolate_biscuit' || /biscuit|cookie|wafer|cracker/.test(q)) {
+    categoryTags.push('en:chocolate-biscuits', 'en:biscuits', 'en:oat-biscuits')
+    synonyms.push('oat biscuit', 'digestive biscuit', 'wholegrain biscuit')
+    brandAlternatives.push('plain cocoa cookie', 'oat cookie')
+    if (active.has('milk')) restrictionAwareQueries.push('dairy free biscuit')
+    if (active.has('egg')) restrictionAwareQueries.push('egg free biscuit')
+    if (active.has('peanut') || active.has('tree_nut')) restrictionAwareQueries.push('nut free oat biscuit')
+    multilingualQueries.push('biscuit avoine chocolat', 'بسكويت الشوفان')
     packageVariants.push('mini biscuit pack')
-  } else if (/chocolate|choco|cocoa|nutella|spread/.test(q)) {
-    synonyms.push('dark chocolate', 'cocoa bar')
-    brandAlternatives.push('vegan chocolate', 'oat milk chocolate')
-    packageVariants.push('small chocolate bar')
+    adjacentQueries.push('dark chocolate bar')
   } else if (/cereal|oat|granola|muesli/.test(q)) {
+    categoryTags.push('en:rolled-oats', 'en:breakfast-cereals')
     synonyms.push('rolled oats', 'breakfast cereal')
     brandAlternatives.push('plain oat flakes')
+    multilingualQueries.push('flocons avoine', 'شوفان')
     packageVariants.push('oats 500g')
   } else if (/milk|drink|beverage|juice/.test(q)) {
+    categoryTags.push('en:plant-based-beverages', 'en:oat-drinks')
     synonyms.push('oat milk', 'plant drink')
-    brandAlternatives.push('rice drink', 'almond milk')
+    brandAlternatives.push('rice drink', 'coconut drink')
+    multilingualQueries.push('boisson avoine')
     packageVariants.push('mini drink pack')
   } else if (/chip|crisp|snack|popcorn/.test(q)) {
+    categoryTags.push('en:salty-snacks', 'en:popcorn')
     synonyms.push('baked crisps', 'roasted snacks')
     brandAlternatives.push('rice cakes', 'plain popcorn')
     packageVariants.push('single serve snack')
@@ -154,16 +184,20 @@ export function generateRescueQueries(originalQuery: string, originalBrand?: str
   }
 
   const brandClean = (originalBrand || '').toLowerCase().trim()
-  const filterDup = (list: string[]) =>
+  const filterDup = (list: string[], cap: number = 4) =>
     [...new Set(list)]
       .filter((x) => x && x !== q && (!brandClean || !x.includes(brandClean)))
-      .slice(0, 2)
+      .slice(0, cap)
 
   return {
     exact: q || 'chocolate biscuit',
-    synonyms: filterDup(synonyms),
-    brandAlternatives: filterDup(brandAlternatives),
-    packageVariants: filterDup(packageVariants),
+    categoryTags: [...new Set(categoryTags)].slice(0, 3),
+    synonyms: filterDup(synonyms, 4),
+    brandAlternatives: filterDup(brandAlternatives, 4),
+    restrictionAwareQueries: filterDup(restrictionAwareQueries, 6),
+    multilingualQueries: filterDup(multilingualQueries, 2),
+    packageVariants: filterDup(packageVariants, 2),
+    adjacentQueries: filterDup(adjacentQueries, 2),
   }
 }
 

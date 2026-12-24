@@ -43,27 +43,39 @@ export const AMBIGUOUS_DISCLOSURE_PATTERNS: Array<{
     label: 'Emulsifier INS/E 471',
     affects: ['swaminarayan', 'jain', 'halal'],
     reason: 'Mono- and diglycerides may be plant-based or animal-fat derived unless certified.'
+  },
+  {
+    pattern: /(?<!\b(?:soy|soya|soybean|sunflower|rapeseed|canola|egg|tournesol|soja)\s)\blecithin\b|\be\s*-?\s*322\b(?!\s*\(?\s*(?:sunflower|tournesol))/i,
+    label: 'Unspecified Lecithin / E322',
+    affects: ['soy'],
+    reason: 'Source of lecithin/E322 is not declared (may be soy, sunflower, or rapeseed). Verify physical packaging.'
   }
 ]
 
 export const COMPREHENSIVE_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
   peanut: ['peanut', 'peanuts', 'groundnut', 'groundnuts', 'arachis', 'monkey nut', 'goober', 'arachide', 'arachides', 'فول سوداني', 'الفول السوداني'],
   tree_nut: [
-    'tree nut', 'tree nuts', 'tree-nut', 'tree-nuts',
+    'tree nut', 'tree nuts', 'tree-nut', 'tree-nuts', 'nuts', 'nut',
     'almond', 'almonds', 'cashew', 'cashews', 'walnut', 'walnuts',
     'hazelnut', 'hazelnuts', 'pistachio', 'pistachios', 'pecan', 'pecans',
     'macadamia', 'macadamias', 'brazil nut', 'brazil nuts', 'pine nut', 'pine nuts',
-    'chestnut', 'chestnuts', 'praline', 'marzipan', 'fruits à coque', 'noisette', 'amande',
+    'chestnut', 'chestnuts', 'praline', 'marzipan',
+    'fruits à coque', 'noisette', 'noisettes', 'amande', 'amandes',
+    'mandel', 'mandeln', 'haselnuss', 'haselnüsse', 'haselnusse', 'walnuss', 'walnüsse', 'pistazie', 'schalenfrüchte',
+    'almendra', 'almendras', 'avellana', 'avellanas', 'frutos de cáscara',
     'مكسرات', 'لوز', 'كاجو', 'جوز', 'بندق', 'فستق'
   ],
   milk: [
-    'milk', 'casein', 'caseinate', 'whey', 'butter', 'ghee', 'paneer',
-    'cheese', 'yogurt', 'curd', 'cream', 'lactose', 'lactalbumin',
-    'buttermilk', 'skim milk', 'milk solids', 'milk powder', 'dairy', 'lait', 'beurre', 'lactosérum',
+    'milk', 'milkfat', 'milk fat', 'casein', 'caseinate', 'whey', 'butter', 'butterfat', 'ghee', 'paneer',
+    'cheese', 'yogurt', 'curd', 'cream', 'lactose', 'lactalbumin', 'skim milk', 'skimmed milk',
+    'whole milk', 'whole milk powder', 'buttermilk', 'milk solids', 'milk powder', 'dairy',
+    'lait', 'beurre', 'lactosérum', 'crème',
+    'milch', 'vollmilch', 'vollmilchpulver', 'magermilch', 'milchpulver', 'molkenpulver', 'sahne', 'butterreinfett',
+    'leche', 'mantequilla', 'suero de leche',
     'حليب', 'لبن', 'زبدة', 'لاكتوز', 'جبن', 'كريمة', 'مصل اللبن'
   ],
-  egg: ['egg', 'eggs', 'albumin', 'albumen', 'ovalbumin', 'mayonnaise', 'meringue', 'lysozyme', 'egg white', 'egg yolk', 'oeuf', 'oeufs', 'œuf', 'œufs', 'بيض', 'البيض', 'زلال البيض', 'صفار البيض', 'بياض البيض'],
-  soy: ['soy', 'soya', 'soybean', 'soybeans', 'tofu', 'tempeh', 'edamame', 'soy lecithin', 'soya lecithin', 'textured vegetable protein', 'tvp', 'soja', 'صويا', 'فول الصويا'],
+  egg: ['egg', 'eggs', 'albumin', 'albumen', 'ovalbumin', 'mayonnaise', 'meringue', 'lysozyme', 'egg white', 'egg yolk', 'oeuf', 'oeufs', 'œuf', 'œufs', 'ei', 'eier', 'huevo', 'بيض', 'البيض', 'زلال البيض', 'صفار البيض', 'بياض البيض'],
+  soy: ['soy', 'soya', 'soybean', 'soybeans', 'soy protein', 'soy flour', 'tofu', 'tempeh', 'edamame', 'soy lecithin', 'soya lecithin', 'soyalecithin', 'sojalecithin', 'sojalecithine', 'sojamehl', 'sojaeiweiß', 'textured vegetable protein', 'tvp', 'soja', 'lécithine de soja', 'lecitina de soja', 'صويا', 'فول الصويا', 'ليسيثين الصويا'],
   wheat: ['wheat', 'maida', 'semolina', 'durum', 'atta', 'spelt', 'farina', 'couscous', 'bulgur', 'graham', 'emmer', 'einkorn', 'blé', 'قمح', 'القمح', 'سميد'],
   gluten: ['gluten', 'wheat', 'barley', 'rye', 'malt', 'triticale', 'spelt', 'brewer\'s yeast', 'blé', 'orge', 'seigle', 'جلوتين', 'غلوتين', 'قمح', 'شعير'],
   sesame: ['sesame', 'sesames', 'sesame seed', 'sesame seeds', 'tahini', 'til seeds', 'gingelly', 'sesamum', 'sésame', 'سمسم', 'طحينة'],
@@ -136,7 +148,14 @@ function matchesActiveIngredient(text: string, term: string): boolean {
     ) {
       continue
     }
-    // Check if directly preceded by English, French, or Arabic negative assertion
+    // Avoid false-positiving "coconut" or "nutmeg" when matching generic tag "nut" / "nuts"
+    if (
+      (term.toLowerCase() === 'nut' || term.toLowerCase() === 'nuts') &&
+      /(?:coco|shea|cola|kola|butter|chest|pea|wal|hazel|brazil|pine|macadamia|ground|monkey|betel|tiger|water|donut|dough)\s*$/i.test(preceding)
+    ) {
+      continue
+    }
+    // Check if directly preceded by English, French, or Arabic negative assertion (including "without soy lecithin")
     const isNegated = /(?:free from|no added|no|without|does not contain|contains no|0%|zero|sans|بدون|خال[ٍي]?\s+من)\s*$/.test(preceding)
     // Check if hyphenated -free / -less suffix (e.g. egg-free, eggless)
     const afterText = text.slice(match.index ?? 0, (match.index ?? 0) + match[0].length + 12)
@@ -178,6 +197,13 @@ export function evaluateDeterministicSafety(
       }
     }
   }
+  // Check soy-specific ambiguous lecithin / E322 conservatively without false-positiving sunflower lecithin
+  const hasExplicitSoyHit = allergenHits.some((h) => h.startsWith('soy:'))
+  const hasUnspecifiedLecithin =
+    constraints.includes('soy') &&
+    !hasExplicitSoyHit &&
+    /(?<!\b(?:soy|soya|soybean|sunflower|rapeseed|canola|egg|tournesol|soja)\s)\blecithin\b/i.test(directIngredients) &&
+    !/sunflower\s+lecithin|rapeseed\s+lecithin|canola\s+lecithin|lécithine\s+de\s+tournesol/i.test(directIngredients)
 
   // 2. Precautionary cross-contact screening (English, French & Arabic)
   const precautionarySegments = `${ingredients}\n${allergenStatement}`.split(/[.;\n]/).filter(segment =>
@@ -287,7 +313,7 @@ export function evaluateDeterministicSafety(
     allergenStatus = 'CONFLICTING'
   } else if (precautionaryNotice) {
     allergenStatus = 'MAY_CONTAIN'
-  } else if (!product.labelComplete || !ingredients.trim() || !allergenStatement.trim()) {
+  } else if (!product.labelComplete || !ingredients.trim() || !allergenStatement.trim() || hasUnspecifiedLecithin) {
     allergenStatus = 'UNKNOWN'
   }
 

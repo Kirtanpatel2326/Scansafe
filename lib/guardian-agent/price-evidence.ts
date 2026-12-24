@@ -10,14 +10,31 @@ import type { Currency } from './orchestrator/types';
 
 export type PriceEvidenceStatus =
   | 'RETAILER_VERIFIED'
+  | 'VERIFIED_LOCAL_RETAILER_PRICE'
+  | 'OBSERVED_LOCAL_PRICE'
   | 'USER_CONFIRMED'
+  | 'USER_CONFIRMED_PRICE'
+  | 'DEMONSTRATION_PRICE'
   | 'OCR_EXTRACTED_UNCONFIRMED'
   | 'HISTORICAL_PRICE'
   | 'ESTIMATED_CONVERSION'
+  | 'ESTIMATED_CONVERTED_PRICE'
   | 'PRICE_MISSING'
   | 'PRICE_EXPIRED'
+  | 'FOREIGN_PRICE'
   | 'CURRENCY_MISMATCH'
   | 'CURRENCY_UNKNOWN';
+
+export function isLocallyConfirmedPriceStatus(status?: PriceEvidenceStatus | null): boolean {
+  return (
+    status === 'RETAILER_VERIFIED' ||
+    status === 'VERIFIED_LOCAL_RETAILER_PRICE' ||
+    status === 'OBSERVED_LOCAL_PRICE' ||
+    status === 'USER_CONFIRMED' ||
+    status === 'USER_CONFIRMED_PRICE' ||
+    status === 'DEMONSTRATION_PRICE'
+  );
+}
 
 export interface PriceEvidence {
   amount: number | null;
@@ -247,7 +264,7 @@ export function formatPriceEvidenceDisplay(params: {
   const pe = params.priceEvidence ?? null;
   const localConfirmed =
     pe &&
-    (pe.status === 'USER_CONFIRMED' || pe.status === 'RETAILER_VERIFIED') &&
+    isLocallyConfirmedPriceStatus(pe.status) &&
     typeof pe.amount === 'number' &&
     Number.isFinite(pe.amount) &&
     pe.currency === params.shoppingCurrency;
@@ -257,9 +274,17 @@ export function formatPriceEvidenceDisplay(params: {
       pe.originalCurrency && pe.originalCurrency !== params.shoppingCurrency && typeof pe.originalAmount === 'number'
         ? ` (foreign ref: ${pe.originalCurrency} ${pe.originalAmount.toFixed(2)})`
         : '';
+    const statusLabel =
+      pe.status === 'DEMONSTRATION_PRICE'
+        ? 'DEMONSTRATION PRICE (not live retail)'
+        : pe.status === 'RETAILER_VERIFIED' || pe.status === 'VERIFIED_LOCAL_RETAILER_PRICE'
+        ? 'Retailer-verified local price'
+        : pe.status === 'OBSERVED_LOCAL_PRICE'
+        ? 'Observed local price'
+        : 'User-confirmed local price';
     return {
       primaryLabel: `${params.shoppingCurrency} ${pe.amount!.toFixed(2)}`,
-      secondaryNote: `${pe.status === 'USER_CONFIRMED' ? 'User-confirmed local price' : 'Retailer-verified local price'}${foreignRef}`,
+      secondaryNote: `${statusLabel}${foreignRef}`,
       isForeign: false,
       isMissing: false,
       isUnknownCurrency: false,
@@ -343,85 +368,93 @@ export function formatPriceEvidenceDisplay(params: {
 export async function fetchOpenPricesForBarcodes(
   barcodes: string[],
   preferredCurrency: Currency,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  maxBarcodes: number = 40
 ): Promise<Map<string, PriceEvidence>> {
   const result = new Map<string, PriceEvidence>();
-  const cleanCodes = [...new Set(barcodes.map((b) => b.replace(/\D/g, '')).filter((b) => b.length >= 8))].slice(0, 15);
+  const limit = Math.max(1, Math.min(60, maxBarcodes));
+  const cleanCodes = [...new Set(barcodes.map((b) => b.replace(/\D/g, '')).filter((b) => b.length >= 8))].slice(0, limit);
   if (cleanCodes.length === 0 || signal?.aborted) return result;
 
-  await Promise.all(
-    cleanCodes.map(async (code) => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
-      if (signal) signal.addEventListener('abort', () => controller.abort(), { once: true });
-      try {
-        const url = `https://prices.openfoodfacts.org/api/v1/prices?product_code=${encodeURIComponent(code)}&page_size=5`;
-        const res = await fetch(url, {
-          signal: controller.signal,
-          headers: {
-            'User-Agent': 'ScanSafe-Guardian/2.3.5 (audit@scansafe.co.in)',
-            Accept: 'application/json',
-          },
-        });
-        if (!res.ok) return;
-        const json = await res.json();
-        const items: Array<Record<string, unknown>> = Array.isArray(json?.items) ? json.items : [];
-        if (items.length === 0) return;
-
-        // Prefer matching currency first, then most recent valid observation
-        const normalized = items
-          .map((it) => {
-            const p = typeof it.price === 'number' && Number.isFinite(it.price) && it.price > 0 ? it.price : null;
-            const c = typeof it.currency === 'string' ? it.currency.trim().toUpperCase() : null;
-            const d = typeof it.date === 'string' ? it.date : (typeof it.created === 'string' ? it.created : null);
-            const loc = (it.location && typeof it.location === 'object' ? it.location : {}) as Record<string, unknown>;
-            if (p === null || !c) return null;
-            return {
-              price: p,
-              currency: c,
-              date: d,
-              store: typeof loc.osm_name === 'string' ? loc.osm_name : (typeof loc.osm_brand === 'string' ? loc.osm_brand : null),
-              location: [loc.osm_address_city, loc.osm_address_country].filter((x) => typeof x === 'string' && x).join(', ') || null,
-            };
-          })
-          .filter((x): x is NonNullable<typeof x> => x !== null)
-          .sort((a, b) => {
-            const aMatch = a.currency === preferredCurrency ? 1 : 0;
-            const bMatch = b.currency === preferredCurrency ? 1 : 0;
-            if (aMatch !== bMatch) return bMatch - aMatch;
-            return (b.date || '').localeCompare(a.date || '');
+  // Bounded concurrency batches of 10 to respect Open Prices API rate limits & keep latency tight
+  const BATCH_SIZE = 10;
+  for (let i = 0; i < cleanCodes.length; i += BATCH_SIZE) {
+    if (signal?.aborted) break;
+    const batch = cleanCodes.slice(i, i + BATCH_SIZE);
+    await Promise.all(
+      batch.map(async (code) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4500);
+        if (signal) signal.addEventListener('abort', () => controller.abort(), { once: true });
+        try {
+          const url = `https://prices.openfoodfacts.org/api/v1/prices?product_code=${encodeURIComponent(code)}&page_size=5`;
+          const res = await fetch(url, {
+            signal: controller.signal,
+            headers: {
+              'User-Agent': 'ScanSafe-Guardian/2.3.6 (audit@scansafe.co.in)',
+              Accept: 'application/json',
+            },
           });
+          if (!res.ok) return;
+          const json = await res.json();
+          const items: Array<Record<string, unknown>> = Array.isArray(json?.items) ? json.items : [];
+          if (items.length === 0) return;
 
-        if (normalized.length === 0) return;
-        const best = normalized[0];
-        const ageStatus = classifyPriceAgeStatus(best.date, 'HISTORICAL_PRICE');
-        const supported = best.currency === 'AED' || best.currency === 'USD' || best.currency === 'INR' || best.currency === 'GBP';
-        const status: PriceEvidenceStatus =
-          !supported || best.currency !== preferredCurrency ? 'CURRENCY_MISMATCH' : ageStatus;
+          // Prefer matching currency first, then most recent valid observation
+          const normalized = items
+            .map((it) => {
+              const p = typeof it.price === 'number' && Number.isFinite(it.price) && it.price > 0 ? it.price : null;
+              const c = typeof it.currency === 'string' ? it.currency.trim().toUpperCase() : null;
+              const d = typeof it.date === 'string' ? it.date : (typeof it.created === 'string' ? it.created : null);
+              const loc = (it.location && typeof it.location === 'object' ? it.location : {}) as Record<string, unknown>;
+              if (p === null || !c) return null;
+              return {
+                price: p,
+                currency: c,
+                date: d,
+                store: typeof loc.osm_name === 'string' ? loc.osm_name : (typeof loc.osm_brand === 'string' ? loc.osm_brand : null),
+                location: [loc.osm_address_city, loc.osm_address_country].filter((x) => typeof x === 'string' && x).join(', ') || null,
+              };
+            })
+            .filter((x): x is NonNullable<typeof x> => x !== null)
+            .sort((a, b) => {
+              const aMatch = a.currency === preferredCurrency ? 1 : 0;
+              const bMatch = b.currency === preferredCurrency ? 1 : 0;
+              if (aMatch !== bMatch) return bMatch - aMatch;
+              return (b.date || '').localeCompare(a.date || '');
+            });
 
-        result.set(code, {
-          amount: best.price,
-          currency: supported ? (best.currency as Currency) : null,
-          status,
-          source: `Open Prices Public Ledger (barcode ${code})`,
-          observedAt: best.date,
-          store: best.store,
-          location: best.location,
-          productBarcode: code,
-          originalAmount: best.price,
-          originalCurrency: best.currency,
-          notes:
-            status === 'CURRENCY_MISMATCH'
-              ? `Observed in ${best.currency}${best.store ? ` at ${best.store}` : ''} (${best.date || 'undated'}). No silent conversion to ${preferredCurrency}.`
-              : `Community-reported price observation${best.store ? ` at ${best.store}` : ''}${best.date ? ` on ${best.date}` : ''}. Confirm current shelf price in store.`,
-        });
-      } catch {
-        // Provider failure degrades silently to PRICE_MISSING — never fabricates a price.
-      } finally {
-        clearTimeout(timer);
-      }
-    })
-  );
+          if (normalized.length === 0) return;
+          const best = normalized[0];
+          const ageStatus = classifyPriceAgeStatus(best.date, 'HISTORICAL_PRICE');
+          const supported = best.currency === 'AED' || best.currency === 'USD' || best.currency === 'INR' || best.currency === 'GBP';
+          const status: PriceEvidenceStatus =
+            !supported || best.currency !== preferredCurrency ? 'CURRENCY_MISMATCH' : ageStatus;
+
+          result.set(code, {
+            amount: best.price,
+            currency: supported ? (best.currency as Currency) : null,
+            status,
+            source: `Open Prices Public Ledger (barcode ${code})`,
+            observedAt: best.date,
+            store: best.store,
+            location: best.location,
+            productBarcode: code,
+            originalAmount: best.price,
+            originalCurrency: best.currency,
+            notes:
+              status === 'CURRENCY_MISMATCH'
+                ? `Observed in ${best.currency}${best.store ? ` at ${best.store}` : ''} (${best.date || 'undated'}). No silent conversion to ${preferredCurrency}.`
+                : `Community-reported price observation${best.store ? ` at ${best.store}` : ''}${best.date ? ` on ${best.date}` : ''}. Confirm current shelf price in store.`,
+          });
+        } catch {
+          // Provider failure degrades silently to PRICE_MISSING — never fabricates a price.
+        } finally {
+          clearTimeout(timer);
+        }
+      })
+    );
+  }
 
   return result;
 }
