@@ -7,6 +7,13 @@ import {
   AllergenStatus,
   GoalRelevanceStatus
 } from './types'
+import {
+  MULTILINGUAL_ALLERGEN_ALIASES,
+  MULTILINGUAL_PRECAUTIONARY_REGEX,
+  detectUnsupportedIngredientLanguage,
+  foldDiacritics,
+  normalizeIngredientText,
+} from '../multilingual-allergens'
 
 const SUPPORTED_CURRENCIES = new Set<string>(['INR', 'AED', 'USD', 'GBP'])
 
@@ -52,117 +59,70 @@ export const AMBIGUOUS_DISCLOSURE_PATTERNS: Array<{
   }
 ]
 
-export const COMPREHENSIVE_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
-  peanut: ['peanut', 'peanuts', 'groundnut', 'groundnuts', 'arachis', 'monkey nut', 'goober', 'arachide', 'arachides', 'فول سوداني', 'الفول السوداني'],
-  tree_nut: [
-    'tree nut', 'tree nuts', 'tree-nut', 'tree-nuts', 'nuts', 'nut',
-    'almond', 'almonds', 'cashew', 'cashews', 'walnut', 'walnuts',
-    'hazelnut', 'hazelnuts', 'pistachio', 'pistachios', 'pecan', 'pecans',
-    'macadamia', 'macadamias', 'brazil nut', 'brazil nuts', 'pine nut', 'pine nuts',
-    'chestnut', 'chestnuts', 'praline', 'marzipan',
-    'fruits à coque', 'noisette', 'noisettes', 'amande', 'amandes',
-    'mandel', 'mandeln', 'haselnuss', 'haselnüsse', 'haselnusse', 'walnuss', 'walnüsse', 'pistazie', 'schalenfrüchte',
-    'almendra', 'almendras', 'avellana', 'avellanas', 'frutos de cáscara',
-    'مكسرات', 'لوز', 'كاجو', 'جوز', 'بندق', 'فستق'
-  ],
-  milk: [
-    'milk', 'milkfat', 'milk fat', 'casein', 'caseinate', 'whey', 'butter', 'butterfat', 'ghee', 'paneer',
-    'cheese', 'yogurt', 'curd', 'cream', 'lactose', 'lactalbumin', 'skim milk', 'skimmed milk',
-    'whole milk', 'whole milk powder', 'buttermilk', 'milk solids', 'milk powder', 'dairy',
-    'lait', 'beurre', 'lactosérum', 'crème',
-    'milch', 'vollmilch', 'vollmilchpulver', 'magermilch', 'milchpulver', 'molkenpulver', 'sahne', 'butterreinfett',
-    'leche', 'mantequilla', 'suero de leche',
-    'حليب', 'لبن', 'زبدة', 'لاكتوز', 'جبن', 'كريمة', 'مصل اللبن'
-  ],
-  egg: ['egg', 'eggs', 'albumin', 'albumen', 'ovalbumin', 'mayonnaise', 'meringue', 'lysozyme', 'egg white', 'egg yolk', 'oeuf', 'oeufs', 'œuf', 'œufs', 'ei', 'eier', 'huevo', 'بيض', 'البيض', 'زلال البيض', 'صفار البيض', 'بياض البيض'],
-  soy: ['soy', 'soya', 'soybean', 'soybeans', 'soy protein', 'soy flour', 'tofu', 'tempeh', 'edamame', 'soy lecithin', 'soya lecithin', 'soyalecithin', 'sojalecithin', 'sojalecithine', 'sojamehl', 'sojaeiweiß', 'textured vegetable protein', 'tvp', 'soja', 'lécithine de soja', 'lecitina de soja', 'صويا', 'فول الصويا', 'ليسيثين الصويا'],
-  wheat: ['wheat', 'maida', 'semolina', 'durum', 'atta', 'spelt', 'farina', 'couscous', 'bulgur', 'graham', 'emmer', 'einkorn', 'blé', 'قمح', 'القمح', 'سميد'],
-  gluten: ['gluten', 'wheat', 'barley', 'rye', 'malt', 'triticale', 'spelt', 'brewer\'s yeast', 'blé', 'orge', 'seigle', 'جلوتين', 'غلوتين', 'قمح', 'شعير'],
-  sesame: ['sesame', 'sesames', 'sesame seed', 'sesame seeds', 'tahini', 'til seeds', 'gingelly', 'sesamum', 'sésame', 'سمسم', 'طحينة'],
-  crustacean: ['crustacean', 'crustaceans', 'shellfish', 'shrimp', 'prawn', 'prawns', 'crab', 'lobster', 'crayfish', 'krill'],
-  fish: ['fish', 'fishes', 'salmon', 'tuna', 'cod', 'anchovy', 'anchovies', 'tilapia', 'halibut', 'trout', 'surimi'],
-  mustard: ['mustard', 'mustard seed', 'mustard powder', 'mustard oil', 'dijon'],
-  celery: ['celery', 'celeriac', 'celery seed', 'celery salt'],
-  lupin: ['lupin', 'lupine', 'lupin flour', 'lupin bean'],
-  mollusc: ['mollusc', 'molluscs', 'mollusk', 'mollusks', 'clam', 'mussel', 'oyster', 'squid', 'octopus', 'scallop', 'snail', 'calamari'],
-  sulphite: [
-    'sulphite', 'sulphites', 'sulfite', 'sulfites', 'sulfur dioxide', 'sulphur dioxide',
-    'sodium bisulphite', 'sodium bisulfite', 'potassium metabisulphite', 'potassium metabisulfite',
-    'sodium metabisulphite', 'sodium metabisulfite',
-    'e220', 'e221', 'e222', 'e223', 'e224', 'e225', 'e226', 'e227', 'e228'
-  ],
-  jain: [
-    'meat', 'meats', 'beef', 'chicken', 'pork', 'lamb', 'mutton', 'fish', 'prawn', 'prawns', 'shrimp', 'crab', 'seafood',
-    'gelatin', 'lard', 'tallow', 'suet', 'carmine', 'cochineal', 'e120', 'e631', 'e627', 'e904', 'shellac', 'animal rennet', 'isinglass',
-    'egg', 'eggs', 'egg white', 'egg yolk', 'albumin', 'albumen', 'lysozyme',
-    'alcohol', 'ethanol', 'ethyl alcohol', 'wine', 'rum', 'beer', 'whisky', 'brandy',
-    'onion', 'onion powder', 'dehydrated onion', 'onion flakes', 'onion extract', 'fried onion',
-    'garlic', 'garlic powder', 'dehydrated garlic', 'garlic flakes', 'garlic extract', 'minced garlic',
-    'shallot', 'shallots', 'leek', 'leeks', 'chive', 'chives', 'scallion', 'scallions', 'spring onion', 'green onion', 'allium',
-    'potato', 'potatoes', 'potato starch', 'potato flour', 'potato solids', 'potato flakes', 'dehydrated potato',
-    'carrot', 'carrots', 'radish', 'mooli', 'ginger', 'ginger powder', 'ginger extract',
-    'beetroot', 'beet', 'turnip', 'sweet potato', 'tapioca', 'cassava', 'yam', 'yams', 'arrowroot', 'colocasia', 'taro', 'arbi', 'lotus stem',
-    'honey', 'mushroom', 'mushrooms', 'yeast', 'yeast extract', 'vinegar', 'figs'
-  ],
-  swaminarayan: [
-    'meat', 'meats', 'beef', 'chicken', 'pork', 'lamb', 'mutton', 'fish', 'prawn', 'prawns', 'shrimp', 'crab', 'seafood',
-    'gelatin', 'lard', 'tallow', 'suet', 'carmine', 'cochineal', 'e120', 'e631', 'e627', 'e904', 'shellac', 'animal rennet', 'isinglass',
-    'egg', 'eggs', 'egg white', 'egg yolk', 'albumin', 'albumen', 'lysozyme',
-    'alcohol', 'ethanol', 'ethyl alcohol', 'wine', 'rum', 'beer', 'whisky', 'brandy',
-    'onion', 'onion powder', 'dehydrated onion', 'onion flakes', 'onion extract', 'fried onion',
-    'garlic', 'garlic powder', 'dehydrated garlic', 'garlic flakes', 'garlic extract', 'minced garlic',
-    'shallot', 'shallots', 'leek', 'leeks', 'chive', 'chives', 'scallion', 'scallions', 'spring onion', 'green onion', 'allium',
-    'hing', 'asafoetida', 'asafetida', 'masoor', 'red lentil'
-  ],
-  halal: [
-    'pork', 'bacon', 'ham', 'lard', 'porcine', 'swine', 'boar',
-    'gelatin', 'gelatine', 'pork gelatin', 'animal shortening', 'tallow', 'suet',
-    'alcohol', 'ethanol', 'ethyl alcohol', 'wine', 'beer', 'rum', 'whisky', 'whiskey',
-    'brandy', 'vodka', 'gin', 'tequila', 'champagne', 'mirin', 'sake', 'cooking wine',
-    'carmine', 'cochineal', 'e120', 'e441', 'e542', 'e904', 'shellac', 'e920', 'l-cysteine',
-    'animal rennet', 'pepsin', 'isinglass', 'blood plasma'
-  ]
-}
+export const COMPREHENSIVE_ALLERGEN_ALIASES: Record<Constraint, string[]> = MULTILINGUAL_ALLERGEN_ALIASES
 
 function termIn(text: string, word: string): boolean {
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  // Unicode-aware boundary so Arabic/French tokens match reliably (JS \b fails on non-ASCII)
-  if (/[^\x00-\x7F]/.test(word)) {
-    return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'iu').test(text)
+  const normText = normalizeIngredientText(text)
+  const normWord = normalizeIngredientText(word)
+  if (!normText || !normWord) return false
+  const testPair = (hay: string, needle: string) => {
+    const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    if (/[^\x00-\x7F]/.test(needle)) {
+      return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'iu').test(hay)
+    }
+    return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(hay)
   }
-  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(text)
+  return testPair(normText, normWord) || testPair(foldDiacritics(normText), foldDiacritics(normWord))
 }
 
 function matchesActiveIngredient(text: string, term: string): boolean {
-  if (!termIn(text, term)) return false
-  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const re = /[^\x00-\x7F]/.test(term)
-    ? new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'igu')
-    : new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'ig')
-  for (const match of text.matchAll(re)) {
-    const preceding = text.slice(Math.max(0, (match.index ?? 0) - 35), match.index).toLowerCase()
-    // Non-dairy plant/nut/fruit butters (e.g., cocoa butter, shea butter, peanut butter) are not milk butter
-    if (
-      term.toLowerCase() === 'butter' &&
-      /(?:cocoa|cacao|shea|peanut|almond|cashew|hazelnut|walnut|pecan|pistachio|sunflower|sesame|pumpkin|soy|soya|coconut|apple|mango|kokum|illipe|sal|nut|seed|body)\s*$/i.test(preceding)
-    ) {
-      continue
+  const normText = normalizeIngredientText(text)
+  const normTerm = normalizeIngredientText(term)
+  if (!normText || !normTerm) return false
+  if (!termIn(normText, normTerm)) return false
+
+  const checkFolded = (hay: string, needle: string): boolean => {
+    const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const re = /[^\x00-\x7F]/.test(needle)
+      ? new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'igu')
+      : new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'ig')
+    for (const match of hay.matchAll(re)) {
+      const preceding = hay.slice(Math.max(0, (match.index ?? 0) - 35), match.index).toLowerCase()
+      // Non-dairy plant/nut/fruit butters (e.g., cocoa butter, shea butter, peanut butter) are not milk butter
+      if (
+        needle.toLowerCase() === 'butter' &&
+        /(?:cocoa|cacao|shea|peanut|almond|cashew|hazelnut|walnut|pecan|pistachio|sunflower|sesame|pumpkin|soy|soya|coconut|apple|mango|kokum|illipe|sal|nut|seed|body)\s*$/i.test(preceding)
+      ) {
+        continue
+      }
+      // Coconut milk / almond milk / oat milk are not dairy milk
+      if (
+        (needle.toLowerCase() === 'milk' || needle.toLowerCase() === 'lait' || needle.toLowerCase() === 'milch') &&
+        /(?:coco|coconut|almond|oat|soy|soya|rice|cashew|hazelnut|hemp|pea|plant|amande|avoine|soja|kokos|mandel|hafer)\s*$/i.test(preceding)
+      ) {
+        continue
+      }
+      // Avoid false-positiving "coconut" or "nutmeg" when matching generic tag "nut" / "nuts"
+      if (
+        (needle.toLowerCase() === 'nut' || needle.toLowerCase() === 'nuts') &&
+        /(?:coco|shea|cola|kola|butter|chest|pea|wal|hazel|brazil|pine|macadamia|ground|monkey|betel|tiger|water|donut|dough)\s*$/i.test(preceding)
+      ) {
+        continue
+      }
+      // Check if directly preceded by English, French, German, or Arabic negative assertion
+      const isNegated = /(?:free from|no added|no|without|does not contain|contains no|0%|zero|sans|ohne|frei von|بدون|خال[ٍي]?\s+من)\s*$/.test(preceding)
+      // Check if hyphenated -free / -less suffix (e.g. egg-free, eggless, milk-free)
+      const afterText = hay.slice(match.index ?? 0, (match.index ?? 0) + match[0].length + 12)
+      const isFreeSuffix = /[- ]?free\b|less\b|frei\b/i.test(afterText)
+      if (!isNegated && !isFreeSuffix) return true
     }
-    // Avoid false-positiving "coconut" or "nutmeg" when matching generic tag "nut" / "nuts"
-    if (
-      (term.toLowerCase() === 'nut' || term.toLowerCase() === 'nuts') &&
-      /(?:coco|shea|cola|kola|butter|chest|pea|wal|hazel|brazil|pine|macadamia|ground|monkey|betel|tiger|water|donut|dough)\s*$/i.test(preceding)
-    ) {
-      continue
-    }
-    // Check if directly preceded by English, French, or Arabic negative assertion (including "without soy lecithin")
-    const isNegated = /(?:free from|no added|no|without|does not contain|contains no|0%|zero|sans|بدون|خال[ٍي]?\s+من)\s*$/.test(preceding)
-    // Check if hyphenated -free / -less suffix (e.g. egg-free, eggless)
-    const afterText = text.slice(match.index ?? 0, (match.index ?? 0) + match[0].length + 12)
-    const isFreeSuffix = /[- ]?free\b|less\b/i.test(afterText)
-    if (!isNegated && !isFreeSuffix) return true
+    return false
   }
-  return false
+
+  return (
+    checkFolded(normText, normTerm) ||
+    checkFolded(foldDiacritics(normText), foldDiacritics(normTerm))
+  )
 }
 
 export function evaluateDeterministicSafety(
@@ -176,9 +136,9 @@ export function evaluateDeterministicSafety(
   const allergenStatement = product.allergenStatement || ''
   const combined = `${ingredients} ${allergenStatement}`.toLowerCase()
 
-  // 1. Direct active allergen hits (exclude precautionary segments so "Peut contenir / May contain"
+  // 1. Direct active allergen hits (exclude precautionary segments so "Peut contenir / May contain / Kann Spuren enthalten"
   //    is accurately classified as MAY_CONTAIN in step 2 rather than direct CONTAINS)
-  const precautionaryRegex = /(?:may contain|traces of|peut contenir|traces éventuelles|قد يحتوي|آثار من|shared (?:equipment|facility|line)|(?:manufactured|processed|made|produced|packaged|handled) (?:on|in)|cross.contact)/i
+  const precautionaryRegex = MULTILINGUAL_PRECAUTIONARY_REGEX
   const directIngredients = ingredients
     .split(/[.;\n]/)
     .filter(seg => !precautionaryRegex.test(seg))
@@ -187,6 +147,8 @@ export function evaluateDeterministicSafety(
     .split(/[.;\n]/)
     .filter(seg => !precautionaryRegex.test(seg))
     .join('. ')
+
+  const langCheck = detectUnsupportedIngredientLanguage(ingredients)
 
   const allergenHits: string[] = []
   for (const constraint of constraints) {
@@ -313,7 +275,7 @@ export function evaluateDeterministicSafety(
     allergenStatus = 'CONFLICTING'
   } else if (precautionaryNotice) {
     allergenStatus = 'MAY_CONTAIN'
-  } else if (!product.labelComplete || !ingredients.trim() || !allergenStatement.trim() || hasUnspecifiedLecithin) {
+  } else if (!product.labelComplete || !ingredients.trim() || !allergenStatement.trim() || hasUnspecifiedLecithin || langCheck.unsupported) {
     allergenStatus = 'UNKNOWN'
   }
 
@@ -332,6 +294,9 @@ export function evaluateDeterministicSafety(
   }
   for (const ambReason of ambiguousDisclosures) {
     reasons.push(`Needs Review (AMBIGUOUS INGREDIENT): ${ambReason}`)
+  }
+  if (langCheck.unsupported) {
+    reasons.push(`Needs Review (UNSUPPORTED_LANGUAGE): Ingredients contain ${langCheck.detectedScript} script outside the verified 17-language allergen dictionary. Manual verification required.`)
   }
   if (!product.labelComplete || !ingredients.trim() || !allergenStatement.trim()) {
     reasons.push('Needs Review (UNKNOWN): Packaging label or allergen declaration is incomplete or partially unreadable. Absence of declarations does not prove safety.')
@@ -368,6 +333,8 @@ export function evaluateDeterministicSafety(
     !product.labelComplete ||
     !ingredients.trim() ||
     !allergenStatement.trim() ||
+    langCheck.unsupported ||
+    allergenStatus === 'UNKNOWN' ||
     budgetStatus === 'PRICE_MISSING' ||
     budgetStatus === 'CURRENCY_MISMATCH' ||
     budgetStatus === 'CURRENCY_UNVERIFIED'

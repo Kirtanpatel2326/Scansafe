@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.6 — Final Hotfix Regression Suite
+ * ScanSafe Guardian AI 2.3.7 — Final Hotfix Regression Suite
  *
  * Proves all four independently confirmed production defects are permanently fixed:
  *  FIX 1: Quantity-based budget bypass (`+` button under AED 12 / 20 / 19.99 / 17.50)
@@ -66,23 +66,23 @@ const makeProd = (over: Partial<SwapProductInput>): SwapProductInput => ({
 async function main() {
   const root = path.resolve(__dirname, '..')
 
-  ok('Version 2.3.6 consistent across root, locks, mobile, Expo, Android, iOS', () => {
-    assert.equal(APP_VERSION, '2.3.6')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.6')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).version, '2.3.6')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.6')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8')).version, '2.3.6')
+  ok('Version 2.3.7 consistent across root, locks, mobile, Expo, Android, iOS', () => {
+    assert.equal(APP_VERSION, '2.3.7')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.7')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).version, '2.3.7')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.7')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8')).version, '2.3.7')
     const aj = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(aj.expo.version, '2.3.6')
-    assert.equal(aj.expo.android.versionCode, 236)
-    assert.equal(aj.expo.ios.buildNumber, '236')
+    assert.equal(aj.expo.version, '2.3.7')
+    assert.equal(aj.expo.android.versionCode, 237)
+    assert.equal(aj.expo.ios.buildNumber, '237')
   })
 
-  await okAsync('/api/version returns 2.3.6 ok', async () => {
+  await okAsync('/api/version returns 2.3.7 ok', async () => {
     const res = await getVersion()
     assert.equal(res.status, 200)
     const body = await res.json()
-    assert.equal(body.version, '2.3.6')
+    assert.equal(body.version, '2.3.7')
     assert.equal(body.status, 'ok')
   })
 
@@ -246,9 +246,9 @@ async function main() {
 
   ok('FIX 3c. Chained replacement AED 21 -> AED 15 -> AED 10 equals AED 11 (NO double-counting!)', () => {
     let sess = createInitialShoppingSession('LIVE_MODE', 'AED', 25, [])
-    const orig = makeProd({ id: 'root_21', name: 'Orig 21', price: 21 })
-    const repA = makeProd({ id: 'rep_15', name: 'Rep A 15', price: 15 })
-    const repB = makeProd({ id: 'rep_10', name: 'Rep B 10', price: 10 })
+    const orig = makeProd({ id: 'root_21', name: 'Orig Biscuit 21', price: 21 })
+    const repA = makeProd({ id: 'rep_15', name: 'Rep A Biscuit 15', price: 15 })
+    const repB = makeProd({ id: 'rep_10', name: 'Rep B Biscuit 10', price: 10 })
 
     sess = applyApprovedSwapToBasket(sess, {
       opId: 'ch1', approvalId: 'APV-CH1', original: orig, replacement: repA,
@@ -299,7 +299,7 @@ async function main() {
     )
   })
 
-  ok('Legacy v2.3.2 session migrates cleanly into v2.3.6 preserving active savings baseline', () => {
+  ok('Legacy v2.3.2 session migrates cleanly into v2.3.7 preserving active savings baseline', () => {
     const migrated = migrateLegacySession({
       version: '2.3.2',
       sessionId: 'mig_232',
@@ -311,14 +311,14 @@ async function main() {
       basket: [{ id: 'bk_1', productId: 'r1', name: 'Safe Oat', ingredients: 'oats', allergenStatement: 'Contains: Oats.', labelComplete: true, quantity: 1, unitPrice: 10, currency: 'AED', priceStatus: 'USER_CONFIRMED', priceSource: 'User', evidenceSource: 'OFF', mode: 'LIVE_MODE', replacedFromName: 'Old', replacedFromPrice: 21 }],
     })
     assert.ok(migrated)
-    assert.equal(migrated!.version, '2.3.6')
+    assert.equal(migrated!.version, '2.3.7')
     assert.equal(computeBasketTotals(migrated!).verifiedSavings, 11)
   })
 
-  console.log(`\n✅ ScanSafe 2.3.6 Final Hotfix Regression Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.7 Final Hotfix Regression Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {
-  console.error('❌ v2.3.6 suite failed:', err)
+  console.error('❌ v2.3.7 suite failed:', err)
   process.exit(1)
 })

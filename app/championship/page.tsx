@@ -490,6 +490,31 @@ export default function ChampionshipDemoPage() {
     setShoppingSession(res.session)
   }
 
+  const handleBasketQtyDelta = (productId: string, delta: number) => {
+    setShoppingSession((prev) => {
+      const res = updateBasketQuantityWithValidation(prev, productId, delta)
+      if (!res.applied) {
+        if (delta > 0) setBasketMutationError(res.message || 'Adding another unit violates your budget.')
+        return prev
+      }
+      setBasketMutationError(null)
+      setBasketMutationErrorPair(null)
+      return res.session
+    })
+  }
+
+  const handleBasketRemove = (productId: string) => {
+    setBasketMutationError(null)
+    setBasketMutationErrorPair(null)
+    setShoppingSession((prev) => removeBasketItem(prev, productId))
+  }
+
+  const handleBasketClear = () => {
+    setBasketMutationError(null)
+    setBasketMutationErrorPair(null)
+    setShoppingSession((prev) => clearBasket(prev))
+  }
+
   const activeBasketErrorMessage = basketMutationErrorPair
     ? (arabic ? basketMutationErrorPair.ar : basketMutationErrorPair.en)
     : basketMutationError
@@ -2056,12 +2081,7 @@ export default function ChampionshipDemoPage() {
                             <button
                               type="button"
                               aria-label={`Decrease quantity for ${item.name}`}
-                              onClick={() => {
-                                setBasketMutationError(null)
-                                const res = updateBasketQuantityWithValidation(shoppingSessionRef.current, item.productId, -1)
-                                shoppingSessionRef.current = res.session
-                                setShoppingSession(res.session)
-                              }}
+                              onClick={() => handleBasketQtyDelta(item.productId, -1)}
                               className="rounded border border-zinc-700 px-2 py-0.5 font-bold text-zinc-200 cursor-pointer"
                             >
                               −
@@ -2072,28 +2092,14 @@ export default function ChampionshipDemoPage() {
                               aria-label={`Increase quantity for ${item.name}`}
                               disabled={!incCheck.ok}
                               title={incCheck.ok ? 'Add 1 unit' : incCheck.message}
-                              onClick={() => {
-                                const res = updateBasketQuantityWithValidation(shoppingSessionRef.current, item.productId, 1)
-                                if (!res.applied) {
-                                  setBasketMutationError(res.message || 'Adding another unit violates your budget.')
-                                  return
-                                }
-                                setBasketMutationError(null)
-                                shoppingSessionRef.current = res.session
-                                setShoppingSession(res.session)
-                              }}
+                              onClick={() => handleBasketQtyDelta(item.productId, 1)}
                               className="rounded border border-zinc-700 px-2 py-0.5 font-bold text-zinc-200 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                             >
                               +
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
-                                setBasketMutationError(null)
-                                const next = removeBasketItem(shoppingSessionRef.current, item.productId)
-                                shoppingSessionRef.current = next
-                                setShoppingSession(next)
-                              }}
+                              onClick={() => handleBasketRemove(item.productId)}
                               className="rounded border border-red-500/30 text-red-300 px-2 py-0.5 text-[10px] font-bold cursor-pointer"
                             >
                               Remove
@@ -2106,12 +2112,7 @@ export default function ChampionshipDemoPage() {
                       <div className="pt-1 flex justify-end">
                         <button
                           type="button"
-                          onClick={() => {
-                            setBasketMutationError(null)
-                            const next = clearBasket(shoppingSessionRef.current)
-                            shoppingSessionRef.current = next
-                            setShoppingSession(next)
-                          }}
+                          onClick={handleBasketClear}
                           className="text-[11px] font-semibold text-zinc-400 hover:text-red-300 cursor-pointer underline"
                         >
                           Clear Basket

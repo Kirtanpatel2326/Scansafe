@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -468,17 +468,12 @@ export function SmartSwapPanel({
     }
   }
 
-  // Active original product strictly obeys mode separation (ZERO synthetic product in LIVE_PRODUCT!)
-  const activeOriginalProduct: SwapProductInput | null = useMemo(() => {
-    if (mode === 'LIVE_PRODUCT') {
-      const base = liveOriginal || scannedOriginalProduct || null
-      return base ? applyPriceOverride(base) : null
-    }
-    return applyPriceOverride(SYNTHETIC_SWAP_ORIGINAL_BISCUIT)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, liveOriginal, scannedOriginalProduct, priceOverrides, currency])
+  const activeOriginalProduct: SwapProductInput | null =
+    mode === 'LIVE_PRODUCT'
+      ? (liveOriginal || scannedOriginalProduct ? applyPriceOverride(liveOriginal || scannedOriginalProduct!) : null)
+      : applyPriceOverride(SYNTHETIC_SWAP_ORIGINAL_BISCUIT)
 
-  const swapResult = useMemo(() => {
+  const swapResult = (() => {
     if (!activeOriginalProduct) return null
     const rawPass1 = mode === 'LIVE_PRODUCT' ? liveResults : SYNTHETIC_SWAP_PASS1
     const rawPass2 = mode === 'LIVE_PRODUCT' ? [] : SYNTHETIC_SWAP_PASS2
@@ -486,7 +481,7 @@ export function SmartSwapPanel({
       runId:
         mode === 'LIVE_PRODUCT'
           ? `smart-swap-live-${activeOriginalProduct.id}-rev${sessionRevision}`
-          : `smart-swap-${mode.toLowerCase()}-232-rev${sessionRevision}`,
+          : `smart-swap-${mode.toLowerCase()}-237-rev${sessionRevision}`,
       mode,
       originalProduct: activeOriginalProduct,
       pass1Candidates: rawPass1.map(applyPriceOverride),
@@ -502,72 +497,67 @@ export function SmartSwapPanel({
       targetCount: 5,
       enableReplanning: true,
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, activeOriginalProduct, liveResults, liveReplanLog, serverDuplicatesRemoved, serverTotalRaw, allowAdjacentFormats, constraints, currency, maxBudget, priceOverrides, sessionRevision])
+  })()
 
-  const selectedSwap: SmartSwapCandidate | null = useMemo(() => {
+  const selectedSwap: SmartSwapCandidate | null = (() => {
     if (!swapResult) return null
     const all = [...swapResult.recommended, ...swapResult.additionalAlternatives]
     return all.find((x) => x.product.id === selectedSwapId) || swapResult.recommended[0] || null
-  }, [swapResult, selectedSwapId])
+  })()
 
-  const currentSnapshot = useMemo(
-    () => ({
-      userId: mode === 'LIVE_PRODUCT' ? sessionId : 'demo-reviewer',
-      runId: swapResult?.runId || 'no-active-run',
-      goal: `Smart Swap ${mode} rev#${sessionRevision} ${maxBudget !== null ? `<= ${currency} ${maxBudget}` : '(no cap)'}`,
-      productIds: [
-        ...(activeOriginalProduct ? [activeOriginalProduct.id] : []),
-        ...(selectedSwap ? [selectedSwap.product.id] : []),
-      ],
-      evidenceVersions: [
-        'v2.3.2',
-        `rev:${sessionRevision}`,
-        ...(selectedSwap
-          ? [
-              `${selectedSwap.product.id}:${selectedSwap.evaluation.price ?? 'null'}:${selectedSwap.evaluation.currency}:${selectedSwap.priceEvidenceStatus}:qty${swapQty}`,
-            ]
-          : []),
-      ],
-      constraints,
-      budget: maxBudget,
-      budgetOperator: 'lte' as const,
-      budgetScope: 'total_basket' as const,
-      currency,
-      quantities: selectedSwap ? { [selectedSwap.product.id]: swapQty } : undefined,
-      shortlist: selectedSwap ? [selectedSwap.product.id] : [],
-      totalMinor:
-        selectedSwap?.evaluation.price != null ? Math.round(selectedSwap.evaluation.price * 100) * swapQty : null,
-    }),
-    [mode, sessionId, swapResult?.runId, sessionRevision, activeOriginalProduct, selectedSwap, swapQty, constraints, currency, maxBudget]
-  )
+  const currentSnapshot = {
+    userId: mode === 'LIVE_PRODUCT' ? sessionId : 'demo-reviewer',
+    runId: swapResult?.runId || 'no-active-run',
+    goal: `Smart Swap ${mode} rev#${sessionRevision} ${maxBudget !== null ? `<= ${currency} ${maxBudget}` : '(no cap)'}`,
+    productIds: [
+      ...(activeOriginalProduct ? [activeOriginalProduct.id] : []),
+      ...(selectedSwap ? [selectedSwap.product.id] : []),
+    ],
+    evidenceVersions: [
+      'v2.3.7',
+      `rev:${sessionRevision}`,
+      ...(selectedSwap
+        ? [
+            `${selectedSwap.product.id}:${selectedSwap.evaluation.price ?? 'null'}:${selectedSwap.evaluation.currency}:${selectedSwap.priceEvidenceStatus}:qty${swapQty}`,
+          ]
+        : []),
+    ],
+    constraints,
+    budget: maxBudget,
+    budgetOperator: 'lte' as const,
+    budgetScope: 'total_basket' as const,
+    currency,
+    quantities: selectedSwap ? { [selectedSwap.product.id]: swapQty } : undefined,
+    shortlist: selectedSwap ? [selectedSwap.product.id] : [],
+    totalMinor:
+      selectedSwap?.evaluation.price != null ? Math.round(selectedSwap.evaluation.price * 100) * swapQty : null,
+  }
 
-  const approvalActive = useMemo(
-    () => isApprovalValidForSnapshot(activeApproval, currentSnapshot),
-    [activeApproval, currentSnapshot]
-  )
+  const approvalActive = isApprovalValidForSnapshot(activeApproval, currentSnapshot)
 
-  // Live pre-flight check through the EXACT same canonical approval gate!
-  const gatePreview = useMemo(() => {
-    if (!selectedSwap || !activeOriginalProduct) return null
-    return validateFinalApprovalGate({
-      opId: 'preview_only',
-      processedOpIds: [],
-      expectedSessionRevision: sessionRevision,
-      currentSessionRevision: sessionRevision,
-      originalProductId: activeOriginalProduct.id,
-      replacement: selectedSwap.product,
-      replacementPrice: selectedSwap.evaluation.price,
-      replacementCurrency: selectedSwap.product.currency ?? null,
-      priceStatus: selectedSwap.priceEvidenceStatus,
-      quantity: swapQty,
-      activeConstraints: constraints,
-      shoppingCurrency: currency,
-      itemBudgetCap: controlledItemBudgetCap,
-      basketBudget: maxBudget,
-      existingBasketOtherMinor,
-    })
-  }, [selectedSwap, activeOriginalProduct, sessionRevision, swapQty, constraints, currency, controlledItemBudgetCap, maxBudget, existingBasketOtherMinor])
+  // Live pre-flight check through the EXACT same canonical approval gate (incl. category compatibility!)
+  const gatePreview =
+    !selectedSwap || !activeOriginalProduct
+      ? null
+      : validateFinalApprovalGate({
+          opId: 'preview_only',
+          processedOpIds: [],
+          expectedSessionRevision: sessionRevision,
+          currentSessionRevision: sessionRevision,
+          originalProductId: activeOriginalProduct.id,
+          originalProduct: activeOriginalProduct,
+          allowAdjacentFormats,
+          replacement: selectedSwap.product,
+          replacementPrice: selectedSwap.evaluation.price,
+          replacementCurrency: selectedSwap.product.currency ?? null,
+          priceStatus: selectedSwap.priceEvidenceStatus,
+          quantity: swapQty,
+          activeConstraints: constraints,
+          shoppingCurrency: currency,
+          itemBudgetCap: controlledItemBudgetCap,
+          basketBudget: maxBudget,
+          existingBasketOtherMinor,
+        })
 
   const saveInlinePrice = (productId: string) => {
     const num = Number(editingPriceVal.trim())
@@ -578,7 +568,7 @@ export function SmartSwapPanel({
       [productId]: {
         amount: Number(num.toFixed(2)),
         currency: editingPriceCur,
-        source: 'User-confirmed shelf price (Smart Swap 2.3.6)',
+        source: 'User-confirmed shelf price (Smart Swap 2.3.7)',
         observedAt: new Date().toISOString(),
       },
     }))
@@ -677,8 +667,8 @@ export function SmartSwapPanel({
             <h2 className="text-lg font-extrabold flex items-center gap-2 text-white">
               <Sparkles className="w-5 h-5 text-emerald-400" />
               {arabic
-                ? 'Guardian Smart Swap 2.3.6 — البديل الذكي وإنقاذ Guardian'
-                : 'Guardian Smart Swap 2.3.6 — Unified Session & Guardian Rescue'}
+                ? 'Guardian Smart Swap 2.3.7 — البديل الذكي وإنقاذ Guardian'
+                : 'Guardian Smart Swap 2.3.7 — Unified Session & Guardian Rescue'}
             </h2>
             <p className="text-xs text-zinc-400 max-w-2xl">
               {arabic

@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.6 — Dubai Championship Mandatory Acceptance Suite (Cases A–Q + Extensions)
+ * ScanSafe Guardian AI 2.3.7 — Dubai Championship Mandatory Acceptance Suite (Cases A–Q + Extensions)
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -70,24 +70,24 @@ const makeLiveProd = (over: Partial<SwapProductInput>): SwapProductInput => ({
 async function main() {
   const root = path.resolve(__dirname, '..')
 
-  // Version 2.3.6 consistency
-  ok('Version 2.3.6 consistent across all manifests & Android/iOS build numbers', () => {
-    assert.equal(APP_VERSION, '2.3.6')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.6')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).version, '2.3.6')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.6')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8')).version, '2.3.6')
+  // Version 2.3.7 consistency
+  ok('Version 2.3.7 consistent across all manifests & Android/iOS build numbers', () => {
+    assert.equal(APP_VERSION, '2.3.7')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.7')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).version, '2.3.7')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.7')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8')).version, '2.3.7')
     const aj = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(aj.expo.version, '2.3.6')
-    assert.equal(aj.expo.android.versionCode, 236)
-    assert.equal(aj.expo.ios.buildNumber, '236')
+    assert.equal(aj.expo.version, '2.3.7')
+    assert.equal(aj.expo.android.versionCode, 237)
+    assert.equal(aj.expo.ios.buildNumber, '237')
   })
 
-  await okAsync('/api/version returns 2.3.6 ok', async () => {
+  await okAsync('/api/version returns 2.3.7 ok', async () => {
     const res = await getVersion()
     assert.equal(res.status, 200)
     const body = await res.json()
-    assert.equal(body.version, '2.3.6')
+    assert.equal(body.version, '2.3.7')
     assert.equal(body.status, 'ok')
   })
 
@@ -281,7 +281,7 @@ async function main() {
       runId: 'run1',
       goal: 'Swap biscuit',
       productIds: ['rep_i'],
-      evidenceVersions: ['v2.3.6'],
+      evidenceVersions: ['v2.3.7'],
       constraints: ['egg'],
       budget: 25,
       budgetOperator: 'lte' as const,
@@ -396,10 +396,10 @@ async function main() {
     assert.equal(res.recommended[0].savingsAmount, 2)
   })
 
-  console.log(`\n✅ ScanSafe 2.3.6 Mandatory Acceptance Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.7 Mandatory Acceptance Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {
-  console.error('❌ v2.3.6 suite failed:', err)
+  console.error('❌ v2.3.7 suite failed:', err)
   process.exit(1)
 })

@@ -1,22 +1,29 @@
 /**
- * ScanSafe Guardian AI 2.3.4 — Canonical Final Approval & Mutation Safety Gate
+ * ScanSafe Guardian AI 2.3.7 — Canonical Final Approval & Mutation Safety Gate
  *
  * Single deterministic validator shared across guest sessions, Smart Swap UI,
  * connected basket operations (add, replace, quantity, undo), and persisted state.
  *
- * NEVER relies solely on prior recommendation state or disabled buttons.
- * Always re-evaluates restrictions, evidence completeness, price freshness,
- * currency compatibility, quantity × unit price, item cap, remaining basket
- * budget, session revision, approval expiry, and opId idempotency.
+ * Independently enforces:
+ * - Allergen conflicts (17-language canonical KB + underscore/diacritic folding)
+ * - Precautionary warnings, conflicting free-from claims, unsupported scripts
+ * - Category compatibility (rejects INCOMPATIBLE & unauthorized adjacent formats)
+ * - Label completeness & placeholder allergen statements
+ * - Price provenance, freshness, currency compatibility, item & basket budget
+ * - Session revision, approval expiry, and opId idempotency
  */
 
 import { evaluateDeterministicSafety, toMinorCurrencyUnits } from './orchestrator/verifier'
+import { evaluateCategoryRelevance } from './category-taxonomy'
+import { isPlaceholderAllergenStatement } from './multilingual-allergens'
 import type { Constraint, Currency, ProductEvidence } from './orchestrator/types'
 import type { PriceEvidenceStatus } from './price-evidence'
 
 export type ApprovalRejectionCode =
   | 'ALLERGEN_CONFLICT'
   | 'PRECAUTIONARY_ALLERGEN_REVIEW'
+  | 'INCOMPATIBLE_CATEGORY'
+  | 'UNSUPPORTED_LANGUAGE'
   | 'OVER_ITEM_BUDGET'
   | 'OVER_BASKET_BUDGET'
   | 'PRICE_MISSING'
@@ -34,6 +41,8 @@ export interface ApprovalGateInput {
   expectedSessionRevision?: number
   currentSessionRevision: number
   originalProductId: string
+  originalProduct?: ProductEvidence
+  allowAdjacentFormats?: boolean
   replacement: ProductEvidence & {
     priceEvidenceStatus?: PriceEvidenceStatus
   }
@@ -130,9 +139,45 @@ export function validateFinalApprovalGate(input: ApprovalGateInput): ApprovalGat
   } else if (safetyEval.allergenStatus === 'CONFLICTING') {
     codes.add('INSUFFICIENT_LABEL_EVIDENCE')
     messages.push('Blocked (INSUFFICIENT_LABEL_EVIDENCE): Unverified or contradictory free-from claim requires review.')
-  } else if (!input.replacement.labelComplete || !input.replacement.ingredients.trim() || !input.replacement.allergenStatement.trim()) {
+  } else if (safetyEval.allergenStatus === 'UNKNOWN') {
+    if (safetyEval.reasons.some((r) => r.includes('UNSUPPORTED_LANGUAGE'))) {
+      codes.add('UNSUPPORTED_LANGUAGE')
+      messages.push('Blocked (UNSUPPORTED_LANGUAGE): Ingredient script is outside verified 17-language coverage.')
+    } else {
+      codes.add('INSUFFICIENT_LABEL_EVIDENCE')
+      messages.push('Blocked (INSUFFICIENT_LABEL_EVIDENCE): Ingredient or allergen evidence is incomplete or ambiguous.')
+    }
+  } else if (
+    !input.replacement.labelComplete ||
+    !input.replacement.ingredients.trim() ||
+    !input.replacement.allergenStatement.trim() ||
+    isPlaceholderAllergenStatement(input.replacement.allergenStatement)
+  ) {
     codes.add('INSUFFICIENT_LABEL_EVIDENCE')
-    messages.push('Blocked (INSUFFICIENT_LABEL_EVIDENCE): Ingredient or allergen declaration is incomplete.')
+    messages.push('Blocked (INSUFFICIENT_LABEL_EVIDENCE): Missing or placeholder allergen declaration is insufficient for approval.')
+  }
+
+  // 5b. Independent category compatibility check (when original product evidence is supplied)
+  if (input.originalProduct) {
+    const rel = evaluateCategoryRelevance(
+      {
+        name: input.originalProduct.name,
+        brand: input.originalProduct.brand,
+        ingredients: input.originalProduct.ingredients,
+        categoriesDeclared: input.originalProduct.categoriesDeclared,
+      },
+      {
+        name: input.replacement.name,
+        brand: input.replacement.brand,
+        ingredients: input.replacement.ingredients,
+        categoriesDeclared: input.replacement.categoriesDeclared,
+      },
+      Boolean(input.allowAdjacentFormats)
+    )
+    if (!rel.allowed) {
+      codes.add('INCOMPATIBLE_CATEGORY')
+      messages.push(`Blocked (INCOMPATIBLE_CATEGORY): ${rel.explanation}`)
+    }
   }
 
   // 6. Price evidence, currency, and freshness checks

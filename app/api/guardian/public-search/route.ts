@@ -658,18 +658,17 @@ export async function GET(request: Request) {
       }
     }
 
-    const needsVerification = annotated.filter((p) =>
-      p.eligibilityBucket === 'NEEDS_PRICE' ||
-      p.eligibilityBucket === 'CURRENCY_MISMATCH' ||
-      p.eligibilityBucket === 'NEEDS_LABEL_VERIFICATION' ||
-      p.categoryRelevance?.tier === 'CATEGORY_UNVERIFIED'
-    ).length
-
-    const excludedCandidates = annotated.filter((p) =>
-      p.eligibilityBucket === 'ALLERGEN_CONFLICT' ||
-      p.eligibilityBucket === 'OVER_BUDGET' ||
-      p.categoryRelevance?.tier === 'INCOMPATIBLE'
-    ).length
+    let needsVerification = 0
+    let excludedCandidates = 0
+    for (const p of annotated) {
+      const bucket = p.eligibilityBucket
+      const tier = p.categoryRelevance?.tier || 'CATEGORY_UNVERIFIED'
+      const isExcluded = bucket === 'ALLERGEN_CONFLICT' || bucket === 'OVER_BUDGET' || tier === 'INCOMPATIBLE'
+      const isEligible = bucket === 'ELIGIBLE' && (tier === 'TIER_1_DIRECT' || tier === 'TIER_2_RELATED' || (allowAdjacent && tier === 'TIER_3_ADJACENT'))
+      if (isExcluded) excludedCandidates++
+      else if (!isEligible) needsVerification++
+    }
+    const omittedCount = Math.max(0, finalDedup.unique.length - annotated.length)
 
     rescueReason =
       eligibleCandidates >= targetCount
@@ -681,6 +680,7 @@ export async function GET(request: Request) {
       rawRecordsRetrieved: rawCombined.length,
       uniqueProducts: annotated.length,
       duplicatesRemoved: finalDedup.dupes,
+      omittedDueToLimit: omittedCount,
       sourcesConsulted: [...new Set(sourcesConsulted)],
       passesExecuted: [...new Set(rescuePassesExecuted)].sort((a, b) => a - b),
       relevantCandidates,

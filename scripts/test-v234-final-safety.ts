@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.6 — Final Safety Hotfix Regression Suite
+ * ScanSafe Guardian AI 2.3.7 — Final Safety Hotfix Regression Suite
  *
  * Covers ALL 15 mandatory Undo safety test cases + legacy v2.3.3 migration +
  * version consistency across root, lockfiles, mobile, Expo, Android, and iOS.
@@ -106,29 +106,29 @@ function buildExactAuditScenario(): UnifiedShoppingSession {
 
 async function main() {
   const root = path.resolve(__dirname, '..')
-  console.log('Running ScanSafe Guardian AI 2.3.6 Final Safety Hotfix Regression Suite...\n')
+  console.log('Running ScanSafe Guardian AI 2.3.7 Final Safety Hotfix Regression Suite...\n')
 
-  ok('Version 2.3.6 consistent across root, lockfiles, mobile, Expo, Android, and iOS', () => {
-    assert.equal(APP_VERSION, '2.3.6')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.6')
+  ok('Version 2.3.7 consistent across root, lockfiles, mobile, Expo, Android, and iOS', () => {
+    assert.equal(APP_VERSION, '2.3.7')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.7')
     const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'))
-    assert.equal(lock.version, '2.3.6')
-    assert.equal(lock.packages[''].version, '2.3.6')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.6')
+    assert.equal(lock.version, '2.3.7')
+    assert.equal(lock.packages[''].version, '2.3.7')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.7')
     const mlock = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8'))
-    assert.equal(mlock.version, '2.3.6')
-    assert.equal(mlock.packages[''].version, '2.3.6')
+    assert.equal(mlock.version, '2.3.7')
+    assert.equal(mlock.packages[''].version, '2.3.7')
     const aj = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(aj.expo.version, '2.3.6')
-    assert.equal(aj.expo.android.versionCode, 236)
-    assert.equal(aj.expo.ios.buildNumber, '236')
+    assert.equal(aj.expo.version, '2.3.7')
+    assert.equal(aj.expo.android.versionCode, 237)
+    assert.equal(aj.expo.ios.buildNumber, '237')
   })
 
-  await okAsync('/api/version returns 2.3.6 ok', async () => {
+  await okAsync('/api/version returns 2.3.7 ok', async () => {
     const res = await getVersion()
     assert.equal(res.status, 200)
     const body = await res.json()
-    assert.equal(body.version, '2.3.6')
+    assert.equal(body.version, '2.3.7')
     assert.equal(body.status, 'ok')
   })
 
@@ -290,7 +290,7 @@ async function main() {
     const raw = JSON.parse(JSON.stringify(sess)) as Record<string, unknown>
     const restored = migrateLegacySession(raw)
     assert.ok(restored)
-    assert.equal(restored!.version, '2.3.6')
+    assert.equal(restored!.version, '2.3.7')
     const res = undoLastReplacementWithValidation(restored!)
     assert.equal(res.applied, false)
     assert.ok(res.rejectionCodes.includes('ALLERGEN_CONFLICT'))
@@ -329,8 +329,8 @@ async function main() {
     sess = applyApprovedSwapToBasket(sess, {
       opId: 'other_add',
       approvalId: 'APV-O',
-      original: makeProd({ id: 'orig_other', price: 10 }),
-      replacement: makeProd({ id: 'other_item', name: 'Crackers', price: 8 }),
+      original: makeProd({ id: 'orig_other', name: 'Original Crackers', price: 10 }),
+      replacement: makeProd({ id: 'other_item', name: 'Oat Crackers', price: 8 }),
       replacementPrice: 8,
       replacementCurrency: 'AED',
       priceStatus: 'USER_CONFIRMED',
@@ -340,7 +340,7 @@ async function main() {
     sess = applyApprovedSwapToBasket(sess, {
       opId: 'sw_a',
       approvalId: 'APV-A',
-      original: makeProd({ id: 'orig_m', price: 18 }),
+      original: makeProd({ id: 'orig_m', name: 'Original Biscuit', price: 18 }),
       replacement: makeProd({ id: 'milk_15', name: 'Milk Biscuit', price: 15 }),
       replacementPrice: 15,
       replacementCurrency: 'AED',
@@ -351,8 +351,8 @@ async function main() {
     sess = applyApprovedSwapToBasket(sess, {
       opId: 'sw_b',
       approvalId: 'APV-B',
-      original: makeProd({ id: 'milk_15', price: 15 }),
-      replacement: makeProd({ id: 'safe_10', name: 'Safe Oat', price: 10 }),
+      original: makeProd({ id: 'milk_15', name: 'Milk Biscuit', price: 15 }),
+      replacement: makeProd({ id: 'safe_10', name: 'Safe Oat Biscuit', price: 10 }),
       replacementPrice: 10,
       replacementCurrency: 'AED',
       priceStatus: 'USER_CONFIRMED',
@@ -428,7 +428,7 @@ async function main() {
   })
 
   // Bonus: Expired price observation (>12 months) blocked on Undo + v2.3.3 migration
-  ok('16. Expired price snapshot (>12 months) is BLOCKED on Undo and v2.3.3 migrates cleanly to v2.3.6', () => {
+  ok('16. Expired price snapshot (>12 months) is BLOCKED on Undo and v2.3.3 migrates cleanly to v2.3.7', () => {
     const sess = buildExactAuditScenario()
     const expiredSess: UnifiedShoppingSession = {
       ...sess,
@@ -458,14 +458,14 @@ async function main() {
       }],
     })
     assert.ok(migrated)
-    assert.equal(migrated!.version, '2.3.6')
+    assert.equal(migrated!.version, '2.3.7')
     assert.ok((migrated!.basket[0].flaggedForReviewReasons?.length ?? 0) >= 2, 'Should flag both allergen conflict and currency mismatch!')
   })
 
-  console.log(`\n✅ ScanSafe 2.3.6 Final Safety Hotfix Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.7 Final Safety Hotfix Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {
-  console.error('❌ v2.3.6 suite failed:', err)
+  console.error('❌ v2.3.7 suite failed:', err)
   process.exit(1)
 })
