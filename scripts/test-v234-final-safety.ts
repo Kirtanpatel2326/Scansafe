@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.8 — Final Safety Hotfix Regression Suite
+ * ScanSafe Guardian AI 2.3.9 — Final Safety Hotfix Regression Suite
  *
  * Covers ALL 15 mandatory Undo safety test cases + legacy v2.3.3 migration +
  * version consistency across root, lockfiles, mobile, Expo, Android, and iOS.
@@ -106,29 +106,29 @@ function buildExactAuditScenario(): UnifiedShoppingSession {
 
 async function main() {
   const root = path.resolve(__dirname, '..')
-  console.log('Running ScanSafe Guardian AI 2.3.8 Final Safety Hotfix Regression Suite...\n')
+  console.log('Running ScanSafe Guardian AI 2.3.9 Final Safety Hotfix Regression Suite...\n')
 
-  ok('Version 2.3.8 consistent across root, lockfiles, mobile, Expo, Android, and iOS', () => {
-    assert.equal(APP_VERSION, '2.3.8')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.8')
+  ok('Version 2.3.9 consistent across root, lockfiles, mobile, Expo, Android, and iOS', () => {
+    assert.equal(APP_VERSION, '2.3.9')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.9')
     const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'))
-    assert.equal(lock.version, '2.3.8')
-    assert.equal(lock.packages[''].version, '2.3.8')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.8')
+    assert.equal(lock.version, '2.3.9')
+    assert.equal(lock.packages[''].version, '2.3.9')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.9')
     const mlock = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8'))
-    assert.equal(mlock.version, '2.3.8')
-    assert.equal(mlock.packages[''].version, '2.3.8')
+    assert.equal(mlock.version, '2.3.9')
+    assert.equal(mlock.packages[''].version, '2.3.9')
     const aj = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(aj.expo.version, '2.3.8')
-    assert.equal(aj.expo.android.versionCode, 238)
-    assert.equal(aj.expo.ios.buildNumber, '238')
+    assert.equal(aj.expo.version, '2.3.9')
+    assert.equal(aj.expo.android.versionCode, 239)
+    assert.equal(aj.expo.ios.buildNumber, '239')
   })
 
-  await okAsync('/api/version returns 2.3.8 ok', async () => {
+  await okAsync('/api/version returns 2.3.9 ok', async () => {
     const res = await getVersion()
     assert.equal(res.status, 200)
     const body = await res.json()
-    assert.equal(body.version, '2.3.8')
+    assert.equal(body.version, '2.3.9')
     assert.equal(body.status, 'ok')
   })
 
@@ -290,7 +290,7 @@ async function main() {
     const raw = JSON.parse(JSON.stringify(sess)) as Record<string, unknown>
     const restored = migrateLegacySession(raw)
     assert.ok(restored)
-    assert.equal(restored!.version, '2.3.8')
+    assert.equal(restored!.version, '2.3.9')
     const res = undoLastReplacementWithValidation(restored!)
     assert.equal(res.applied, false)
     assert.ok(res.rejectionCodes.includes('ALLERGEN_CONFLICT'))
@@ -458,11 +458,11 @@ async function main() {
       }],
     })
     assert.ok(migrated)
-    assert.equal(migrated!.version, '2.3.8')
+    assert.equal(migrated!.version, '2.3.9')
     assert.ok((migrated!.basket[0].flaggedForReviewReasons?.length ?? 0) >= 2, 'Should flag both allergen conflict and currency mismatch!')
   })
 
-  console.log(`\n✅ ScanSafe 2.3.8 Final Safety Hotfix Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.9 Final Safety Hotfix Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {

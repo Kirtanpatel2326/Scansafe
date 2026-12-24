@@ -73,7 +73,7 @@ export interface ReplacementRecord {
 }
 
 export interface UnifiedShoppingSession {
-  version: '2.3.8'
+  version: '2.3.9'
   sessionId: string
   revision: number
   mode: ShoppingSessionMode
@@ -97,7 +97,8 @@ export interface UnifiedShoppingSession {
   updatedAt: string
 }
 
-export const SESSION_STORAGE_KEY = 'scansafe_shopping_session_v238'
+export const SESSION_STORAGE_KEY = 'scansafe_shopping_session_v239'
+export const LEGACY_SESSION_KEY_238 = 'scansafe_shopping_session_v238'
 export const LEGACY_SESSION_KEY_237 = 'scansafe_shopping_session_v237'
 export const LEGACY_SESSION_KEY_236 = 'scansafe_shopping_session_v236'
 export const LEGACY_SESSION_KEY_235 = 'scansafe_shopping_session_v235'
@@ -131,7 +132,7 @@ export function createInitialShoppingSession(
   constraints: Constraint[] = []
 ): UnifiedShoppingSession {
   return {
-    version: '2.3.8',
+    version: '2.3.9',
     sessionId: createOperationId('sess'),
     revision: 1,
     mode,
@@ -185,8 +186,11 @@ export function revalidateBasketAgainstConstraints(
       reasons.push('Precautionary cross-contact warning matches updated restriction(s).')
     } else if (ev.allergenStatus === 'CONFLICTING') {
       reasons.push('Unverified free-from claim under updated restriction(s).')
-    } else if (!item.labelComplete || !item.ingredients.trim() || !item.allergenStatement.trim()) {
-      reasons.push('Incomplete label evidence — inspect physical package.')
+    } else if (ev.allergenStatus === 'UNKNOWN' || !ev.labelComplete || !item.labelComplete || !item.ingredients.trim() || !item.allergenStatement.trim()) {
+      reasons.push(
+        ev.reasons.find((r) => r.includes('UNSUPPORTED_LANGUAGE') || r.includes('INCOMPLETE_LABEL') || r.includes('UNKNOWN')) ||
+          'Incomplete label or unsupported language evidence — inspect physical package.'
+      )
     }
     if (item.unitPrice === null || !Number.isFinite(item.unitPrice) || item.unitPrice < 0) {
       reasons.push('Price missing or invalid — confirm local shelf price.')
@@ -1173,7 +1177,7 @@ export function computeBasketTotals(session: UnifiedShoppingSession): BasketTota
 
 export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShoppingSession | null {
   try {
-    if ((raw.version === '2.3.8' || raw.version === '2.3.7' || raw.version === '2.3.6' || raw.version === '2.3.5' || raw.version === '2.3.4' || raw.version === '2.3.3' || raw.version === '2.3.2' || raw.version === '2.3.1') && Array.isArray(raw.basket)) {
+    if ((raw.version === '2.3.9' || raw.version === '2.3.8' || raw.version === '2.3.7' || raw.version === '2.3.6' || raw.version === '2.3.5' || raw.version === '2.3.4' || raw.version === '2.3.3' || raw.version === '2.3.2' || raw.version === '2.3.1') && Array.isArray(raw.basket)) {
       const currency = (raw.currency as Currency) || 'AED'
       const constraints = Array.isArray(raw.constraints) ? (raw.constraints as Constraint[]) : []
       const maxBudget = typeof raw.maxBudget === 'number' && Number.isFinite(raw.maxBudget) ? raw.maxBudget : null
@@ -1215,7 +1219,7 @@ export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShopp
         addedAt: String(b.addedAt || new Date().toISOString()),
       }))
       return {
-        version: '2.3.8',
+        version: '2.3.9',
         sessionId: String(raw.sessionId || createOperationId('sess')),
         revision: (typeof raw.revision === 'number' ? raw.revision : 1),
         mode: (raw.mode as ShoppingSessionMode) || 'LIVE_MODE',
@@ -1249,9 +1253,11 @@ export function loadStoredSession(userId?: string | null): UnifiedShoppingSessio
     const clean = typeof userId === 'string' ? userId.trim().replace(/[^a-zA-Z0-9_-]/g, '') : ''
     const raw = userId
       ? window.localStorage.getItem(scopedKey) ||
+        (clean ? window.localStorage.getItem(`${LEGACY_SESSION_KEY_238}_user_${clean}`) : null) ||
         (clean ? window.localStorage.getItem(`${LEGACY_SESSION_KEY_237}_user_${clean}`) : null)
       : window.localStorage.getItem(scopedKey) ||
         window.localStorage.getItem(SESSION_STORAGE_KEY) ||
+        window.localStorage.getItem(LEGACY_SESSION_KEY_238) ||
         window.localStorage.getItem(LEGACY_SESSION_KEY_237) ||
         window.localStorage.getItem(LEGACY_SESSION_KEY_236) ||
         window.localStorage.getItem(LEGACY_SESSION_KEY_235) ||

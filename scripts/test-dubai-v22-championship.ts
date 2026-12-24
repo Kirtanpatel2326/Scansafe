@@ -121,7 +121,7 @@ function makeDubaiFixtures(): ProductEvidence[] {
 
 async function main() {
   // 0. Version check
-  check('Version is 2.3.8', () => assert.equal(APP_VERSION, '2.3.8'))
+  check('Version is 2.3.9', () => assert.equal(APP_VERSION, '2.3.9'))
 
   // 1. MANDATORY DUBAI REGRESSION TEST — Verifier + Orchestrator + Legacy runGuardian
   const expectedCases: Array<{

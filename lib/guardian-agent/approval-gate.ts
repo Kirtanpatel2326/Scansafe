@@ -19,6 +19,7 @@ import {
   isPlaceholderAllergenStatement,
   isPlaceholderIngredientsText,
   isTruncatedIngredientsText,
+  isTruncatedStatementText,
 } from './multilingual-allergens'
 import type { Constraint, Currency, ProductEvidence } from './orchestrator/types'
 import type { PriceEvidenceStatus } from './price-evidence'
@@ -159,7 +160,8 @@ export function validateFinalApprovalGate(input: ApprovalGateInput): ApprovalGat
     !input.replacement.allergenStatement.trim() ||
     isPlaceholderIngredientsText(input.replacement.ingredients) ||
     isTruncatedIngredientsText(input.replacement.ingredients) ||
-    isPlaceholderAllergenStatement(input.replacement.allergenStatement)
+    isPlaceholderAllergenStatement(input.replacement.allergenStatement) ||
+    isTruncatedStatementText(input.replacement.allergenStatement)
   ) {
     codes.add('INSUFFICIENT_LABEL_EVIDENCE')
     messages.push(

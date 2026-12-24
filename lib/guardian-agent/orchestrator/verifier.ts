@@ -11,12 +11,14 @@ import {
   COMPILED_ALLERGEN_MATCHERS,
   MULTILINGUAL_ALLERGEN_ALIASES,
   MULTILINGUAL_PRECAUTIONARY_REGEX,
+  analyzeMultilingualProductEvidence,
   detectUnsupportedIngredientLanguage,
   foldDiacritics,
   getPrecompiledFreeFromRegex,
   isPlaceholderAllergenStatement,
   isPlaceholderIngredientsText,
   isTruncatedIngredientsText,
+  isTruncatedStatementText,
   matchCompiledAllergenOnSurface,
   matchGermanCompoundOnSurface,
   prepareNormalizedSurface,
@@ -98,32 +100,81 @@ export function evaluateDeterministicSafety(
 ): EvaluatedProduct {
   const rawIngredients = product.ingredients || ''
   const rawAllergenStmt = product.allergenStatement || ''
+  const rawTranslated = product.translatedIngredients || ''
+  const rawPrecautionary = product.precautionaryStatement || ''
+  const rawOcrText = product.ocrText || ''
+  const rawMfgInfo = product.manufacturerAllergenInfo || ''
+  const rawUserEvidence = product.userConfirmedEvidence || ''
+  const rawExtraEvidence = product.additionalSafetyEvidence || ''
+
+  // Single canonical separate-field multilingual analysis across ALL evidence fields
+  const fieldAnalysis = analyzeMultilingualProductEvidence({
+    ingredients: rawIngredients,
+    translatedIngredients: rawTranslated,
+    allergenStatement: rawAllergenStmt,
+    precautionaryStatement: rawPrecautionary,
+    ocrText: rawOcrText,
+    manufacturerAllergenInfo: rawMfgInfo,
+    userConfirmedEvidence: rawUserEvidence,
+    additionalSafetyEvidence: rawExtraEvidence,
+    evidenceSource: product.evidenceSource,
+    constraints,
+    labelComplete: product.labelComplete,
+  })
 
   // Single-pass surface preparation per segment (eliminates repeated normalization & RegExp compilation)
   const precautionaryRegex = MULTILINGUAL_PRECAUTIONARY_REGEX
-  const ingSegments = rawIngredients.split(/[.;\n]/)
-  const stmtSegments = rawAllergenStmt.split(/[.;\n]/)
+  const ingSegments = [rawIngredients, rawTranslated, rawOcrText, rawMfgInfo, rawUserEvidence, rawExtraEvidence]
+    .filter(Boolean)
+    .join('\n')
+    .split(/[.;\n]/)
+  const stmtSegments = [rawAllergenStmt, rawPrecautionary]
+    .filter(Boolean)
+    .join('\n')
+    .split(/[.;\n]/)
 
   const directIngredientsSurface = prepareNormalizedSurface(
     ingSegments.filter((seg) => !precautionaryRegex.test(seg)).join('. ')
   )
   const directStmtSurface = prepareNormalizedSurface(
-    stmtSegments.filter((seg) => !precautionaryRegex.test(seg)).join('. ')
+    rawAllergenStmt
+      .split(/[.;\n]/)
+      .filter((seg) => !precautionaryRegex.test(seg))
+      .join('. ')
   )
-  const fullIngredientsSurface = prepareNormalizedSurface(rawIngredients)
-  const combinedFolded = `${fullIngredientsSurface.folded} ${prepareNormalizedSurface(rawAllergenStmt).folded}`
+  const fullIngredientsSurface = prepareNormalizedSurface(
+    [rawIngredients, rawTranslated, rawOcrText, rawMfgInfo, rawUserEvidence, rawExtraEvidence].filter(Boolean).join(' ')
+  )
+  const combinedFolded = `${fullIngredientsSurface.folded} ${prepareNormalizedSurface([rawAllergenStmt, rawPrecautionary].filter(Boolean).join(' ')).folded}`
 
-  const langCheck = detectUnsupportedIngredientLanguage(rawIngredients)
+  const langCheck = detectUnsupportedIngredientLanguage(
+    [rawIngredients, rawTranslated, rawAllergenStmt, rawPrecautionary, rawOcrText, rawMfgInfo, rawUserEvidence, rawExtraEvidence]
+      .filter(Boolean)
+      .join(' ')
+  )
+  const unsupportedFields = fieldAnalysis.fields.filter((f) => f.languageCoverage === 'PARTIAL_COVERAGE')
+  const hasUnsupportedFieldNeedingReview = unsupportedFields.length > 0 || langCheck.unsupported
+
   const missingOrPlaceholderIngredients = isPlaceholderIngredientsText(rawIngredients)
   const truncatedIngredients =
     !missingOrPlaceholderIngredients &&
     (isTruncatedIngredientsText(rawIngredients) ||
       fullIngredientsSurface.truncatedByLengthLimit ||
       directIngredientsSurface.truncatedByLengthLimit)
+  const truncatedAllergenStmt = Boolean(rawAllergenStmt.trim()) && isTruncatedStatementText(rawAllergenStmt)
+  const truncatedPrecautionaryStmt = Boolean(rawPrecautionary.trim()) && isTruncatedStatementText(rawPrecautionary)
   const missingOrPlaceholderAllergenStmt = isPlaceholderAllergenStatement(rawAllergenStmt)
 
-  // 1. Direct active allergen hits across canonical 17-language precompiled matchers + German compounds
+  // 1. Direct active allergen hits across ALL evidence fields (explicit allergen statement, ingredients, translations, OCR, extra info)
   const allergenHits: string[] = []
+  for (const field of fieldAnalysis.fields) {
+    if (field.fieldName === 'precautionaryStatement') continue
+    field.matchedAllergens.forEach((c, idx) => {
+      if (!constraints.includes(c)) return
+      const phrase = field.matchedOriginalPhrases[idx] || c
+      allergenHits.push(`${c}: ${phrase} (${field.fieldName})`)
+    })
+  }
   for (const constraint of constraints) {
     const ingHits = screenConstraintOnSurface(directIngredientsSurface, constraint, false)
     const stmtHits = screenConstraintOnSurface(directStmtSurface, constraint, false)
@@ -136,33 +187,46 @@ export function evaluateDeterministicSafety(
   const hasUnspecifiedLecithin =
     constraints.includes('soy') &&
     !hasExplicitSoyHit &&
-    /(?<!\b(?:soy|soya|soybean|sunflower|rapeseed|canola|egg|tournesol|soja|sonnenblumen)\s)\blecithin\b/i.test(
+    /(?<!\b(?:soy|soya|soybean|sunflower|rapeseed|canola|egg|tournesol|soja|sonnenblumen)\s)\blecithin\b|\be\s*-?\s*322\b(?!\s*\(?\s*(?:sunflower|tournesol|sonnenblumen))/i.test(
       directIngredientsSurface.normalized
     ) &&
     !/sunflower\s+lecithin|rapeseed\s+lecithin|canola\s+lecithin|l[eé]cithine\s+de\s+tournesol|sonnenblumenlecithin/i.test(
       directIngredientsSurface.normalized
     )
 
-  // 2. Precautionary cross-contact screening (English, German, French, Arabic, etc.)
+  // 2. Precautionary cross-contact screening across ALL fields (English, German, French, Arabic, Russian, Chinese, Japanese, Korean, etc.)
   const precautionarySegments = [...ingSegments, ...stmtSegments].filter((segment) =>
     precautionaryRegex.test(segment)
   )
   let precautionaryNotice = false
   let precautionarySpecific = false
-  for (const seg of precautionarySegments) {
-    const segSurface = prepareNormalizedSurface(seg)
-    const mentionedTypes = ALL_CONSTRAINT_KEYS.filter(
-      (c) => screenConstraintOnSurface(segSurface, c, true).length > 0
-    )
-    if (mentionedTypes.length === 0) {
-      // Unspecified cross-contact ("made in facility with allergens") -> conservative NEEDS_REVIEW
-      precautionaryNotice = true
-      continue
-    }
-    if (mentionedTypes.some((t) => constraints.includes(t))) {
-      precautionaryNotice = true
-      precautionarySpecific = true
-      break
+  if (fieldAnalysis.mayContainMatchedAllergens.some((c) => constraints.includes(c))) {
+    precautionaryNotice = true
+    precautionarySpecific = true
+  }
+  if (!precautionarySpecific) {
+    for (const seg of precautionarySegments) {
+      // Truncated bare precautionary fragments ("May contain...") with zero specific allergens
+      // must fail closed as REQUIRES_LABEL_REVIEW rather than masquerading as MAY_CONTAIN.
+      if (isTruncatedStatementText(seg)) {
+        const segSurfaceCheck = prepareNormalizedSurface(seg)
+        const anyDirect = ALL_CONSTRAINT_KEYS.some((c) => screenConstraintOnSurface(segSurfaceCheck, c, true).length > 0)
+        if (!anyDirect) continue
+      }
+      const segSurface = prepareNormalizedSurface(seg)
+      const mentionedTypes = ALL_CONSTRAINT_KEYS.filter(
+        (c) => screenConstraintOnSurface(segSurface, c, true).length > 0
+      )
+      if (mentionedTypes.length === 0) {
+        // Unspecified non-truncated cross-contact ("made in facility with allergens") -> conservative NEEDS_REVIEW
+        precautionaryNotice = true
+        continue
+      }
+      if (mentionedTypes.some((t) => constraints.includes(t))) {
+        precautionaryNotice = true
+        precautionarySpecific = true
+        break
+      }
     }
   }
 
@@ -257,18 +321,22 @@ export function evaluateDeterministicSafety(
     !product.labelComplete ||
     missingOrPlaceholderIngredients ||
     truncatedIngredients ||
+    truncatedAllergenStmt ||
+    truncatedPrecautionaryStmt ||
     missingOrPlaceholderAllergenStmt
 
-  // 5. Determine Allergen Classification Status (FAIL-CLOSED on incomplete/placeholder/unsupported)
+  const translationConflict = fieldAnalysis.translationMismatchReasons.length > 0
+
+  // 5. Determine Allergen Classification Status (FAIL-CLOSED precedence: CONTAINS -> MAY_CONTAIN -> UNSUPPORTED_LANGUAGE/UNKNOWN -> CONFLICTING)
   let allergenStatus: AllergenStatus = 'NO_RESTRICTED_TOKENS_DETECTED'
   if (allergenHits.length > 0) {
     allergenStatus = 'CONTAINS'
-  } else if (conflictingClaims) {
-    allergenStatus = 'CONFLICTING'
   } else if (precautionaryNotice) {
     allergenStatus = 'MAY_CONTAIN'
-  } else if (labelInsufficient || hasUnspecifiedLecithin || langCheck.unsupported) {
+  } else if (hasUnsupportedFieldNeedingReview || labelInsufficient || hasUnspecifiedLecithin) {
     allergenStatus = 'UNKNOWN'
+  } else if (conflictingClaims || translationConflict) {
+    allergenStatus = 'CONFLICTING'
   }
 
   const uniqueHits = [...new Set(allergenHits)]
@@ -278,8 +346,11 @@ export function evaluateDeterministicSafety(
   if (precautionaryNotice) {
     reasons.push('Excluded (MAY CONTAIN): Precautionary cross-contact warning detected for restricted dietary criteria.')
   }
-  if (conflictingClaims) {
-    if (unverifiedClaims.length > 0 && uniqueHits.length === 0) {
+  if (conflictingClaims || translationConflict) {
+    const extraMismatch = fieldAnalysis.translationMismatchReasons
+    if (extraMismatch.length > 0) {
+      reasons.push(`Needs Review (CONFLICTING): ${extraMismatch.join('; ')}`)
+    } else if (unverifiedClaims.length > 0 && uniqueHits.length === 0) {
       reasons.push(
         `Needs Review (UNVERIFIED FREE-FROM): ${unverifiedClaims.join('; ')}. Negative claims do not prove safety without verified evidence.`
       )
@@ -292,14 +363,19 @@ export function evaluateDeterministicSafety(
   for (const ambReason of ambiguousDisclosures) {
     reasons.push(`Needs Review (AMBIGUOUS INGREDIENT): ${ambReason}`)
   }
-  if (langCheck.unsupported) {
-    reasons.push(
-      `Needs Review (UNSUPPORTED_LANGUAGE): Ingredients contain ${langCheck.detectedScript} script outside verified 17-language coverage. Further label verification required.`
-    )
+  const languageReviewReasons: string[] = []
+  if (hasUnsupportedFieldNeedingReview && uniqueHits.length === 0 && !precautionarySpecific) {
+    const fieldSummary =
+      unsupportedFields.length > 0
+        ? unsupportedFields.map((f) => `${f.fieldName} [${f.detectedScript}]`).join('; ')
+        : `${langCheck.detectedScript || 'Partial-coverage script'}`
+    const msg = `Needs Review (UNSUPPORTED_LANGUAGE): Detected ${fieldSummary} outside verified 17-language full coverage. Further label verification required.`
+    reasons.push(msg)
+    languageReviewReasons.push(msg)
   }
-  if (truncatedIngredients) {
+  if (truncatedIngredients || truncatedAllergenStmt || truncatedPrecautionaryStmt) {
     reasons.push(
-      'Needs Review (INCOMPLETE_LABEL): No restricted ingredient detected in the available evidence, but ingredient text is truncated or exceeds safe length limits. Further label verification required.'
+      'Needs Review (INCOMPLETE_LABEL): No restricted ingredient detected in the available evidence, but ingredient or allergen text is truncated or exceeds safe length limits. Further label verification required.'
     )
   } else if (!product.labelComplete || missingOrPlaceholderIngredients || missingOrPlaceholderAllergenStmt) {
     reasons.push(
@@ -338,10 +414,11 @@ export function evaluateDeterministicSafety(
   } else if (
     precautionaryNotice ||
     conflictingClaims ||
+    translationConflict ||
     isStale ||
     ambiguousDisclosures.length > 0 ||
     labelInsufficient ||
-    langCheck.unsupported ||
+    hasUnsupportedFieldNeedingReview ||
     allergenStatus === 'UNKNOWN' ||
     budgetStatus === 'PRICE_MISSING' ||
     budgetStatus === 'CURRENCY_MISMATCH' ||
@@ -418,6 +495,9 @@ export function evaluateDeterministicSafety(
     ingredients: rawIngredients || undefined,
     allergenStatement: rawAllergenStmt || undefined,
     labelComplete: !labelInsufficient && Boolean(product.labelComplete),
+    detectedScripts: fieldAnalysis.detectedScripts,
+    languageReviewReasons: languageReviewReasons.length > 0 ? languageReviewReasons : undefined,
+    translationMismatchReasons: fieldAnalysis.translationMismatchReasons.length > 0 ? fieldAnalysis.translationMismatchReasons : undefined,
   }
 }
 

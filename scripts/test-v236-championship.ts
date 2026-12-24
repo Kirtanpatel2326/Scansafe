@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.8 — Dubai Championship Edition Regression Suite
+ * ScanSafe Guardian AI 2.3.9 — Dubai Championship Edition Regression Suite
  *
  * Covers the real-world Lindt LINDOR Assorted Chocolate Truffles (UPC 009542465025)
  * scenario, structured product taxonomy & category relevance, barcode normalization
@@ -65,25 +65,25 @@ const LINDT_TRUFFLE: SwapProductInput = {
 
 async function main() {
   const root = path.resolve(__dirname, '..')
-  console.log('Running ScanSafe Guardian AI 2.3.8 Dubai Championship Suite...\n')
+  console.log('Running ScanSafe Guardian AI 2.3.9 Dubai Championship Suite...\n')
 
-  ok('01. Version 2.3.8 consistent across root, locks, mobile, Expo, Android, and iOS', () => {
-    assert.equal(APP_VERSION, '2.3.8')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.8')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).version, '2.3.8')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.8')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8')).version, '2.3.8')
+  ok('01. Version 2.3.9 consistent across root, locks, mobile, Expo, Android, and iOS', () => {
+    assert.equal(APP_VERSION, '2.3.9')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.9')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).version, '2.3.9')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.9')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8')).version, '2.3.9')
     const aj = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(aj.expo.version, '2.3.8')
-    assert.equal(aj.expo.android.versionCode, 238)
-    assert.equal(aj.expo.ios.buildNumber, '238')
+    assert.equal(aj.expo.version, '2.3.9')
+    assert.equal(aj.expo.android.versionCode, 239)
+    assert.equal(aj.expo.ios.buildNumber, '239')
   })
 
-  await okAsync('02. /api/version returns 2.3.8 ok', async () => {
+  await okAsync('02. /api/version returns 2.3.9 ok', async () => {
     const res = await getVersion()
     assert.equal(res.status, 200)
     const body = await res.json()
-    assert.equal(body.version, '2.3.8')
+    assert.equal(body.version, '2.3.9')
     assert.equal(body.status, 'ok')
   })
 
@@ -369,7 +369,7 @@ async function main() {
       replacementHistory: [],
     })
     assert.ok(mig)
-    assert.equal(mig!.version, '2.3.8')
+    assert.equal(mig!.version, '2.3.9')
     const updated = updateSessionSearchPreferences(mig!, { allowAdjacentFormats: true })
     assert.equal(updated.allowAdjacentFormats, true)
   })
@@ -413,7 +413,7 @@ async function main() {
     assert.equal(computeBasketTotals(u.session).verifiedSavings, 0)
   })
 
-  console.log(`\n✅ ScanSafe 2.3.8 Dubai Championship Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.9 Dubai Championship Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {

@@ -97,6 +97,8 @@ export interface SmartSwapPanelProps {
   undoDisabled?: boolean
   undoError?: string | null
   canUndo?: boolean
+  /** True while parent is hydrating scoped session from storage/auth to avoid "No real original product loaded yet" flash. */
+  isHydratingSession?: boolean
 }
 
 function formatPriceStatusBadge(status: PriceEvidenceStatus): string {
@@ -151,6 +153,7 @@ export function SmartSwapPanel({
   undoDisabled = false,
   undoError = null,
   canUndo = false,
+  isHydratingSession = false,
 }: SmartSwapPanelProps) {
   // Uncontrolled fallbacks used ONLY when rendered standalone without a parent session!
   const [localMode, setLocalMode] = useState<'LIVE_PRODUCT' | 'GUIDED_DEMO' | 'OFFLINE_DEMO'>(defaultMode)
@@ -195,13 +198,17 @@ export function SmartSwapPanel({
   // "Scan another product as an alternative" inline drawer state
   const [showAltScanner, setShowAltScanner] = useState(false)
   const [altName, setAltName] = useState('')
+  const [altBrand, setAltBrand] = useState('')
   const [altBarcode, setAltBarcode] = useState('')
+  const [altQuantity, setAltQuantity] = useState('')
   const [altIngredients, setAltIngredients] = useState('')
   const [altAllergenStmt, setAltAllergenStmt] = useState('')
+  const [altPrecautionaryStmt, setAltPrecautionaryStmt] = useState('')
   const [altPrice, setAltPrice] = useState('')
   const [altCurrency, setAltCurrency] = useState<Currency>(currency)
   const [altLabelComplete, setAltLabelComplete] = useState(false)
   const [altOcrBusy, setAltOcrBusy] = useState(false)
+  const [altLookupBusy, setAltLookupBusy] = useState(false)
   const [altError, setAltError] = useState<string | null>(null)
 
   // Inline "Verify / Confirm Price" overrides keyed by product ID
@@ -640,6 +647,7 @@ export function SmartSwapPanel({
       })
       const res = await fetch('/api/analyze', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ image: dataUrl, filename: file.name, isSample: false }),
       })
@@ -651,9 +659,12 @@ export function SmartSwapPanel({
           : String(a.ingredients || '')
         const allergensText = Array.isArray(a.allergens_declared) ? a.allergens_declared.join(', ') : ''
         if (a.product_name) setAltName(String(a.product_name))
+        if (a.brand) setAltBrand(String(a.brand))
         if (a.barcode) setAltBarcode(String(a.barcode).replace(/\D/g, ''))
+        if (a.serving_size || a.net_weight) setAltQuantity(String(a.net_weight || a.serving_size))
         if (ingText) setAltIngredients(ingText)
         if (allergensText) setAltAllergenStmt(allergensText)
+        if (typeof a.may_contain === 'string' && a.may_contain.trim()) setAltPrecautionaryStmt(a.may_contain.trim())
         if (typeof a.price === 'number' && Number.isFinite(a.price)) setAltPrice(String(a.price))
         setAltLabelComplete(false) // P0 invariant: manual confirmation still required!
       } else {
@@ -663,6 +674,40 @@ export function SmartSwapPanel({
       setAltError('Unable to analyze image; enter label text manually below.')
     } finally {
       setAltOcrBusy(false)
+    }
+  }
+
+  const runAltBarcodeLookup = async () => {
+    const clean = altBarcode.replace(/\D/g, '')
+    if (clean.length < 8) {
+      setAltError('Enter an 8-14 digit barcode for the alternative product.')
+      return
+    }
+    setAltLookupBusy(true)
+    setAltError(null)
+    try {
+      const qs = new URLSearchParams({
+        barcode: clean,
+        currency,
+        constraints: constraints.join(','),
+      })
+      const res = await fetch(`/api/guardian/public-search?${qs.toString()}`)
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !Array.isArray(json.candidates) || json.candidates.length === 0) {
+        setAltError(`No public record found for barcode ${clean}. Enter package details manually or upload label photo.`)
+        return
+      }
+      const p = json.candidates[0]
+      if (p.name) setAltName(String(p.name))
+      if (p.brand) setAltBrand(String(p.brand))
+      if (p.quantityText) setAltQuantity(String(p.quantityText))
+      if (p.ingredients) setAltIngredients(String(p.ingredients))
+      if (p.allergenStatement) setAltAllergenStmt(String(p.allergenStatement))
+      setAltLabelComplete(false)
+    } catch {
+      setAltError('Network error during alternative barcode lookup; enter label details manually.')
+    } finally {
+      setAltLookupBusy(false)
     }
   }
 
@@ -684,8 +729,11 @@ export function SmartSwapPanel({
       barcode: cleanBarcode,
       gtin: cleanBarcode,
       name: altName.trim(),
+      brand: altBrand.trim() || undefined,
+      quantityText: altQuantity.trim() || undefined,
       ingredients: altIngredients.trim(),
       allergenStatement: altAllergenStmt.trim() || 'No explicit allergen declaration recorded.',
+      precautionaryStatement: altPrecautionaryStmt.trim() || undefined,
       labelComplete: altLabelComplete,
       evidenceSource: 'Shopper Second-Product Comparison Scan',
       sourceType: 'USER_UPLOADED_LABEL',
@@ -1042,6 +1090,15 @@ export function SmartSwapPanel({
                 <LifeBuoy className="w-3.5 h-3.5" />
                 {arabic ? 'إنقاذ Guardian' : 'Guardian Rescue'}
               </button>
+              <button
+                type="button"
+                data-testid="toggle-scan-alt-btn"
+                onClick={() => setShowAltScanner((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 hover:border-emerald-500/50 bg-zinc-900 px-3 py-2 text-xs font-bold text-zinc-200 cursor-pointer shrink-0"
+              >
+                <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                {arabic ? 'مسح منتج آخر كبديل' : 'Scan Another Alternative'}
+              </button>
             </div>
           </div>
         )}
@@ -1152,18 +1209,25 @@ export function SmartSwapPanel({
         )}
 
         {mode === 'LIVE_PRODUCT' && showAltScanner && (
-          <div className="rounded-2xl border border-emerald-500/35 bg-black p-4 space-y-3 text-xs">
-            <div className="flex items-center justify-between gap-2">
+          <div data-testid="alt-scanner-drawer" className="rounded-2xl border border-emerald-500/35 bg-black p-4 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-extrabold text-emerald-300">
                 {arabic ? 'فحص منتج حقيقي ثانٍ ومقارنته مع المنتج الأصلي' : 'Scan Another Product as an Alternative (Side-by-Side Real Comparison)'}
               </p>
-              <label className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-2.5 py-1 text-[10px] font-bold text-emerald-200 cursor-pointer">
-                <Camera className="w-3 h-3" />
-                {altOcrBusy ? 'Reading OCR...' : 'Upload Label Photo'}
-                <input type="file" accept="image/*" onChange={handleAltPhotoUpload} className="hidden" />
-              </label>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <label className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-2.5 py-1 text-[10px] font-bold text-emerald-200 cursor-pointer">
+                  <Camera className="w-3 h-3" />
+                  {altOcrBusy ? 'Reading OCR...' : 'Camera Capture'}
+                  <input type="file" accept="image/*" capture="environment" onChange={handleAltPhotoUpload} className="hidden" />
+                </label>
+                <label className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[10px] font-bold text-zinc-200 cursor-pointer">
+                  <Camera className="w-3 h-3 text-emerald-400" />
+                  Upload Label Image
+                  <input type="file" accept="image/*" onChange={handleAltPhotoUpload} className="hidden" />
+                </label>
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
               <input
                 value={altName}
                 onChange={(e) => setAltName(e.target.value)}
@@ -1171,11 +1235,27 @@ export function SmartSwapPanel({
                 className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
               />
               <input
-                value={altBarcode}
-                onChange={(e) => setAltBarcode(e.target.value)}
-                placeholder="Barcode (optional)"
+                value={altBrand}
+                onChange={(e) => setAltBrand(e.target.value)}
+                placeholder="Brand (optional)"
                 className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
               />
+              <div className="flex gap-1">
+                <input
+                  value={altBarcode}
+                  onChange={(e) => setAltBarcode(e.target.value)}
+                  placeholder="Barcode (optional)"
+                  className="flex-1 min-w-0 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
+                />
+                <button
+                  type="button"
+                  disabled={altLookupBusy}
+                  onClick={runAltBarcodeLookup}
+                  className="rounded-lg border border-emerald-500/40 bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 px-2 py-1 text-[10px] font-bold text-emerald-300 cursor-pointer shrink-0"
+                >
+                  {altLookupBusy ? '...' : 'Lookup'}
+                </button>
+              </div>
               <div className="flex gap-1.5">
                 <input
                   type="number"
@@ -1184,7 +1264,7 @@ export function SmartSwapPanel({
                   value={altPrice}
                   onChange={(e) => setAltPrice(e.target.value)}
                   placeholder={`Price (${altCurrency})`}
-                  className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
+                  className="flex-1 min-w-0 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
                 />
                 <select
                   value={altCurrency}
@@ -1198,13 +1278,29 @@ export function SmartSwapPanel({
                 </select>
               </div>
             </div>
-            <textarea
-              rows={2}
-              value={altIngredients}
-              onChange={(e) => setAltIngredients(e.target.value)}
-              placeholder="Paste exact alternative ingredients list..."
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <textarea
+                rows={2}
+                value={altIngredients}
+                onChange={(e) => setAltIngredients(e.target.value)}
+                placeholder="Paste exact alternative ingredients list..."
+                className="sm:col-span-2 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
+              />
+              <div className="space-y-1.5">
+                <input
+                  value={altQuantity}
+                  onChange={(e) => setAltQuantity(e.target.value)}
+                  placeholder="Net weight / size (e.g. 100g)"
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
+                />
+                <input
+                  value={altPrecautionaryStmt}
+                  onChange={(e) => setAltPrecautionaryStmt(e.target.value)}
+                  placeholder="Precautionary statement (optional)"
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
+                />
+              </div>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <input
                 value={altAllergenStmt}
@@ -1223,6 +1319,7 @@ export function SmartSwapPanel({
               </label>
               <button
                 type="button"
+                data-testid="submit-alt-scan-btn"
                 onClick={submitScannedAlternative}
                 className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black px-3 py-1.5 text-[11px] font-black cursor-pointer"
               >
@@ -1234,8 +1331,14 @@ export function SmartSwapPanel({
         )}
       </div>
 
-      {/* Prompt when LIVE MODE has no scanned/loaded original product yet */}
-      {mode === 'LIVE_PRODUCT' && !activeOriginalProduct && (
+      {/* Prompt when LIVE MODE is hydrating or has no scanned/loaded original product yet */}
+      {mode === 'LIVE_PRODUCT' && !activeOriginalProduct && isHydratingSession && (
+        <div className="rounded-3xl border border-zinc-800 bg-zinc-950 p-6 flex items-center gap-3 text-xs text-zinc-300">
+          <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin" />
+          {arabic ? 'جارٍ استعادة جلسة التسوق المحفوظة...' : 'Restoring shopping session...'}
+        </div>
+      )}
+      {mode === 'LIVE_PRODUCT' && !activeOriginalProduct && !isHydratingSession && (
         <div className="rounded-3xl border border-emerald-500/30 bg-zinc-950 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h3 className="text-sm font-extrabold text-white flex items-center gap-2">

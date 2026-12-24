@@ -26,7 +26,7 @@ function sleep(ms) {
 function makeTwoSwapSession({ maxBudget = 30, constraints = [], secondProdMilk = false } = {}) {
   const now = new Date().toISOString()
   return {
-    version: '2.3.8',
+    version: '2.3.9',
     sessionId: `cdp_test_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     revision: 4,
     mode: 'LIVE_MODE',
@@ -243,7 +243,7 @@ async function seedAndLoad(cdp, sessionObj, mobile = false) {
   await sleep(1200)
   await cdp.eval(`(() => {
     localStorage.clear();
-    localStorage.setItem('scansafe_shopping_session_v238_anon', ${JSON.stringify(JSON.stringify(sessionObj))});
+    localStorage.setItem('scansafe_shopping_session_v239_anon', ${JSON.stringify(JSON.stringify(sessionObj))});
   })()`)
   await cdp.send('Page.reload', { ignoreCache: true })
   await waitForSelector(cdp, 'header')
@@ -252,7 +252,7 @@ async function seedAndLoad(cdp, sessionObj, mobile = false) {
 }
 
 async function getStoredSession(cdp) {
-  return cdp.eval(`JSON.parse(localStorage.getItem('scansafe_shopping_session_v238_anon') || 'null')`)
+  return cdp.eval(`JSON.parse(localStorage.getItem('scansafe_shopping_session_v239_anon') || 'null')`)
 }
 
 async function main() {

@@ -43,6 +43,7 @@ import {
   type IsolatedProductScanState,
 } from '@scansafe/shared/analysis/scan-session'
 import { SmartBasketPanel } from '@/components/SmartBasketPanel'
+import { ConnectedSessionBasketCard } from '@/components/ConnectedSessionBasketCard'
 import { SmartSwapPanel, type ApprovedSwapPayload } from '@/components/SmartSwapPanel'
 import type { SwapProductInput } from '@/lib/guardian-agent/smart-swap-engine'
 import { assessPackagingImageFile, type ImageQualityResult } from '@scansafe/shared/analysis/image-quality'
@@ -61,7 +62,6 @@ import {
   updateBasketQuantityWithValidation,
   updateSessionBudget,
   updateSessionConstraints,
-  validateBasketQuantityMutation,
   type ShoppingSessionMode,
   type UnifiedShoppingSession,
 } from '@scansafe/shared/analysis/shopping-session'
@@ -1930,6 +1930,7 @@ export default function ChampionshipDemoPage() {
             undoDisabled={undoLocked}
             undoError={activeBasketErrorMessage}
             canUndo={shoppingSession.replacementHistory.length > 0}
+            isHydratingSession={false}
           />
         )}
 
@@ -1961,179 +1962,23 @@ export default function ChampionshipDemoPage() {
           })
           return (
             <div className="space-y-6">
-              {/* Connected Persistent Shopping Session Basket */}
-              <section className="rounded-3xl border border-emerald-500/40 bg-zinc-950 p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <span data-testid="basket-revision" className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-950/30 px-3 py-0.5 text-[10px] font-black uppercase text-emerald-300">
-                      {shoppingSession.mode} · Revision #{shoppingSession.revision}
-                    </span>
-                    <h2 className="text-lg font-black text-white mt-1">
-                      {arabic ? 'سلة التسوق المتصلة (محفوظة تلقائيًا)' : 'Connected Shopping Basket (Persisted Across Refresh)'}
-                    </h2>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    {shoppingSession.replacementHistory.length > 0 && (
-                      <button
-                        type="button"
-                        data-testid="undo-last-swap-btn"
-                        disabled={undoLocked}
-                        aria-busy={undoLocked}
-                        onKeyDown={(e) => {
-                          if (e.repeat && (e.key === 'Enter' || e.key === ' ')) {
-                            e.preventDefault()
-                            e.stopPropagation()
-                          }
-                        }}
-                        onClick={handleUndoLastReplacement}
-                        className="rounded-xl border border-zinc-700 hover:border-amber-500/50 px-3 py-1.5 font-bold text-zinc-200 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        {arabic ? 'تراجع عن آخر استبدال' : 'Undo Last Swap'}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setScenario('smart_swap')}
-                      className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black px-3 py-1.5 font-black cursor-pointer"
-                    >
-                      {arabic ? 'العودة إلى البدائل الذكية' : 'Back to Smart Swap'}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="rounded-2xl border border-zinc-800 bg-black p-3.5">
-                    <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'العناصر' : 'Items'}</p>
-                    <p className="text-xl font-black text-white mt-0.5">{basketTotals.totalItems}</p>
-                  </div>
-                  <div className="rounded-2xl border border-zinc-800 bg-black p-3.5">
-                    <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'الإجمالي المؤكد' : 'Verified Total'}</p>
-                    <p className="text-xl font-black text-emerald-400 mt-0.5">{shoppingSession.currency} {basketTotals.verifiedTotal.toFixed(2)}</p>
-                  </div>
-                  <div className="rounded-2xl border border-zinc-800 bg-black p-3.5">
-                    <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'توفير السلة الحالي' : 'Current Verified Savings'}</p>
-                    <p className="text-xl font-black text-emerald-300 mt-0.5">{shoppingSession.currency} {basketTotals.verifiedSavings.toFixed(2)}</p>
-                    {basketTotals.historicalSavingsTotal > 0 && basketTotals.historicalSavingsTotal !== basketTotals.verifiedSavings && (
-                      <p className="text-[9.5px] text-zinc-500 mt-0.5">
-                        Audit history: {shoppingSession.currency} {basketTotals.historicalSavingsTotal.toFixed(2)} (inactive)
-                      </p>
-                    )}
-                  </div>
-                  <div className={`rounded-2xl border p-3.5 ${basketTotals.overBudgetBy !== null ? 'border-red-500/50 bg-red-950/20' : 'border-zinc-800 bg-black'}`}>
-                    <p className="text-[10px] uppercase text-zinc-400 font-bold">{arabic ? 'المتبقي' : 'Remaining'}</p>
-                    <p className={`text-xl font-black mt-0.5 ${basketTotals.overBudgetBy !== null ? 'text-red-300' : 'text-white'}`}>
-                      {basketTotals.remainingBudget !== null
-                        ? `${shoppingSession.currency} ${basketTotals.remainingBudget.toFixed(2)}`
-                        : 'Unset'}
-                    </p>
-                  </div>
-                </div>
-
-                {basketTotals.overBudgetBy !== null && (
-                  <div className="rounded-xl border border-red-500/40 bg-red-950/25 px-3.5 py-2 text-xs font-bold text-red-200">
-                    Budget exceeded by {shoppingSession.currency} {basketTotals.overBudgetBy.toFixed(2)} — remove an item, reduce quantity, or raise your budget. Existing items are never silently deleted.
-                  </div>
-                )}
-
-                {activeBasketErrorMessage && (
-                  <div role="alert" data-testid="basket-mutation-error" className="rounded-xl border border-amber-500/45 bg-amber-950/25 px-3.5 py-2 text-xs font-bold text-amber-200">
-                    {activeBasketErrorMessage}
-                  </div>
-                )}
-
-                {shoppingSession.basket.length === 0 ? (
-                  <p className="text-xs text-zinc-400">
-                    {arabic
-                      ? 'سلتك المتصلة فارغة الآن. اعتمد بديلاً من السيناريو F (Smart Swap) لتحديث هذه السلة فورًا.'
-                      : 'Your connected basket is empty. Approve a replacement in Scenario F (Smart Swap) to populate & persist this basket automatically.'}
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {shoppingSession.basket.map((item) => {
-                      const incCheck = validateBasketQuantityMutation(shoppingSession, item.productId, item.quantity + 1)
-                      return (
-                        <div
-                          key={item.productId}
-                          className={`rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
-                            item.flaggedForReviewReasons?.length
-                              ? 'border-amber-500/50 bg-amber-950/20'
-                              : 'border-emerald-500/30 bg-black'
-                          }`}
-                        >
-                          <div>
-                            <p className="font-bold text-white">{item.name}</p>
-                            <p className="text-[11px] text-zinc-400">
-                              {item.unitPrice != null && item.currency ? `${item.currency} ${item.unitPrice.toFixed(2)} each` : 'PRICE_MISSING'} · {item.priceStatus}
-                              {item.replacedFromName ? ` · Replaced "${item.replacedFromName}"` : ''}
-                            </p>
-                            {item.flaggedForReviewReasons?.map((fr, idx) => (
-                              <p key={idx} className="text-[11px] font-bold text-amber-300 mt-0.5">
-                                ⚠ {fr}
-                              </p>
-                            ))}
-                            {!incCheck.ok && incCheck.message && (
-                              <p className="text-[10.5px] font-semibold text-amber-300/90 mt-0.5">
-                                {incCheck.message}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <button
-                              type="button"
-                              aria-label={`Decrease quantity for ${item.name}`}
-                              onClick={() => handleBasketQtyDelta(item.productId, -1)}
-                              className="rounded border border-zinc-700 px-2 py-0.5 font-bold text-zinc-200 cursor-pointer"
-                            >
-                              −
-                            </button>
-                            <span className="font-black text-white w-5 text-center">{item.quantity}</span>
-                            <button
-                              type="button"
-                              aria-label={`Increase quantity for ${item.name}`}
-                              disabled={!incCheck.ok}
-                              title={incCheck.ok ? 'Add 1 unit' : incCheck.message}
-                              onClick={() => handleBasketQtyDelta(item.productId, 1)}
-                              className="rounded border border-zinc-700 px-2 py-0.5 font-bold text-zinc-200 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-                            >
-                              +
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleBasketRemove(item.productId)}
-                              className="rounded border border-red-500/30 text-red-300 px-2 py-0.5 text-[10px] font-bold cursor-pointer"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-                      )
-                    })}
-                    {shoppingSession.basket.length > 0 && (
-                      <div className="pt-1 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={handleBasketClear}
-                          className="text-[11px] font-semibold text-zinc-400 hover:text-red-300 cursor-pointer underline"
-                        >
-                          Clear Basket
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {shoppingSession.replacementHistory.length > 0 && (
-                  <div className="pt-2 border-t border-zinc-800 space-y-1 text-[11px] text-zinc-400">
-                    <p data-testid="basket-history-count" className="text-[10px] font-bold uppercase text-emerald-400">Replacement History ({shoppingSession.replacementHistory.length})</p>
-                    {shoppingSession.replacementHistory.slice(0, 5).map((r) => (
-                      <p key={r.opId}>
-                        • Replaced <strong>{r.originalName}</strong> → <strong className="text-emerald-300">{r.replacementName}</strong>
-                        {r.savingsAmount !== null && r.currency ? ` (saved ${r.currency} ${r.savingsAmount.toFixed(2)})` : ''} · {r.approvalId}
-                      </p>
-                    ))}
-                  </div>
-                )}
-              </section>
+              <ConnectedSessionBasketCard
+                session={shoppingSession}
+                arabic={arabic}
+                undoLocked={undoLocked}
+                errorMessage={activeBasketErrorMessage}
+                backToSwapLabel={arabic ? 'العودة إلى البدائل الذكية' : 'Back to Smart Swap'}
+                emptyHint={
+                  arabic
+                    ? 'سلتك المتصلة فارغة الآن. اعتمد بديلاً من السيناريو F (Smart Swap) لتحديث هذه السلة فورًا.'
+                    : 'Your connected basket is empty. Approve a replacement in Scenario F (Smart Swap) to populate & persist this basket automatically.'
+                }
+                onUndoLastReplacement={handleUndoLastReplacement}
+                onQtyDelta={handleBasketQtyDelta}
+                onRemoveItem={handleBasketRemove}
+                onClearBasket={handleBasketClear}
+                onBackToSwap={() => setScenario('smart_swap')}
+              />
 
               {/* Clearly Labeled Guided Dubai Family Mission Reference Demo */}
               <section className="rounded-3xl border border-emerald-900/50 bg-zinc-950 p-6 space-y-5">

@@ -13,16 +13,20 @@ import { parseMoneyBudgetQuery } from '@scansafe/shared/money/currency'
 import { APP_VERSION } from '@scansafe/shared/contracts/version'
 import { createScanRequestId } from '@scansafe/shared/analysis/scan-session'
 import { SmartBasketPanel } from '@/components/SmartBasketPanel'
+import { ConnectedSessionBasketCard } from '@/components/ConnectedSessionBasketCard'
 import { SmartSwapPanel, type ApprovedSwapPayload } from '@/components/SmartSwapPanel'
 import type { SwapProductInput } from '@/lib/guardian-agent/smart-swap-engine'
 import {
   applyApprovedSwapToBasket,
+  clearBasket,
   createInitialShoppingSession,
   loadStoredSession,
+  removeBasketItem,
   saveStoredSession,
   setSessionScannedProduct,
   switchSessionMode,
   undoLastReplacementWithValidation,
+  updateBasketQuantityWithValidation,
   updateSessionBudget,
   updateSessionConstraints,
   type ShoppingSessionMode,
@@ -213,10 +217,14 @@ export default function GuardianAgentPage() {
     createInitialShoppingSession('LIVE_MODE', 'INR', 250, ['swaminarayan'])
   )
   const shoppingSessionRef = useRef<UnifiedShoppingSession>(shoppingSession)
-  const sessionHydratedRef = useRef(false)
+  const hydratedScopeRef = useRef<string | null>(null)
+  const [hydratedScope, setHydratedScope] = useState<string | null>(null)
   const [undoLocked, setUndoLocked] = useState(false)
   const [swapUndoError, setSwapUndoError] = useState<string | null>(null)
   const undoGuardRef = useRef<UndoInteractionGuard | null>(null)
+
+  const currentScopeKey = user?.id ? `user:${user.id}` : 'guest'
+  const isHydratingSession = hydratedScope !== currentScopeKey
 
   useEffect(() => {
     shoppingSessionRef.current = shoppingSession
@@ -231,11 +239,12 @@ export default function GuardianAgentPage() {
     }
   }, [])
 
+  // Hydrate scoped session BEFORE allowing Effect 2 to persist (prevents null->user.id overwrite race on reload!)
   useEffect(() => {
     const saved = loadStoredSession(user?.id ?? null)
     const current = shoppingSessionRef.current
     const hasFreshUnsavedWork = current.activeScannedProduct !== null || current.basket.length > 0
-    if (saved && (!hasFreshUnsavedWork || user?.id)) {
+    if (saved) {
       const merged =
         hasFreshUnsavedWork && !saved.activeScannedProduct
           ? { ...saved, activeScannedProduct: current.activeScannedProduct, revision: saved.revision + 1 }
@@ -246,14 +255,15 @@ export default function GuardianAgentPage() {
       setBudgetRaw(merged.maxBudget !== null ? String(merged.maxBudget) : '')
       setConstraintsRaw(merged.constraints)
     }
-    sessionHydratedRef.current = true
-  }, [user?.id])
+    hydratedScopeRef.current = currentScopeKey
+    setHydratedScope(currentScopeKey)
+  }, [currentScopeKey, user?.id])
 
   useEffect(() => {
-    if (sessionHydratedRef.current) {
+    if (hydratedScope === currentScopeKey && hydratedScopeRef.current === currentScopeKey) {
       saveStoredSession(shoppingSession, user?.id ?? null, true)
     }
-  }, [shoppingSession, user?.id])
+  }, [shoppingSession, user?.id, hydratedScope, currentScopeKey])
 
   // Review fix: clear affirmative save approval on ANY material edit & sync canonical session!
   const setGoal = (val: string) => { setApproveSave(false); setGoalRaw(val) }
@@ -391,6 +401,37 @@ export default function GuardianAgentPage() {
     setSwapUndoError(null)
     shoppingSessionRef.current = res.session
     setShoppingSession(res.session)
+  }
+
+  const handleAgentBasketQtyDelta = (productId: string, delta: number) => {
+    setShoppingSession(prev => {
+      const res = updateBasketQuantityWithValidation(prev, productId, delta)
+      if (!res.applied) {
+        if (delta > 0) setSwapUndoError(res.message || 'Adding another unit exceeds your shopping budget.')
+        return prev
+      }
+      setSwapUndoError(null)
+      shoppingSessionRef.current = res.session
+      return res.session
+    })
+  }
+
+  const handleAgentBasketRemove = (productId: string) => {
+    setSwapUndoError(null)
+    setShoppingSession(prev => {
+      const next = removeBasketItem(prev, productId)
+      shoppingSessionRef.current = next
+      return next
+    })
+  }
+
+  const handleAgentBasketClear = () => {
+    setSwapUndoError(null)
+    setShoppingSession(prev => {
+      const next = clearBasket(prev)
+      shoppingSessionRef.current = next
+      return next
+    })
   }
 
   // Evidence Inputs
@@ -1120,10 +1161,25 @@ export default function GuardianAgentPage() {
         </div>
 
         {activeWorkspaceTab === 'basket' && (
-          <SmartBasketPanel
-            currency={shoppingSession.currency}
-            initialBudget={shoppingSession.maxBudget ?? (shoppingSession.currency === 'INR' ? 500 : 150)}
-          />
+          <div className="space-y-6">
+            <ConnectedSessionBasketCard
+              session={shoppingSession}
+              arabic={false}
+              undoLocked={undoLocked}
+              errorMessage={swapUndoError}
+              backToSwapLabel="Back to Smart Swap"
+              emptyHint="Your connected shopping basket is empty. Approve an eligible replacement in Smart Swap to populate & persist this basket across tabs and refresh."
+              onUndoLastReplacement={handleAgentUndoLastReplacement}
+              onQtyDelta={handleAgentBasketQtyDelta}
+              onRemoveItem={handleAgentBasketRemove}
+              onClearBasket={handleAgentBasketClear}
+              onBackToSwap={() => setActiveWorkspaceTab('swap')}
+            />
+            <SmartBasketPanel
+              currency={shoppingSession.currency}
+              initialBudget={shoppingSession.maxBudget ?? (shoppingSession.currency === 'INR' ? 500 : 150)}
+            />
+          </div>
         )}
 
         {activeWorkspaceTab === 'swap' && (
@@ -1221,6 +1277,7 @@ export default function GuardianAgentPage() {
             undoDisabled={undoLocked}
             undoError={swapUndoError}
             canUndo={shoppingSession.replacementHistory.length > 0}
+            isHydratingSession={isHydratingSession}
             onOpenBasket={() => setActiveWorkspaceTab('basket')}
             onRequestScanOriginal={() => setActiveWorkspaceTab('agent')}
           />

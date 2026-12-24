@@ -1,6 +1,6 @@
 {
   "name": "scansafe",
-  "version": "2.3.8",
+  "version": "2.3.9",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
@@ -36,7 +36,8 @@
     "test:v235": "npx tsx scripts/test-v235-rapid-undo.ts",
     "test:v236": "npx tsx scripts/test-v236-championship.ts",
     "test:v237": "npx tsx scripts/test-v237-multilingual-safety.ts",
-    "test:v238": "npx tsx scripts/test-v238-reliability.ts"
+    "test:v238": "npx tsx scripts/test-v238-reliability.ts",
+    "test:v239": "npx tsx scripts/test-v239-safety-edition.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.3",

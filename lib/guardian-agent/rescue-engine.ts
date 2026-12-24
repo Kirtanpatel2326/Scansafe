@@ -25,6 +25,7 @@ import {
   isPlaceholderAllergenStatement,
   isPlaceholderIngredientsText,
   isTruncatedIngredientsText,
+  isTruncatedStatementText,
 } from './multilingual-allergens'
 import type { Constraint, Currency, EvaluatedProduct } from './orchestrator/types'
 import { isLocallyConfirmedPriceStatus, type PriceEvidence } from './price-evidence'
@@ -126,7 +127,13 @@ export function evaluateCanonicalProductEligibility(
         name: String(item.name || ''),
         brand: item.brand ? String(item.brand) : undefined,
         ingredients: String(item.ingredients || ''),
+        translatedIngredients: item.translatedIngredients ? String(item.translatedIngredients) : undefined,
         allergenStatement: String(item.allergenStatement || ''),
+        precautionaryStatement: item.precautionaryStatement ? String(item.precautionaryStatement) : undefined,
+        ocrText: item.ocrText ? String(item.ocrText) : undefined,
+        manufacturerAllergenInfo: item.manufacturerAllergenInfo ? String(item.manufacturerAllergenInfo) : undefined,
+        userConfirmedEvidence: item.userConfirmedEvidence ? String(item.userConfirmedEvidence) : undefined,
+        additionalSafetyEvidence: item.additionalSafetyEvidence ? String(item.additionalSafetyEvidence) : undefined,
         labelComplete: Boolean(item.labelComplete),
         evidenceSource: String(item.evidenceSource || ''),
         sourceType: (item.sourceType as EvaluatedProduct['sourceType']) || 'OPEN_FOOD_FACTS_CROWDSOURCED',
@@ -186,14 +193,14 @@ export function evaluateCanonicalProductEligibility(
     return finish('EXCLUDED_CATEGORY')
   }
 
-  // 3. Conflicting free-from claims or multi-source conflicts
-  if (ev.allergenStatus === 'CONFLICTING' || ev.conflictingClaims) {
-    return finish('CONFLICTING_EVIDENCE')
-  }
-
-  // 4. Unsupported language check
+  // 3. Unsupported / partial-coverage language check BEFORE generic label/conflicting review
   if (ev.reasons.some((r) => r.includes('UNSUPPORTED_LANGUAGE'))) {
     return finish('REQUIRES_LANGUAGE_REVIEW')
+  }
+
+  // 4. Conflicting free-from claims or multi-source translation conflicts
+  if (ev.allergenStatus === 'CONFLICTING' || ev.conflictingClaims) {
+    return finish('CONFLICTING_EVIDENCE')
   }
 
   // 5. Missing, blank, placeholder, truncated, or unconfirmed label evidence
@@ -203,7 +210,8 @@ export function evaluateCanonicalProductEligibility(
     ev.allergenStatus === 'UNKNOWN' ||
     isPlaceholderIngredientsText(rawIng) ||
     isTruncatedIngredientsText(rawIng) ||
-    isPlaceholderAllergenStatement(rawStmt)
+    isPlaceholderAllergenStatement(rawStmt) ||
+    isTruncatedStatementText(rawStmt)
 
   if (labelMissingOrPlaceholder) {
     return finish('REQUIRES_LABEL_REVIEW')
