@@ -4843,7 +4843,7 @@ async function main() {
     assert.equal(asyncRes.authenticated, true)
   })
 
-  await runScenario(237, 'P0 Identity 12: Approved standard alias (Certified Gluten Free <-> GFCO_GLUTEN_FREE) successfully authenticates', async () => {
+  await runScenario(238, 'P0 Identity 12: Approved standard alias (Certified Gluten Free <-> GFCO_GLUTEN_FREE) successfully authenticates', async () => {
     const op = createTestVerificationOperation({
       operationId: 'op_id_cgf_alias',
       certificateId: 'ID-CGF-ALIAS-01',

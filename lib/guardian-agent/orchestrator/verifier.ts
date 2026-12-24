@@ -5,14 +5,21 @@ import {
   ProductEvidence,
   EvaluatedProduct,
   AllergenStatus,
-  GoalRelevanceStatus
+  GoalRelevanceStatus,
 } from './types'
 import {
+  COMPILED_ALLERGEN_MATCHERS,
   MULTILINGUAL_ALLERGEN_ALIASES,
   MULTILINGUAL_PRECAUTIONARY_REGEX,
   detectUnsupportedIngredientLanguage,
   foldDiacritics,
-  normalizeIngredientText,
+  getPrecompiledFreeFromRegex,
+  isPlaceholderAllergenStatement,
+  isPlaceholderIngredientsText,
+  isTruncatedIngredientsText,
+  matchCompiledAllergenOnSurface,
+  matchGermanCompoundOnSurface,
+  prepareNormalizedSurface,
 } from '../multilingual-allergens'
 
 const SUPPORTED_CURRENCIES = new Set<string>(['INR', 'AED', 'USD', 'GBP'])
@@ -31,98 +38,55 @@ export const AMBIGUOUS_DISCLOSURE_PATTERNS: Array<{
     pattern: /\bspices?\s*(?:and|&)\s*condiments?\b/i,
     label: 'Spices & Condiments',
     affects: ['swaminarayan', 'jain', 'mustard', 'celery'],
-    reason: 'Undisclosed spice blends can contain onion, garlic, or hing powder without separate listing.'
+    reason: 'Undisclosed spice blends can contain onion, garlic, or hing powder without separate listing.',
   },
   {
     pattern: /\bnatural\s+flavou?r(?:s|ing)?\b|\bnature[- ]identical\s+flavou?r(?:s|ing)?\b/i,
     label: 'Natural / Nature-Identical Flavours',
     affects: ['swaminarayan', 'jain', 'halal'],
-    reason: 'Flavour carriers or extracts may contain ethanol, dairy, allium, or animal-derived notes.'
+    reason: 'Flavour carriers or extracts may contain ethanol, dairy, allium, or animal-derived notes.',
   },
   {
     pattern: /\b(?:ins|e)\s*-?\s*(?:631|627|635)\b|disodium\s+(?:inosinate|guanylate|5'-?ribonucleotides)/i,
     label: 'Flavour Enhancer (INS/E 631, 627, 635)',
     affects: ['swaminarayan', 'jain', 'halal'],
-    reason: 'Origin (plant, yeast/microbial, or fish/meat) is unspecified on the label.'
+    reason: 'Origin (plant, yeast/microbial, or fish/meat) is unspecified on the label.',
   },
   {
     pattern: /\b(?:ins|e)\s*-?\s*471\b|mono[- ]?and\s+diglycerides/i,
     label: 'Emulsifier INS/E 471',
     affects: ['swaminarayan', 'jain', 'halal'],
-    reason: 'Mono- and diglycerides may be plant-based or animal-fat derived unless certified.'
+    reason: 'Mono- and diglycerides may be plant-based or animal-fat derived unless certified.',
   },
   {
-    pattern: /(?<!\b(?:soy|soya|soybean|sunflower|rapeseed|canola|egg|tournesol|soja)\s)\blecithin\b|\be\s*-?\s*322\b(?!\s*\(?\s*(?:sunflower|tournesol))/i,
+    pattern: /(?<!\b(?:soy|soya|soybean|sunflower|rapeseed|canola|egg|tournesol|soja)\s)\blecithin\b|\be\s*-?\s*322\b(?!\s*\(?\s*(?:sunflower|tournesol|sonnenblumen))/i,
     label: 'Unspecified Lecithin / E322',
     affects: ['soy'],
-    reason: 'Source of lecithin/E322 is not declared (may be soy, sunflower, or rapeseed). Verify physical packaging.'
-  }
+    reason: 'Source of lecithin/E322 is not declared (may be soy, sunflower, or rapeseed). Verify physical packaging.',
+  },
 ]
 
 export const COMPREHENSIVE_ALLERGEN_ALIASES: Record<Constraint, string[]> = MULTILINGUAL_ALLERGEN_ALIASES
 
-function termIn(text: string, word: string): boolean {
-  const normText = normalizeIngredientText(text)
-  const normWord = normalizeIngredientText(word)
-  if (!normText || !normWord) return false
-  const testPair = (hay: string, needle: string) => {
-    const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    if (/[^\x00-\x7F]/.test(needle)) {
-      return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'iu').test(hay)
+const ALL_CONSTRAINT_KEYS = Object.keys(COMPILED_ALLERGEN_MATCHERS) as Constraint[]
+
+function screenConstraintOnSurface(
+  surface: ReturnType<typeof prepareNormalizedSurface>,
+  constraint: Constraint,
+  ignoreContextAndNegation: boolean = false
+): string[] {
+  const hits: string[] = []
+  const matchers = COMPILED_ALLERGEN_MATCHERS[constraint] || []
+  for (const matcher of matchers) {
+    if (matchCompiledAllergenOnSurface(surface, matcher, constraint, ignoreContextAndNegation)) {
+      hits.push(`${constraint}: ${matcher.alias}`)
     }
-    return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(hay)
   }
-  return testPair(normText, normWord) || testPair(foldDiacritics(normText), foldDiacritics(normWord))
-}
-
-function matchesActiveIngredient(text: string, term: string): boolean {
-  const normText = normalizeIngredientText(text)
-  const normTerm = normalizeIngredientText(term)
-  if (!normText || !normTerm) return false
-  if (!termIn(normText, normTerm)) return false
-
-  const checkFolded = (hay: string, needle: string): boolean => {
-    const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const re = /[^\x00-\x7F]/.test(needle)
-      ? new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'igu')
-      : new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'ig')
-    for (const match of hay.matchAll(re)) {
-      const preceding = hay.slice(Math.max(0, (match.index ?? 0) - 35), match.index).toLowerCase()
-      // Non-dairy plant/nut/fruit butters (e.g., cocoa butter, shea butter, peanut butter) are not milk butter
-      if (
-        needle.toLowerCase() === 'butter' &&
-        /(?:cocoa|cacao|shea|peanut|almond|cashew|hazelnut|walnut|pecan|pistachio|sunflower|sesame|pumpkin|soy|soya|coconut|apple|mango|kokum|illipe|sal|nut|seed|body)\s*$/i.test(preceding)
-      ) {
-        continue
-      }
-      // Coconut milk / almond milk / oat milk are not dairy milk
-      if (
-        (needle.toLowerCase() === 'milk' || needle.toLowerCase() === 'lait' || needle.toLowerCase() === 'milch') &&
-        /(?:coco|coconut|almond|oat|soy|soya|rice|cashew|hazelnut|hemp|pea|plant|amande|avoine|soja|kokos|mandel|hafer)\s*$/i.test(preceding)
-      ) {
-        continue
-      }
-      // Avoid false-positiving "coconut" or "nutmeg" when matching generic tag "nut" / "nuts"
-      if (
-        (needle.toLowerCase() === 'nut' || needle.toLowerCase() === 'nuts') &&
-        /(?:coco|shea|cola|kola|butter|chest|pea|wal|hazel|brazil|pine|macadamia|ground|monkey|betel|tiger|water|donut|dough)\s*$/i.test(preceding)
-      ) {
-        continue
-      }
-      // Check if directly preceded by English, French, German, or Arabic negative assertion
-      const isNegated = /(?:free from|no added|no|without|does not contain|contains no|0%|zero|sans|ohne|frei von|بدون|خال[ٍي]?\s+من)\s*$/.test(preceding)
-      // Check if hyphenated -free / -less suffix (e.g. egg-free, eggless, milk-free)
-      const afterText = hay.slice(match.index ?? 0, (match.index ?? 0) + match[0].length + 12)
-      const isFreeSuffix = /[- ]?free\b|less\b|frei\b/i.test(afterText)
-      if (!isNegated && !isFreeSuffix) return true
-    }
-    return false
+  const compoundHit = matchGermanCompoundOnSurface(surface, constraint)
+  if (compoundHit) {
+    hits.push(`${constraint}: ${compoundHit}`)
   }
-
-  return (
-    checkFolded(normText, normTerm) ||
-    checkFolded(foldDiacritics(normText), foldDiacritics(normTerm))
-  )
+  return hits
 }
 
 export function evaluateDeterministicSafety(
@@ -132,78 +96,88 @@ export function evaluateDeterministicSafety(
   requestedCurrency?: Currency,
   budgetOperator: 'lt' | 'lte' = 'lte'
 ): EvaluatedProduct {
-  const ingredients = product.ingredients || ''
-  const allergenStatement = product.allergenStatement || ''
-  const combined = `${ingredients} ${allergenStatement}`.toLowerCase()
+  const rawIngredients = product.ingredients || ''
+  const rawAllergenStmt = product.allergenStatement || ''
 
-  // 1. Direct active allergen hits (exclude precautionary segments so "Peut contenir / May contain / Kann Spuren enthalten"
-  //    is accurately classified as MAY_CONTAIN in step 2 rather than direct CONTAINS)
+  // Single-pass surface preparation per segment (eliminates repeated normalization & RegExp compilation)
   const precautionaryRegex = MULTILINGUAL_PRECAUTIONARY_REGEX
-  const directIngredients = ingredients
-    .split(/[.;\n]/)
-    .filter(seg => !precautionaryRegex.test(seg))
-    .join('. ')
-  const directAllergenStmt = allergenStatement
-    .split(/[.;\n]/)
-    .filter(seg => !precautionaryRegex.test(seg))
-    .join('. ')
+  const ingSegments = rawIngredients.split(/[.;\n]/)
+  const stmtSegments = rawAllergenStmt.split(/[.;\n]/)
 
-  const langCheck = detectUnsupportedIngredientLanguage(ingredients)
+  const directIngredientsSurface = prepareNormalizedSurface(
+    ingSegments.filter((seg) => !precautionaryRegex.test(seg)).join('. ')
+  )
+  const directStmtSurface = prepareNormalizedSurface(
+    stmtSegments.filter((seg) => !precautionaryRegex.test(seg)).join('. ')
+  )
+  const fullIngredientsSurface = prepareNormalizedSurface(rawIngredients)
+  const combinedFolded = `${fullIngredientsSurface.folded} ${prepareNormalizedSurface(rawAllergenStmt).folded}`
 
+  const langCheck = detectUnsupportedIngredientLanguage(rawIngredients)
+  const missingOrPlaceholderIngredients = isPlaceholderIngredientsText(rawIngredients)
+  const truncatedIngredients =
+    !missingOrPlaceholderIngredients &&
+    (isTruncatedIngredientsText(rawIngredients) ||
+      fullIngredientsSurface.truncatedByLengthLimit ||
+      directIngredientsSurface.truncatedByLengthLimit)
+  const missingOrPlaceholderAllergenStmt = isPlaceholderAllergenStatement(rawAllergenStmt)
+
+  // 1. Direct active allergen hits across canonical 17-language precompiled matchers + German compounds
   const allergenHits: string[] = []
   for (const constraint of constraints) {
-    const aliases = COMPREHENSIVE_ALLERGEN_ALIASES[constraint] || [constraint]
-    for (const alias of aliases) {
-      if (matchesActiveIngredient(directIngredients, alias) || matchesActiveIngredient(directAllergenStmt, alias)) {
-        allergenHits.push(`${constraint}: ${alias}`)
-      }
-    }
+    const ingHits = screenConstraintOnSurface(directIngredientsSurface, constraint, false)
+    const stmtHits = screenConstraintOnSurface(directStmtSurface, constraint, false)
+    for (const h of ingHits) allergenHits.push(h)
+    for (const h of stmtHits) allergenHits.push(h)
   }
-  // Check soy-specific ambiguous lecithin / E322 conservatively without false-positiving sunflower lecithin
+
+  // Unspecified lecithin / E322 conservatively requires review under soy restriction
   const hasExplicitSoyHit = allergenHits.some((h) => h.startsWith('soy:'))
   const hasUnspecifiedLecithin =
     constraints.includes('soy') &&
     !hasExplicitSoyHit &&
-    /(?<!\b(?:soy|soya|soybean|sunflower|rapeseed|canola|egg|tournesol|soja)\s)\blecithin\b/i.test(directIngredients) &&
-    !/sunflower\s+lecithin|rapeseed\s+lecithin|canola\s+lecithin|lécithine\s+de\s+tournesol/i.test(directIngredients)
+    /(?<!\b(?:soy|soya|soybean|sunflower|rapeseed|canola|egg|tournesol|soja|sonnenblumen)\s)\blecithin\b/i.test(
+      directIngredientsSurface.normalized
+    ) &&
+    !/sunflower\s+lecithin|rapeseed\s+lecithin|canola\s+lecithin|l[eé]cithine\s+de\s+tournesol|sonnenblumenlecithin/i.test(
+      directIngredientsSurface.normalized
+    )
 
-  // 2. Precautionary cross-contact screening (English, French & Arabic)
-  const precautionarySegments = `${ingredients}\n${allergenStatement}`.split(/[.;\n]/).filter(segment =>
+  // 2. Precautionary cross-contact screening (English, German, French, Arabic, etc.)
+  const precautionarySegments = [...ingSegments, ...stmtSegments].filter((segment) =>
     precautionaryRegex.test(segment)
   )
   let precautionaryNotice = false
   let precautionarySpecific = false
   for (const seg of precautionarySegments) {
-    const mentionedTypes = (Object.keys(COMPREHENSIVE_ALLERGEN_ALIASES) as Constraint[]).filter(c =>
-      COMPREHENSIVE_ALLERGEN_ALIASES[c].some(alias => termIn(seg, alias))
+    const segSurface = prepareNormalizedSurface(seg)
+    const mentionedTypes = ALL_CONSTRAINT_KEYS.filter(
+      (c) => screenConstraintOnSurface(segSurface, c, true).length > 0
     )
-    if (!mentionedTypes.length) {
+    if (mentionedTypes.length === 0) {
       // Unspecified cross-contact ("made in facility with allergens") -> conservative NEEDS_REVIEW
       precautionaryNotice = true
       continue
     }
-    if (mentionedTypes.some(t => constraints.includes(t))) {
+    if (mentionedTypes.some((t) => constraints.includes(t))) {
       precautionaryNotice = true
       precautionarySpecific = true
       break
     }
   }
 
-  // 3. Contradictory vs unverified "free-from" claim analysis
+  // 3. Contradictory vs unverified "free-from" claim analysis (precompiled claim regexes)
   let conflictingClaims = false
   const unverifiedClaims: string[] = []
   for (const constraint of constraints) {
-    const aliases = COMPREHENSIVE_ALLERGEN_ALIASES[constraint] || [constraint]
-    const hasFreeFromClaim = aliases.some(alias => {
-      const safeTerm = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      return new RegExp(`(?:free from|does not contain|contains no|without|no added|no)\\s+${safeTerm}(?:s)?\\b|\\b${safeTerm}[- ]?free\\b|\\b${safeTerm}less\\b`, 'i').test(combined)
-    })
-    const hasDirectIngredient = aliases.some(alias => matchesActiveIngredient(ingredients, alias))
-    if (hasFreeFromClaim && hasDirectIngredient) {
-      // True high-risk contradiction: packaging claims "free from X" yet lists X in ingredients
+    const claimRe = getPrecompiledFreeFromRegex(constraint)
+    const hasFreeFromClaim = claimRe ? claimRe.test(combinedFolded) : false
+    if (!hasFreeFromClaim) continue
+    const hasDirectIngredient =
+      screenConstraintOnSurface(fullIngredientsSurface, constraint, false).length > 0
+    if (hasDirectIngredient) {
       conflictingClaims = true
-    } else if (hasFreeFromClaim && !hasDirectIngredient) {
-      // Unverified free-from claim: still conservative (needs review) & explicitly distinguished
+    } else {
       conflictingClaims = true
       unverifiedClaims.push(`Unverified free-from claim for ${constraint}`)
     }
@@ -212,7 +186,7 @@ export function evaluateDeterministicSafety(
   // 3b. Ambiguous FSSAI / GCC ingredient disclosures
   const ambiguousDisclosures: string[] = []
   for (const amb of AMBIGUOUS_DISCLOSURE_PATTERNS) {
-    if (amb.pattern.test(ingredients) && amb.affects.some(a => constraints.includes(a))) {
+    if (amb.pattern.test(directIngredientsSurface.normalized) && amb.affects.some((a) => constraints.includes(a))) {
       ambiguousDisclosures.push(`${amb.label}: ${amb.reason}`)
     }
   }
@@ -226,19 +200,31 @@ export function evaluateDeterministicSafety(
       const ageDays = (Date.now() - retrievedTime) / (1000 * 60 * 60 * 24)
       if (ageDays > 180) {
         isStale = true
-        reasons.push(`Needs Review: Evidence record is ${Math.round(ageDays)} days old (> 180 days). Manufacturing lines and product formulations may have changed.`)
+        reasons.push(
+          `Needs Review: Evidence record is ${Math.round(ageDays)} days old (> 180 days). Manufacturing lines and product formulations may have changed.`
+        )
       }
     }
   }
 
   const limitations = [...(product.evidenceLimitations || [])]
-  if (product.sourceType === 'OPEN_FOOD_FACTS_CROWDSOURCED' || product.verificationStatus === 'CROWDSOURCED_COMMUNITY') {
-    if (!limitations.some(l => l.includes('Crowdsourced'))) {
-      limitations.push('Crowdsourced community data: Volunteer submitted; not verified by manufacturer or laboratory testing.')
+  if (
+    product.sourceType === 'OPEN_FOOD_FACTS_CROWDSOURCED' ||
+    product.verificationStatus === 'CROWDSOURCED_COMMUNITY'
+  ) {
+    if (!limitations.some((l) => l.includes('Crowdsourced'))) {
+      limitations.push(
+        'Crowdsourced community data: Volunteer submitted; not verified by manufacturer or laboratory testing.'
+      )
     }
-  } else if (product.sourceType === 'INTERNAL_CACHE_OCR' || product.verificationStatus === 'UNVERIFIED_COMMUNITY_OCR') {
-    if (!limitations.some(l => l.includes('OCR'))) {
-      limitations.push('Internal community OCR cache: Extracted from user packaging photos; unverified against manufacturer registry.')
+  } else if (
+    product.sourceType === 'INTERNAL_CACHE_OCR' ||
+    product.verificationStatus === 'UNVERIFIED_COMMUNITY_OCR'
+  ) {
+    if (!limitations.some((l) => l.includes('OCR'))) {
+      limitations.push(
+        'Internal community OCR cache: Extracted from user packaging photos; unverified against manufacturer registry.'
+      )
     }
   }
 
@@ -267,7 +253,13 @@ export function evaluateDeterministicSafety(
     }
   }
 
-  // 5. Determine Allergen Classification Status
+  const labelInsufficient =
+    !product.labelComplete ||
+    missingOrPlaceholderIngredients ||
+    truncatedIngredients ||
+    missingOrPlaceholderAllergenStmt
+
+  // 5. Determine Allergen Classification Status (FAIL-CLOSED on incomplete/placeholder/unsupported)
   let allergenStatus: AllergenStatus = 'NO_RESTRICTED_TOKENS_DETECTED'
   if (allergenHits.length > 0) {
     allergenStatus = 'CONTAINS'
@@ -275,32 +267,46 @@ export function evaluateDeterministicSafety(
     allergenStatus = 'CONFLICTING'
   } else if (precautionaryNotice) {
     allergenStatus = 'MAY_CONTAIN'
-  } else if (!product.labelComplete || !ingredients.trim() || !allergenStatement.trim() || hasUnspecifiedLecithin || langCheck.unsupported) {
+  } else if (labelInsufficient || hasUnspecifiedLecithin || langCheck.unsupported) {
     allergenStatus = 'UNKNOWN'
   }
 
-  if (allergenHits.length > 0) {
-    reasons.push(`Excluded (CONTAINS): Detected explicit restricted allergens: ${[...new Set(allergenHits)].join(', ')}.`)
+  const uniqueHits = [...new Set(allergenHits)]
+  if (uniqueHits.length > 0) {
+    reasons.push(`Excluded (CONTAINS): Detected explicit restricted allergens: ${uniqueHits.join(', ')}.`)
   }
   if (precautionaryNotice) {
     reasons.push('Excluded (MAY CONTAIN): Precautionary cross-contact warning detected for restricted dietary criteria.')
   }
   if (conflictingClaims) {
-    if (unverifiedClaims.length > 0 && allergenHits.length === 0) {
-      reasons.push(`Needs Review (UNVERIFIED FREE-FROM): ${unverifiedClaims.join('; ')}. Negative claims do not prove safety without verified evidence.`)
+    if (unverifiedClaims.length > 0 && uniqueHits.length === 0) {
+      reasons.push(
+        `Needs Review (UNVERIFIED FREE-FROM): ${unverifiedClaims.join('; ')}. Negative claims do not prove safety without verified evidence.`
+      )
     } else {
-      reasons.push('Needs Review (CONFLICTING): Unverified or contradictory "free-from" marketing claim detected. Negative claims do not prove safety.')
+      reasons.push(
+        'Needs Review (CONFLICTING): Unverified or contradictory "free-from" marketing claim detected. Negative claims do not prove safety.'
+      )
     }
   }
   for (const ambReason of ambiguousDisclosures) {
     reasons.push(`Needs Review (AMBIGUOUS INGREDIENT): ${ambReason}`)
   }
   if (langCheck.unsupported) {
-    reasons.push(`Needs Review (UNSUPPORTED_LANGUAGE): Ingredients contain ${langCheck.detectedScript} script outside the verified 17-language allergen dictionary. Manual verification required.`)
+    reasons.push(
+      `Needs Review (UNSUPPORTED_LANGUAGE): Ingredients contain ${langCheck.detectedScript} script outside verified 17-language coverage. Further label verification required.`
+    )
   }
-  if (!product.labelComplete || !ingredients.trim() || !allergenStatement.trim()) {
-    reasons.push('Needs Review (UNKNOWN): Packaging label or allergen declaration is incomplete or partially unreadable. Absence of declarations does not prove safety.')
+  if (truncatedIngredients) {
+    reasons.push(
+      'Needs Review (INCOMPLETE_LABEL): No restricted ingredient detected in the available evidence, but ingredient text is truncated or exceeds safe length limits. Further label verification required.'
+    )
+  } else if (!product.labelComplete || missingOrPlaceholderIngredients || missingOrPlaceholderAllergenStmt) {
+    reasons.push(
+      'Needs Review (UNKNOWN): No restricted ingredient detected in the available evidence. Label or allergen declaration is incomplete, missing, or placeholder — further label verification required.'
+    )
   }
+
   if (budgetStatus === 'PRICE_MISSING') {
     reasons.push('Needs Review (PRICE_MISSING): Product price is unavailable; budget constraint cannot be verified.')
   } else if (budgetStatus === 'PRICE_INVALID') {
@@ -308,9 +314,13 @@ export function evaluateDeterministicSafety(
   } else if (budgetStatus === 'CURRENCY_UNVERIFIED') {
     reasons.push('Needs Review (CURRENCY_UNVERIFIED): Product currency is missing or unsupported; budget cannot be verified.')
   } else if (budgetStatus === 'CURRENCY_MISMATCH') {
-    reasons.push(`Needs Review (CURRENCY_MISMATCH): Product is priced in ${product.currency}, not requested currency ${requestedCurrency}. ScanSafe never silently relabels currencies.`)
+    reasons.push(
+      `Needs Review (CURRENCY_MISMATCH): Product is priced in ${product.currency}, not requested currency ${requestedCurrency}. ScanSafe never silently relabels currencies.`
+    )
   } else if (budgetStatus === 'OVER_BUDGET') {
-    reasons.push(`Excluded (OVER_BUDGET): Price (${product.price} ${product.currency}) exceeds user budget constraint (${budget} ${requestedCurrency || product.currency}).`)
+    reasons.push(
+      `Excluded (OVER_BUDGET): Price (${product.price} ${product.currency}) exceeds user budget constraint (${budget} ${requestedCurrency || product.currency}).`
+    )
   }
 
   // Compute canonical safety status & uncertainty score
@@ -318,7 +328,7 @@ export function evaluateDeterministicSafety(
   let uncertaintyScore = 0
 
   if (
-    allergenHits.length > 0 ||
+    uniqueHits.length > 0 ||
     precautionarySpecific ||
     budgetStatus === 'OVER_BUDGET' ||
     budgetStatus === 'PRICE_INVALID'
@@ -330,9 +340,7 @@ export function evaluateDeterministicSafety(
     conflictingClaims ||
     isStale ||
     ambiguousDisclosures.length > 0 ||
-    !product.labelComplete ||
-    !ingredients.trim() ||
-    !allergenStatement.trim() ||
+    labelInsufficient ||
     langCheck.unsupported ||
     allergenStatus === 'UNKNOWN' ||
     budgetStatus === 'PRICE_MISSING' ||
@@ -340,7 +348,7 @@ export function evaluateDeterministicSafety(
     budgetStatus === 'CURRENCY_UNVERIFIED'
   ) {
     status = 'needs_review'
-    uncertaintyScore = !product.labelComplete
+    uncertaintyScore = labelInsufficient
       ? 0.85
       : conflictingClaims
       ? 0.80
@@ -353,15 +361,27 @@ export function evaluateDeterministicSafety(
       : 0.45
   } else {
     status = 'candidate'
-    if (product.sourceType === 'OPEN_FOOD_FACTS_CROWDSOURCED' || product.verificationStatus === 'CROWDSOURCED_COMMUNITY') {
+    if (
+      product.sourceType === 'OPEN_FOOD_FACTS_CROWDSOURCED' ||
+      product.verificationStatus === 'CROWDSOURCED_COMMUNITY'
+    ) {
       uncertaintyScore = 0.40
-      reasons.push('Crowdsourced Candidate: No restricted allergen tokens found in community dataset. Unverified by manufacturer.')
-    } else if (product.sourceType === 'INTERNAL_CACHE_OCR' || product.verificationStatus === 'UNVERIFIED_COMMUNITY_OCR') {
+      reasons.push(
+        'Crowdsourced Candidate: No restricted ingredient detected in available evidence. Further label verification recommended on physical package.'
+      )
+    } else if (
+      product.sourceType === 'INTERNAL_CACHE_OCR' ||
+      product.verificationStatus === 'UNVERIFIED_COMMUNITY_OCR'
+    ) {
       uncertaintyScore = 0.35
-      reasons.push('Community OCR Candidate: No restricted allergen tokens found in scanned packaging text. Requires visual label inspection.')
+      reasons.push(
+        'Community OCR Candidate: No restricted ingredient detected in scanned packaging text. Inspect physical label before consuming.'
+      )
     } else {
       uncertaintyScore = 0.15
-      reasons.push('Unverified Comparison Candidate: No restricted allergen tokens detected in supplied label text. Does not constitute medical allergy certification.')
+      reasons.push(
+        'Verified Evidence Candidate: No restricted ingredient detected in supplied complete label declaration. Does not constitute medical allergy certification.'
+      )
     }
   }
 
@@ -375,7 +395,9 @@ export function evaluateDeterministicSafety(
     name: product.name,
     brand: product.brand,
     price: safePrice,
-    currency: (product.currency && SUPPORTED_CURRENCIES.has(product.currency) ? product.currency : requestedCurrency || 'INR') as Currency,
+    currency: (
+      product.currency && SUPPORTED_CURRENCIES.has(product.currency) ? product.currency : requestedCurrency || 'INR'
+    ) as Currency,
     evidenceSource: product.evidenceSource,
     sourceType: product.sourceType,
     verificationStatus: product.verificationStatus,
@@ -383,7 +405,7 @@ export function evaluateDeterministicSafety(
     budgetStatus,
     status,
     reasons,
-    allergenHits: [...new Set(allergenHits)],
+    allergenHits: uniqueHits,
     precautionaryNotice,
     conflictingClaims,
     unverifiedClaims: unverifiedClaims.length > 0 ? unverifiedClaims : undefined,
@@ -392,7 +414,10 @@ export function evaluateDeterministicSafety(
     evidenceLimitations: limitations,
     sourceUrl: product.sourceUrl,
     gtin: product.gtin,
-    retrievedAt: product.retrievedAt
+    retrievedAt: product.retrievedAt,
+    ingredients: rawIngredients || undefined,
+    allergenStatement: rawAllergenStmt || undefined,
+    labelComplete: !labelInsufficient && Boolean(product.labelComplete),
   }
 }
 
@@ -406,13 +431,9 @@ export function combineSafetyAndGoalStatus(
   hasSourceConflict: boolean,
   budget?: number
 ): 'candidate' | 'excluded' | 'needs_review' {
-  // 1. Source conflicts or conflicting free-from claims always stay conservative
   if (hasSourceConflict || safetyEval.allergenStatus === 'CONFLICTING') {
     return 'needs_review'
   }
-  // 2. Hard exclusions from EITHER deterministic safety OR budget/price OR goal relevance
-  // Note: unspecified precautionary statements set safetyEval.status = 'needs_review' (NOT excluded),
-  // whereas specific restricted allergen cross-contact sets safetyEval.status = 'excluded'.
   if (
     safetyEval.allergenStatus === 'CONTAINS' ||
     safetyEval.budgetStatus === 'OVER_BUDGET' ||
@@ -422,7 +443,6 @@ export function combineSafetyAndGoalStatus(
   ) {
     return 'excluded'
   }
-  // 3. Any unresolved uncertainty / missing evidence / missing price / currency mismatch
   if (
     safetyEval.status === 'needs_review' ||
     goalStatus === 'NEEDS_REVIEW' ||
@@ -430,7 +450,6 @@ export function combineSafetyAndGoalStatus(
   ) {
     return 'needs_review'
   }
-  // 4. Candidacy requires explicit verifier pass AND goal match
   if (
     safetyEval.status === 'candidate' &&
     safetyEval.allergenStatus === 'NO_RESTRICTED_TOKENS_DETECTED' &&
@@ -454,7 +473,7 @@ export function detectEvidenceConflicts(
   const byName = new Map<string, ProductEvidence[]>()
 
   for (const item of evidenceList) {
-    const normKey = (item.gtin || item.name).toLowerCase().replace(/[^a-z0-9]/g, '')
+    const normKey = foldDiacritics(item.gtin || item.name).replace(/[^a-z0-9\u0600-\u06FF]/g, '')
     if (!byName.has(normKey)) byName.set(normKey, [])
     byName.get(normKey)!.push(item)
   }
@@ -462,13 +481,12 @@ export function detectEvidenceConflicts(
   for (const [, items] of byName.entries()) {
     if (items.length > 1) {
       for (const constraint of constraints) {
-        const aliases = COMPREHENSIVE_ALLERGEN_ALIASES[constraint] || [constraint]
-        const presence = items.map(it => {
-          const text = `${it.ingredients} ${it.allergenStatement}`.toLowerCase()
-          return aliases.some(alias => matchesActiveIngredient(text, alias))
+        const presence = items.map((it) => {
+          const surface = prepareNormalizedSurface(`${it.ingredients} ${it.allergenStatement}`)
+          return screenConstraintOnSurface(surface, constraint, false).length > 0
         })
-        const hasPresence = presence.some(p => p === true)
-        const hasAbsence = presence.some(p => p === false)
+        const hasPresence = presence.some((p) => p === true)
+        const hasAbsence = presence.some((p) => p === false)
         if (hasPresence && hasAbsence) {
           const conflictMsg = `Conflicting allergen declarations detected across multiple sources for ${constraint}.`
           for (const it of items) conflicts.set(it.id, conflictMsg)

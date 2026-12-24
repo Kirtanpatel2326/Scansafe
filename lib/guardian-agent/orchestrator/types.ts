@@ -226,6 +226,11 @@ export const EvaluatedProductSchema = z.object({
   sourceUrl: z.string().optional(),
   gtin: z.string().optional(),
   retrievedAt: z.string().optional(),
+  ingredients: z.string().optional(),
+  allergenStatement: z.string().optional(),
+  labelComplete: z.boolean().optional(),
+  quantityText: z.string().optional(),
+  imageUrl: z.string().optional(),
   certifiedRecords: z.array(ClaimedCertificationSchema).optional()
 })
 export type EvaluatedProduct = z.infer<typeof EvaluatedProductSchema>

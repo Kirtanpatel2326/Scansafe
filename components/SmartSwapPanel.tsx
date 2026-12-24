@@ -1,10 +1,11 @@
 'use client'
 
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
   Barcode,
+  Camera,
   CheckCircle2,
   ClipboardCheck,
   DollarSign,
@@ -31,7 +32,12 @@ import {
   type ApprovalRecord,
 } from '@/lib/guardian-agent/approval'
 import { validateFinalApprovalGate } from '@/lib/guardian-agent/approval-gate'
-import type { GuardianEventRecord } from '@/lib/guardian-agent/rescue-engine'
+import { APP_VERSION } from '@scansafe/shared/contracts/version'
+import {
+  evaluateCanonicalProductEligibility,
+  type GuardianEventRecord,
+} from '@/lib/guardian-agent/rescue-engine'
+import type { PublicSearchExecutionStatus } from '@/lib/guardian-agent/public-search-service'
 import {
   SYNTHETIC_SWAP_ORIGINAL_BISCUIT,
   SYNTHETIC_SWAP_PASS1,
@@ -178,6 +184,25 @@ export function SmartSwapPanel({
   const [serverDuplicatesRemoved, setServerDuplicatesRemoved] = useState<number>(0)
   const [serverTotalRaw, setServerTotalRaw] = useState<number>(0)
   const [allowAdjacentFormats, setAllowAdjacentFormats] = useState<boolean>(false)
+  const [executionStatus, setExecutionStatus] = useState<PublicSearchExecutionStatus | null>(null)
+  const [completedSources, setCompletedSources] = useState<string[]>([])
+  const [incompleteProviders, setIncompleteProviders] = useState<string[]>([])
+  const [nextCursor, setNextCursor] = useState<number | null>(null)
+  const [hasMoreResults, setHasMoreResults] = useState<boolean>(false)
+  const [searchDurationMs, setSearchDurationMs] = useState<number | null>(null)
+  const [liveStage, setLiveStage] = useState<string>('')
+
+  // "Scan another product as an alternative" inline drawer state
+  const [showAltScanner, setShowAltScanner] = useState(false)
+  const [altName, setAltName] = useState('')
+  const [altBarcode, setAltBarcode] = useState('')
+  const [altIngredients, setAltIngredients] = useState('')
+  const [altAllergenStmt, setAltAllergenStmt] = useState('')
+  const [altPrice, setAltPrice] = useState('')
+  const [altCurrency, setAltCurrency] = useState<Currency>(currency)
+  const [altLabelComplete, setAltLabelComplete] = useState(false)
+  const [altOcrBusy, setAltOcrBusy] = useState(false)
+  const [altError, setAltError] = useState<string | null>(null)
 
   // Inline "Verify / Confirm Price" overrides keyed by product ID
   const [priceOverrides, setPriceOverrides] = useState<
@@ -195,6 +220,86 @@ export function SmartSwapPanel({
   const [approvedToBasketNotice, setApprovedToBasketNotice] = useState<string | null>(null)
   const lastApproveOpRef = useRef<{ snapshotHash: string; opId: string } | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const searchReqIdRef = useRef<number>(0)
+  const lastScannedIdRef = useRef<string | null>(scannedOriginalProduct?.id ?? null)
+  const cacheHydratedRef = useRef<boolean>(false)
+
+  // Clear stale liveOriginal when parent supplies a newly scanned original product identity
+  useEffect(() => {
+    const incomingId = scannedOriginalProduct?.id ?? null
+    if (incomingId && incomingId !== lastScannedIdRef.current) {
+      lastScannedIdRef.current = incomingId
+      setLiveOriginal(null)
+      if (scannedOriginalProduct?.name) {
+        const derived = (
+          scannedOriginalProduct.categoriesDeclared?.[0] ||
+          scannedOriginalProduct.name.split(/\s+/).slice(0, 3).join(' ')
+        ).slice(0, 60)
+        if (derived) setLiveQuery(derived)
+      }
+    }
+  }, [scannedOriginalProduct])
+
+  // Preserve live search results, pagination cursor & shelf-price overrides across tab switches
+  useEffect(() => {
+    if (typeof window === 'undefined' || !sessionId) return
+    const key = `scansafe_swap_cache_${sessionId}`
+    try {
+      const raw = window.sessionStorage.getItem(key)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (Array.isArray(parsed.liveResults)) setLiveResults(parsed.liveResults)
+        if (parsed.liveOriginal) setLiveOriginal(parsed.liveOriginal)
+        if (parsed.priceOverrides) setPriceOverrides(parsed.priceOverrides)
+        if (typeof parsed.liveQuery === 'string' && parsed.liveQuery) setLiveQuery(parsed.liveQuery)
+        if (typeof parsed.nextCursor === 'number' || parsed.nextCursor === null) setNextCursor(parsed.nextCursor)
+        if (typeof parsed.hasMoreResults === 'boolean') setHasMoreResults(parsed.hasMoreResults)
+        if (parsed.executionStatus) setExecutionStatus(parsed.executionStatus)
+        if (Array.isArray(parsed.completedSources)) setCompletedSources(parsed.completedSources)
+        if (Array.isArray(parsed.incompleteProviders)) setIncompleteProviders(parsed.incompleteProviders)
+        if (typeof parsed.liveHonestSummary === 'string') setLiveHonestSummary(parsed.liveHonestSummary)
+      }
+    } catch {
+      // ignore invalid session cache
+    }
+    cacheHydratedRef.current = true
+  }, [sessionId])
+
+  useEffect(() => {
+    if (!cacheHydratedRef.current || typeof window === 'undefined' || !sessionId) return
+    const key = `scansafe_swap_cache_${sessionId}`
+    try {
+      window.sessionStorage.setItem(
+        key,
+        JSON.stringify({
+          liveResults: liveResults.slice(0, 80),
+          liveOriginal,
+          priceOverrides,
+          liveQuery,
+          nextCursor,
+          hasMoreResults,
+          executionStatus,
+          completedSources,
+          incompleteProviders,
+          liveHonestSummary,
+        })
+      )
+    } catch {
+      // ignore quota error
+    }
+  }, [
+    sessionId,
+    liveResults,
+    liveOriginal,
+    priceOverrides,
+    liveQuery,
+    nextCursor,
+    hasMoreResults,
+    executionStatus,
+    completedSources,
+    incompleteProviders,
+    liveHonestSummary,
+  ])
 
   const invalidate = () => {
     setActiveApproval((prev) => {
@@ -291,7 +396,9 @@ export function SmartSwapPanel({
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
+    const myReqId = ++searchReqIdRef.current
     setLiveBusy(true)
+    setLiveStage(arabic ? 'جاري البحث عن الباركود والتحقق من المصادر...' : 'Checking barcode metadata & Open Prices ledger...')
     invalidate()
     setLiveStatus(arabic ? `جاري البحث عن الباركود ${clean}...` : `Looking up barcode ${clean} via Open Food Facts & Open Prices...`)
     try {
@@ -300,6 +407,7 @@ export function SmartSwapPanel({
         { signal: controller.signal }
       )
       const json = await res.json().catch(() => ({}))
+      if (searchReqIdRef.current !== myReqId || controller.signal.aborted) return
       if (!res.ok || !Array.isArray(json?.products) || json.products.length === 0) {
         setLiveStatus(
           arabic
@@ -343,36 +451,61 @@ export function SmartSwapPanel({
           : `Loaded real product "${mapped.name}"${priceLabel}. Click "Search Live" or "Guardian Rescue" to discover alternatives.`
       )
     } catch (err: unknown) {
-      if ((err as { name?: string })?.name === 'AbortError') return
+      if ((err as { name?: string })?.name === 'AbortError' || searchReqIdRef.current !== myReqId) return
       setLiveStatus('Network error during barcode lookup. Zero synthetic products substituted.')
     } finally {
-      setLiveBusy(false)
+      if (searchReqIdRef.current === myReqId) {
+        setLiveBusy(false)
+        setLiveStage('')
+      }
     }
   }
 
-  const runLiveSearch = async (forceRescue = false) => {
+  const runLiveSearch = async (forceRescue = false, continuationCursor: number = 0) => {
     const q = liveQuery.trim()
     if (!q) return
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
+    const myReqId = ++searchReqIdRef.current
+    const isContinuation = continuationCursor > 0
     setLiveBusy(true)
-    setLiveStatus(
+    setLiveStage(
       forceRescue
         ? arabic
+          ? 'قراءة الأدلة -> فحص القيود -> توسيع البحث والأسعار المحلية...'
+          : 'Reading product evidence -> Checking dietary restrictions -> Searching relevant products & Open Prices...'
+        : arabic
+        ? 'البحث في الفهرس العام ومقارنة المكونات والأسعار...'
+        : 'Searching relevant products -> Reviewing Open Prices & evaluating restrictions...'
+    )
+    setLiveStatus(
+      isContinuation
+        ? arabic
+          ? `جاري تحميل دفعة بدائل إضافية (صفحة ${continuationCursor + 1})...`
+          : `Searching more alternatives (page ${continuationCursor + 1}) without overwriting your current session...`
+        : forceRescue
+        ? arabic
           ? 'تفعيل وضع إنقاذ Guardian: بحث متعدد المراحل بدون تخفيف القيود...'
-          : 'Activating GUARDIAN RESCUE MODE: running multi-pass synonyms, alternative brands & Open Prices without relaxing any restriction...'
+          : 'Activating GUARDIAN RESCUE MODE: running bounded multi-pass search & Open Prices without relaxing any restriction...'
         : arabic
         ? 'جاري البحث المباشر والتحقق ضد قيودك الفعلية...'
         : 'Querying Open Food Facts, internal catalog & Open Prices against your exact active restrictions...'
     )
-    setLiveResults([])
-    setLiveReplanLog([])
-    setLiveEvents([])
-    setRescueActivated(false)
-    setRescuePasses([])
-    setSelectedSwapId(null)
-    invalidate()
+    if (!isContinuation) {
+      setLiveResults([])
+      setLiveReplanLog([])
+      setLiveEvents([])
+      setRescueActivated(false)
+      setRescuePasses([])
+      setSelectedSwapId(null)
+      setExecutionStatus(null)
+      setCompletedSources([])
+      setIncompleteProviders([])
+      setNextCursor(null)
+      setHasMoreResults(false)
+      invalidate()
+    }
 
     try {
       const qs = new URLSearchParams({
@@ -381,6 +514,7 @@ export function SmartSwapPanel({
         replan: '1',
         constraints: constraints.join(','),
         sessionId,
+        cursor: String(continuationCursor),
       })
       if (forceRescue) qs.set('rescue', '1')
       if (allowAdjacentFormats) qs.set('allowAdjacent', '1')
@@ -391,50 +525,193 @@ export function SmartSwapPanel({
         signal: controller.signal,
       })
       const json = await res.json().catch(() => ({}))
+      // Guard against out-of-order stale async responses
+      if (searchReqIdRef.current !== myReqId || controller.signal.aborted) return
+
       if (!res.ok || !Array.isArray(json?.products)) {
+        setExecutionStatus((json?.executionStatus as PublicSearchExecutionStatus) || 'PROVIDER_UNAVAILABLE')
         setLiveStatus(
           arabic
             ? 'تعذر الاتصال بخدمة البحث المباشر. لن يتم استبدالها ببيانات تجريبية صامتة.'
-            : 'Live catalog search unavailable. Zero synthetic products substituted — retry or switch explicitly to Guided Demo / Offline Demo.'
+            : 'Live catalog search unavailable or timed out cleanly. Zero synthetic products substituted.'
         )
         return
       }
       setSourcesConsulted(Array.isArray(json.sourcesConsulted) ? json.sourcesConsulted.map(String) : [])
-      setLiveReplanLog(Array.isArray(json.replanLog) ? json.replanLog.map(String) : [])
-      setRescueActivated(Boolean(json.rescueActivated))
-      setRescuePasses(Array.isArray(json.rescuePassesExecuted) ? json.rescuePassesExecuted : [])
-      setServerDuplicatesRemoved(typeof json.duplicatesRemoved === 'number' ? json.duplicatesRemoved : 0)
-      setServerTotalRaw(typeof json.totalRaw === 'number' ? json.totalRaw : 0)
+      setCompletedSources(Array.isArray(json.completedSources) ? json.completedSources.map(String) : [])
+      setIncompleteProviders(Array.isArray(json.incompleteProviders) ? json.incompleteProviders.map(String) : [])
+      setExecutionStatus((json.executionStatus as PublicSearchExecutionStatus) || null)
+      setHasMoreResults(Boolean(json.hasMore))
+      setNextCursor(typeof json.nextCursor === 'number' ? json.nextCursor : null)
+      setSearchDurationMs(typeof json.timingsMs?.totalMs === 'number' ? json.timingsMs.totalMs : null)
+      setLiveReplanLog((prev) =>
+        isContinuation
+          ? [...prev, ...(Array.isArray(json.replanLog) ? json.replanLog.map(String) : [])]
+          : Array.isArray(json.replanLog)
+          ? json.replanLog.map(String)
+          : []
+      )
+      setRescueActivated((prev) => (isContinuation ? prev || Boolean(json.rescueActivated) : Boolean(json.rescueActivated)))
+      setRescuePasses((prev) => {
+        const nextList: number[] = Array.isArray(json.rescuePassesExecuted) ? json.rescuePassesExecuted : []
+        return isContinuation ? [...new Set([...prev, ...nextList])].sort((a, b) => a - b) : nextList
+      })
+      setServerDuplicatesRemoved((prev) =>
+        isContinuation
+          ? prev + (typeof json.duplicatesRemoved === 'number' ? json.duplicatesRemoved : 0)
+          : typeof json.duplicatesRemoved === 'number'
+          ? json.duplicatesRemoved
+          : 0
+      )
+      setServerTotalRaw((prev) =>
+        isContinuation
+          ? prev + (typeof json.totalRaw === 'number' ? json.totalRaw : 0)
+          : typeof json.totalRaw === 'number'
+          ? json.totalRaw
+          : 0
+      )
       setLiveHonestSummary(typeof json.honestSummary === 'string' ? json.honestSummary : '')
       const evts: GuardianEventRecord[] = Array.isArray(json.events) ? json.events : []
-      setLiveEvents(evts)
+      setLiveEvents((prev) => (isContinuation ? [...prev, ...evts] : evts))
       onAgentEvents?.(evts)
 
-      if (json.products.length === 0) {
+      const mapped: SwapProductInput[] = json.products.map(mapServerProduct)
+      if (isContinuation) {
+        setLiveResults((prev) => {
+          const seen = new Set(prev.map((x) => x.id))
+          const merged = [...prev]
+          for (const item of mapped) {
+            if (!seen.has(item.id)) {
+              seen.add(item.id)
+              merged.push(item)
+            }
+          }
+          return merged
+        })
+      } else {
+        setLiveResults(mapped)
+      }
+
+      if (mapped.length === 0 && !isContinuation) {
         setLiveStatus(
-          arabic
+          json.executionStatus === 'PROVIDER_TIMEOUT' || json.executionStatus === 'PROVIDER_UNAVAILABLE'
+            ? `Provider notice (${json.executionStatus}): ${json.honestSummary || 'External catalog timed out or unavailable cleanly.'}`
+            : arabic
             ? `لم تُعثر على منتجات مطابقة للاستعلام "${q}".`
             : `0 live records returned for "${q}". Zero synthetic products substituted.`
         )
         return
       }
-      const mapped: SwapProductInput[] = json.products.map(mapServerProduct)
-      setLiveResults(mapped)
       setLiveStatus(
         arabic
-          ? `تم جلب ${mapped.length} منتج(ات) حقيقية (${json.duplicatesRemoved || 0} مكرر أُزيل، ${json.openPricesMatched || 0} سعر من Open Prices${json.rescueActivated ? ' · تم تفعيل إنقاذ Guardian' : ''}).`
-          : `Retrieved ${mapped.length} unique live product(s) (${json.duplicatesRemoved || 0} dupes removed, ${json.openPricesMatched || 0} Open Prices matched${json.rescueActivated ? ` · GUARDIAN RESCUE passes [${(json.rescuePassesExecuted || []).join(', ')}]` : ''}).`
+          ? `تم جلب ${mapped.length} منتج(ات) (${json.executionStatus || 'COMPLETE'} · ${json.timingsMs?.totalMs ?? 0}ms).`
+          : `Retrieved ${mapped.length} live product(s) [${json.executionStatus || 'COMPLETE'}] in ${
+              typeof json.timingsMs?.totalMs === 'number' ? `${(json.timingsMs.totalMs / 1000).toFixed(2)}s` : 'bounded time'
+            } (${json.duplicatesRemoved || 0} dupes removed, ${json.openPricesMatched || 0} Open Prices matched).`
       )
     } catch (err: unknown) {
-      if ((err as { name?: string })?.name === 'AbortError') return
+      if ((err as { name?: string })?.name === 'AbortError' || searchReqIdRef.current !== myReqId) return
+      setExecutionStatus('PROVIDER_UNAVAILABLE')
       setLiveStatus(
         arabic
           ? 'فشل الاتصال بالشبكة أثناء البحث المباشر.'
           : 'Network error during live catalog lookup. Zero synthetic products substituted.'
       )
     } finally {
-      setLiveBusy(false)
+      if (searchReqIdRef.current === myReqId) {
+        setLiveBusy(false)
+        setLiveStage('')
+      }
     }
+  }
+
+  const handleAltPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setAltOcrBusy(true)
+    setAltError(null)
+    try {
+      const reader = new FileReader()
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        reader.onload = () => resolve(String(reader.result || ''))
+        reader.onerror = () => reject(new Error('Failed to read image'))
+        reader.readAsDataURL(file)
+      })
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: dataUrl, filename: file.name, isSample: false }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json?.analysis) {
+        const a = json.analysis
+        const ingText = Array.isArray(a.ingredients)
+          ? a.ingredients.map((i: { name?: string } | string) => (typeof i === 'string' ? i : i.name || '')).filter(Boolean).join(', ')
+          : String(a.ingredients || '')
+        const allergensText = Array.isArray(a.allergens_declared) ? a.allergens_declared.join(', ') : ''
+        if (a.product_name) setAltName(String(a.product_name))
+        if (a.barcode) setAltBarcode(String(a.barcode).replace(/\D/g, ''))
+        if (ingText) setAltIngredients(ingText)
+        if (allergensText) setAltAllergenStmt(allergensText)
+        if (typeof a.price === 'number' && Number.isFinite(a.price)) setAltPrice(String(a.price))
+        setAltLabelComplete(false) // P0 invariant: manual confirmation still required!
+      } else {
+        setAltError(res.status === 401 ? 'Sign in for Vision OCR, or enter alternative label fields manually.' : (json?.error || 'Could not auto-extract; enter label text manually.'))
+      }
+    } catch {
+      setAltError('Unable to analyze image; enter label text manually below.')
+    } finally {
+      setAltOcrBusy(false)
+    }
+  }
+
+  const submitScannedAlternative = () => {
+    setAltError(null)
+    if (!altName.trim() || !altIngredients.trim()) {
+      setAltError('Enter both product name and ingredient list from the package.')
+      return
+    }
+    const parsedPrice = altPrice.trim() ? Number(altPrice.trim()) : undefined
+    if (altPrice.trim() && (parsedPrice === undefined || !Number.isFinite(parsedPrice) || parsedPrice < 0)) {
+      setAltError('Price must be a valid non-negative number or blank.')
+      return
+    }
+    const cleanBarcode = altBarcode.replace(/\D/g, '') || undefined
+    const altId = `alt_scan_${Date.now()}`
+    const cand: SwapProductInput = {
+      id: altId,
+      barcode: cleanBarcode,
+      gtin: cleanBarcode,
+      name: altName.trim(),
+      ingredients: altIngredients.trim(),
+      allergenStatement: altAllergenStmt.trim() || 'No explicit allergen declaration recorded.',
+      labelComplete: altLabelComplete,
+      evidenceSource: 'Shopper Second-Product Comparison Scan',
+      sourceType: 'USER_UPLOADED_LABEL',
+      verificationStatus: 'MANUALLY_PROVIDED',
+      evidenceLimitations: altLabelComplete ? [] : ['Shopper did not confirm label completeness yet.'],
+      price: parsedPrice,
+      currency: parsedPrice !== undefined ? altCurrency : undefined,
+      priceProvenance: parsedPrice !== undefined ? 'USER_CONFIRMED_PRICE' : 'PRICE_UNKNOWN',
+      retrievedAt: new Date().toISOString(),
+    }
+    const decision = evaluateCanonicalProductEligibility(
+      cand as unknown as Record<string, unknown>,
+      constraints,
+      currency,
+      maxBudget ?? undefined,
+      {
+        originalProduct: activeOriginalProduct || undefined,
+        allowAdjacentFormats,
+      }
+    )
+    setLiveResults((prev) => [cand, ...prev])
+    setSelectedSwapId(cand.id)
+    setShowAltScanner(false)
+    setLiveStatus(
+      `Evaluated second scanned alternative "${cand.name}" -> ${decision.canonicalStatus.replace(/_/g, ' ')}. Original product remains preserved.`
+    )
   }
 
   // Apply user-confirmed inline price overrides immediately without resetting restrictions or budget
@@ -481,7 +758,7 @@ export function SmartSwapPanel({
       runId:
         mode === 'LIVE_PRODUCT'
           ? `smart-swap-live-${activeOriginalProduct.id}-rev${sessionRevision}`
-          : `smart-swap-${mode.toLowerCase()}-237-rev${sessionRevision}`,
+          : `smart-swap-${mode.toLowerCase()}-${APP_VERSION}-rev${sessionRevision}`,
       mode,
       originalProduct: activeOriginalProduct,
       pass1Candidates: rawPass1.map(applyPriceOverride),
@@ -514,7 +791,7 @@ export function SmartSwapPanel({
       ...(selectedSwap ? [selectedSwap.product.id] : []),
     ],
     evidenceVersions: [
-      'v2.3.7',
+      `v${APP_VERSION}`,
       `rev:${sessionRevision}`,
       ...(selectedSwap
         ? [
@@ -568,7 +845,7 @@ export function SmartSwapPanel({
       [productId]: {
         amount: Number(num.toFixed(2)),
         currency: editingPriceCur,
-        source: 'User-confirmed shelf price (Smart Swap 2.3.7)',
+        source: `User-confirmed shelf price (Smart Swap ${APP_VERSION})`,
         observedAt: new Date().toISOString(),
       },
     }))
@@ -667,8 +944,8 @@ export function SmartSwapPanel({
             <h2 className="text-lg font-extrabold flex items-center gap-2 text-white">
               <Sparkles className="w-5 h-5 text-emerald-400" />
               {arabic
-                ? 'Guardian Smart Swap 2.3.7 — البديل الذكي وإنقاذ Guardian'
-                : 'Guardian Smart Swap 2.3.7 — Unified Session & Guardian Rescue'}
+                ? `Guardian Smart Swap ${APP_VERSION} — البديل الذكي وإنقاذ Guardian`
+                : `Guardian Smart Swap ${APP_VERSION} — Unified Session & Guardian Rescue`}
             </h2>
             <p className="text-xs text-zinc-400 max-w-2xl">
               {arabic
@@ -823,22 +1100,136 @@ export function SmartSwapPanel({
           })}
         </div>
 
-        {mode === 'LIVE_PRODUCT' && liveStatus && (
+        {mode === 'LIVE_PRODUCT' && (liveBusy || liveStatus) && (
           <div
-            className={`rounded-xl border p-3 text-xs space-y-1 ${
-              rescueActivated
+            className={`rounded-xl border p-3 text-xs space-y-1.5 ${
+              executionStatus === 'PROVIDER_TIMEOUT' || executionStatus === 'PROVIDER_UNAVAILABLE'
+                ? 'border-red-500/45 bg-red-950/20 text-red-100'
+                : rescueActivated || executionStatus === 'PARTIAL_RESULTS'
                 ? 'border-amber-500/40 bg-amber-950/20 text-amber-100'
                 : 'border-zinc-800 bg-black text-zinc-200'
             }`}
           >
-            <p className="font-semibold">{liveStatus}</p>
-            {liveHonestSummary && <p className="text-[11px] text-zinc-300">{liveHonestSummary}</p>}
-            {sourcesConsulted.length > 0 && (
-              <p className="text-[10px] text-zinc-400">
-                Sources consulted: {sourcesConsulted.join(' · ')}
-                {rescuePasses.length > 0 ? ` · Rescue passes: [${rescuePasses.join(', ')}]` : ''}
+            {liveBusy && liveStage && (
+              <p className="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
+                <RefreshCw className="w-3 h-3 animate-spin" />
+                {liveStage}
               </p>
             )}
+            {liveStatus && <p className="font-semibold">{liveStatus}</p>}
+            {liveHonestSummary && <p className="text-[11px] text-zinc-300">{liveHonestSummary}</p>}
+            {(completedSources.length > 0 || incompleteProviders.length > 0 || searchDurationMs !== null) && (
+              <p className="text-[10px] text-zinc-400">
+                {completedSources.length > 0 ? `Completed sources: ${completedSources.join(' · ')}` : `Sources: ${sourcesConsulted.join(' · ')}`}
+                {incompleteProviders.length > 0 ? ` · Incomplete/timed out: ${incompleteProviders.join(', ')}` : ''}
+                {rescuePasses.length > 0 ? ` · Passes: [${rescuePasses.join(', ')}]` : ''}
+                {searchDurationMs !== null ? ` · ${searchDurationMs}ms` : ''}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              {hasMoreResults && nextCursor !== null && !liveBusy && (
+                <button
+                  type="button"
+                  onClick={() => runLiveSearch(true, nextCursor)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 px-2.5 py-1 text-[10px] font-extrabold text-emerald-200 cursor-pointer"
+                >
+                  <Search className="w-3 h-3" />
+                  {arabic ? 'ابحث عن بدائل إضافية' : `Search more alternatives (Batch ${nextCursor + 1})`}
+                </button>
+              )}
+              {!liveBusy && (
+                <button
+                  type="button"
+                  onClick={() => setShowAltScanner((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 hover:border-emerald-500/50 bg-zinc-900 px-2.5 py-1 text-[10px] font-bold text-zinc-200 cursor-pointer"
+                >
+                  <Camera className="w-3 h-3 text-emerald-400" />
+                  {arabic ? 'مسح منتج آخر كبديل' : 'Scan another product as an alternative'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {mode === 'LIVE_PRODUCT' && showAltScanner && (
+          <div className="rounded-2xl border border-emerald-500/35 bg-black p-4 space-y-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-extrabold text-emerald-300">
+                {arabic ? 'فحص منتج حقيقي ثانٍ ومقارنته مع المنتج الأصلي' : 'Scan Another Product as an Alternative (Side-by-Side Real Comparison)'}
+              </p>
+              <label className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-2.5 py-1 text-[10px] font-bold text-emerald-200 cursor-pointer">
+                <Camera className="w-3 h-3" />
+                {altOcrBusy ? 'Reading OCR...' : 'Upload Label Photo'}
+                <input type="file" accept="image/*" onChange={handleAltPhotoUpload} className="hidden" />
+              </label>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                value={altName}
+                onChange={(e) => setAltName(e.target.value)}
+                placeholder="Alternative product name"
+                className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
+              />
+              <input
+                value={altBarcode}
+                onChange={(e) => setAltBarcode(e.target.value)}
+                placeholder="Barcode (optional)"
+                className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
+              />
+              <div className="flex gap-1.5">
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={altPrice}
+                  onChange={(e) => setAltPrice(e.target.value)}
+                  placeholder={`Price (${altCurrency})`}
+                  className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
+                />
+                <select
+                  value={altCurrency}
+                  onChange={(e) => setAltCurrency(e.target.value as Currency)}
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-white"
+                >
+                  <option value="AED">AED</option>
+                  <option value="USD">USD</option>
+                  <option value="GBP">GBP</option>
+                  <option value="INR">INR</option>
+                </select>
+              </div>
+            </div>
+            <textarea
+              rows={2}
+              value={altIngredients}
+              onChange={(e) => setAltIngredients(e.target.value)}
+              placeholder="Paste exact alternative ingredients list..."
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <input
+                value={altAllergenStmt}
+                onChange={(e) => setAltAllergenStmt(e.target.value)}
+                placeholder="Allergen declaration (e.g. Contains: None declared / Contains: Soy)"
+                className="flex-1 min-w-[200px] rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-white"
+              />
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={altLabelComplete}
+                  onChange={(e) => setAltLabelComplete(e.target.checked)}
+                  className="accent-emerald-500"
+                />
+                Confirm label complete &amp; readable
+              </label>
+              <button
+                type="button"
+                onClick={submitScannedAlternative}
+                className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black px-3 py-1.5 text-[11px] font-black cursor-pointer"
+              >
+                Evaluate Alternative
+              </button>
+            </div>
+            {altError && <p className="text-red-300 font-semibold">{altError}</p>}
           </div>
         )}
       </div>

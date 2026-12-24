@@ -774,7 +774,7 @@ try {
   const servingCorrect = 
     servingUnitless.grams === null &&
     servingMalformed.grams === null &&
-    servingFlOz.grams !== null && Math.round(servingFlOz.grams) === 237 && servingFlOz.isLiquid &&
+    servingFlOz.grams !== null && Math.round(servingFlOz.grams) === 238 && servingFlOz.isLiquid &&
     servingKg.grams === 1500 && !servingKg.isLiquid &&
     servingLiter.grams === 1500 && servingLiter.isLiquid &&
     servingGrams.grams === 30 && !servingGrams.isLiquid;

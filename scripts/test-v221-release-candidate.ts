@@ -51,7 +51,7 @@ function mulberry32(seed: number) {
 }
 
 async function main() {
-  ok('APP_VERSION is 2.3.7', () => assert.equal(APP_VERSION, '2.3.7'))
+  ok('APP_VERSION is 2.3.8', () => assert.equal(APP_VERSION, '2.3.8'))
 
   // 1. Money / Currency / Natural Language Parser
   const cases: Array<{ q: string; amt: number; cur: string | null; amb: boolean; op: 'lt' | 'lte'; scope: 'per_item' | 'total_basket' }> = [

@@ -12,6 +12,7 @@
  */
 
 import { evaluateDeterministicSafety, toMinorCurrencyUnits } from './orchestrator/verifier'
+import { evaluateCanonicalProductEligibility, type CanonicalProductStatus } from './rescue-engine'
 import { evaluateCategoryRelevance, type CategoryRelevanceResult } from './category-taxonomy'
 import { barcodesMatchIdentity } from './barcode'
 import { getLocalizedRetailerLinks } from './basket-optimizer'
@@ -82,6 +83,7 @@ export interface SmartSwapCandidate {
   unitPriceSavingsLabel: string | null
   similarityScore: number // 0..1 category/token overlap against original
   categoryRelevance?: CategoryRelevanceResult
+  canonicalStatus?: CanonicalProductStatus
   reasonForRecommendation: string
   remainingUncertainties: string[]
   retailerSearchLinks: Array<{ label: string; url: string; colorClass: string; kind: 'retailer_search_link' }>
@@ -496,7 +498,6 @@ export function runGuardianSmartSwap(req: SmartSwapRequest): SmartSwapResult {
 
   const mapped = combinedEvaluated.map(({ product, eval: ev }) => {
     const built = buildSwapCandidate(product, ev, req.originalProduct, originalEvaluation, req.currency)
-    // Apply structured taxonomy relevance (re-evaluates allowAdjacentFormats cleanly!)
     built.categoryRelevance = evaluateCategoryRelevance(
       {
         name: req.originalProduct.name,
@@ -514,12 +515,30 @@ export function runGuardianSmartSwap(req: SmartSwapRequest): SmartSwapResult {
       },
       Boolean(req.allowAdjacentFormats)
     )
+    const canonical = evaluateCanonicalProductEligibility(
+      product as unknown as Record<string, unknown>,
+      req.constraints,
+      req.currency,
+      req.maxBudget,
+      {
+        originalProduct: {
+          name: req.originalProduct.name,
+          brand: req.originalProduct.brand,
+          ingredients: req.originalProduct.ingredients,
+          categoriesDeclared: req.originalProduct.categoriesDeclared,
+          quantityText: req.originalProduct.quantityText,
+        },
+        allowAdjacentFormats: Boolean(req.allowAdjacentFormats),
+        precomputedEvaluation: ev,
+        precomputedCategoryRelevance: built.categoryRelevance,
+      }
+    )
+    built.canonicalStatus = canonical.canonicalStatus
     return built
   })
 
-  // Apply hard exclusions BEFORE ranking:
-  // Incompatible categories (e.g. culinary truffle deli slice, protein bars, plain nuts, cosmetics)
-  // and Tier 3 adjacent categories (unless explicitly requested) NEVER enter eligible recommendations!
+  // Apply hard canonical gate BEFORE ranking:
+  // Only ELIGIBLE_UNDER_CURRENT_RULES may enter eligible/recommended lists (100% parity with approval gate).
   const isDirectOrRelated = (m: SmartSwapCandidate) =>
     m.categoryRelevance?.tier === 'TIER_1_DIRECT' || m.categoryRelevance?.tier === 'TIER_2_RELATED'
   const isAdjacent = (m: SmartSwapCandidate) => m.categoryRelevance?.tier === 'TIER_3_ADJACENT'
@@ -527,7 +546,7 @@ export function runGuardianSmartSwap(req: SmartSwapRequest): SmartSwapResult {
   const isCatUnverified = (m: SmartSwapCandidate) => m.categoryRelevance?.tier === 'CATEGORY_UNVERIFIED'
 
   const eligibleSorted = mapped
-    .filter((m) => m.evaluation.status === 'candidate' && (isDirectOrRelated(m) || (req.allowAdjacentFormats && isAdjacent(m))))
+    .filter((m) => m.canonicalStatus === 'ELIGIBLE_UNDER_CURRENT_RULES')
     .sort((a, b) => {
       // 1. Category relevance tier first (Tier 1 Direct before Tier 2 Related before Tier 3 Adjacent)
       const tierRank = (t?: string) => (t === 'TIER_1_DIRECT' ? 0 : t === 'TIER_2_RELATED' ? 1 : 2)

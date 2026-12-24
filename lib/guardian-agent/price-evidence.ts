@@ -365,96 +365,233 @@ export function formatPriceEvidenceDisplay(params: {
   };
 }
 
+const openPricesCache = new Map<string, { expiresAt: number; value: PriceEvidence | null }>();
+const OPEN_PRICES_CACHE_TTL_MS = 300_000;
+let openPricesCircuitOpenUntil = 0;
+let openPricesConsecutiveFailures = 0;
+
+function parseOpenPriceItem(it: Record<string, unknown>) {
+  const p = typeof it.price === 'number' && Number.isFinite(it.price) && it.price > 0 ? it.price : null;
+  const c = typeof it.currency === 'string' ? it.currency.trim().toUpperCase() : null;
+  const d = typeof it.date === 'string' ? it.date : (typeof it.created === 'string' ? it.created : null);
+  const code = typeof it.product_code === 'string' ? it.product_code.replace(/\D/g, '') : '';
+  const loc = (it.location && typeof it.location === 'object' ? it.location : {}) as Record<string, unknown>;
+  if (p === null || !c || !code) return null;
+  return {
+    code,
+    price: p,
+    currency: c,
+    date: d,
+    store: typeof loc.osm_name === 'string' ? loc.osm_name : (typeof loc.osm_brand === 'string' ? loc.osm_brand : null),
+    location: [loc.osm_address_city, loc.osm_address_country].filter((x) => typeof x === 'string' && x).join(', ') || null,
+  };
+}
+
+function buildOpenPriceEvidence(
+  code: string,
+  best: NonNullable<ReturnType<typeof parseOpenPriceItem>>,
+  preferredCurrency: Currency
+): PriceEvidence {
+  const ageStatus = classifyPriceAgeStatus(best.date, 'HISTORICAL_PRICE');
+  const supported = best.currency === 'AED' || best.currency === 'USD' || best.currency === 'INR' || best.currency === 'GBP';
+  const status: PriceEvidenceStatus =
+    !supported || best.currency !== preferredCurrency ? 'CURRENCY_MISMATCH' : ageStatus;
+
+  return {
+    amount: best.price,
+    currency: supported ? (best.currency as Currency) : null,
+    status,
+    source: `Open Prices Public Ledger (barcode ${code})`,
+    observedAt: best.date,
+    store: best.store,
+    location: best.location,
+    productBarcode: code,
+    originalAmount: best.price,
+    originalCurrency: best.currency,
+    notes:
+      status === 'CURRENCY_MISMATCH'
+        ? `Observed in ${best.currency}${best.store ? ` at ${best.store}` : ''} (${best.date || 'undated'}). No silent conversion to ${preferredCurrency}.`
+        : `Community-reported price observation${best.store ? ` at ${best.store}` : ''}${best.date ? ` on ${best.date}` : ''}. Confirm current shelf price in store.`,
+  };
+}
+
+export interface OpenPricesDetailedResult {
+  prices: Map<string, PriceEvidence>;
+  timedOut: boolean;
+  failed: boolean;
+  circuitOpen: boolean;
+  fromCacheCount: number;
+  batchCount: number;
+  durationMs: number;
+  error?: string;
+}
+
+export async function fetchOpenPricesDetailed(
+  barcodes: string[],
+  preferredCurrency: Currency,
+  signal?: AbortSignal,
+  maxBarcodes: number = 30,
+  timeoutBudgetMs: number = 3500
+): Promise<OpenPricesDetailedResult> {
+  const startedAt = Date.now();
+  const result = new Map<string, PriceEvidence>();
+  const limit = Math.max(1, Math.min(45, maxBarcodes));
+  const cleanCodes = [...new Set(barcodes.map((b) => b.replace(/\D/g, '')).filter((b) => b.length >= 8))].slice(0, limit);
+  if (cleanCodes.length === 0 || signal?.aborted) {
+    return {
+      prices: result,
+      timedOut: Boolean(signal?.aborted),
+      failed: false,
+      circuitOpen: false,
+      fromCacheCount: 0,
+      batchCount: 0,
+      durationMs: 0,
+    };
+  }
+
+  let fromCacheCount = 0;
+  const uncached: string[] = [];
+  const now = Date.now();
+  for (const code of cleanCodes) {
+    const cached = openPricesCache.get(`${code}::${preferredCurrency}`);
+    if (cached && now < cached.expiresAt) {
+      fromCacheCount++;
+      if (cached.value) result.set(code, cached.value);
+    } else {
+      uncached.push(code);
+    }
+  }
+
+  if (uncached.length === 0) {
+    return {
+      prices: result,
+      timedOut: false,
+      failed: false,
+      circuitOpen: false,
+      fromCacheCount,
+      batchCount: 0,
+      durationMs: Date.now() - startedAt,
+    };
+  }
+
+  if (Date.now() < openPricesCircuitOpenUntil) {
+    return {
+      prices: result,
+      timedOut: false,
+      failed: true,
+      circuitOpen: true,
+      fromCacheCount,
+      batchCount: 0,
+      durationMs: Date.now() - startedAt,
+      error: 'Open Prices circuit breaker open after repeated timeouts/failures.',
+    };
+  }
+
+  // Batch up to 15 barcodes per request using native `product_code__in` (takes ~180ms vs 15+s!)
+  const BATCH_SIZE = 15;
+  const chunks: string[][] = [];
+  for (let i = 0; i < uncached.length; i += BATCH_SIZE) {
+    chunks.push(uncached.slice(i, i + BATCH_SIZE));
+  }
+
+  let timedOut = false;
+  let failed = false;
+  let lastError: string | undefined;
+
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      const elapsed = Date.now() - startedAt;
+      const remaining = timeoutBudgetMs - elapsed;
+      if (signal?.aborted || remaining < 600) {
+        timedOut = true;
+        return;
+      }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), Math.min(3000, remaining));
+      const onParentAbort = () => ctrl.abort();
+      signal?.addEventListener('abort', onParentAbort, { once: true });
+
+      try {
+        const url = `https://prices.openfoodfacts.org/api/v1/prices?product_code__in=${encodeURIComponent(chunk.join(','))}&page_size=50`;
+        const res = await fetch(url, {
+          signal: ctrl.signal,
+          headers: {
+            'User-Agent': 'ScanSafe-Guardian/2.3.8 (audit@scansafe.co.in)',
+            Accept: 'application/json',
+          },
+        });
+        if (!res.ok) {
+          failed = true;
+          lastError = `Open Prices HTTP ${res.status}`;
+          openPricesConsecutiveFailures++;
+          if (openPricesConsecutiveFailures >= 3) {
+            openPricesCircuitOpenUntil = Date.now() + 45_000;
+          }
+          return;
+        }
+        const json = await res.json();
+        openPricesConsecutiveFailures = 0;
+        openPricesCircuitOpenUntil = 0;
+
+        const items: Array<Record<string, unknown>> = Array.isArray(json?.items) ? json.items : [];
+        const byCode = new Map<string, Array<NonNullable<ReturnType<typeof parseOpenPriceItem>>>>();
+        for (const it of items) {
+          const parsed = parseOpenPriceItem(it);
+          if (!parsed) continue;
+          if (!byCode.has(parsed.code)) byCode.set(parsed.code, []);
+          byCode.get(parsed.code)!.push(parsed);
+        }
+
+        const exp = Date.now() + OPEN_PRICES_CACHE_TTL_MS;
+        for (const code of chunk) {
+          const candidates = (byCode.get(code) || []).sort((a, b) => {
+            const aMatch = a.currency === preferredCurrency ? 1 : 0;
+            const bMatch = b.currency === preferredCurrency ? 1 : 0;
+            if (aMatch !== bMatch) return bMatch - aMatch;
+            return (b.date || '').localeCompare(a.date || '');
+          });
+          if (candidates.length > 0) {
+            const ev = buildOpenPriceEvidence(code, candidates[0], preferredCurrency);
+            result.set(code, ev);
+            openPricesCache.set(`${code}::${preferredCurrency}`, { expiresAt: exp, value: ev });
+          } else {
+            openPricesCache.set(`${code}::${preferredCurrency}`, { expiresAt: exp, value: null });
+          }
+        }
+      } catch (err: any) {
+        const isAbort = err?.name === 'AbortError' || ctrl.signal.aborted;
+        if (isAbort) timedOut = true;
+        else failed = true;
+        lastError = isAbort ? 'Open Prices timeout' : err?.message || 'Open Prices error';
+        openPricesConsecutiveFailures++;
+        if (openPricesConsecutiveFailures >= 3) {
+          openPricesCircuitOpenUntil = Date.now() + 45_000;
+        }
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onParentAbort);
+      }
+    })
+  );
+
+  return {
+    prices: result,
+    timedOut,
+    failed,
+    circuitOpen: false,
+    fromCacheCount,
+    batchCount: chunks.length,
+    durationMs: Date.now() - startedAt,
+    error: lastError,
+  };
+}
+
 export async function fetchOpenPricesForBarcodes(
   barcodes: string[],
   preferredCurrency: Currency,
   signal?: AbortSignal,
-  maxBarcodes: number = 40
+  maxBarcodes: number = 30
 ): Promise<Map<string, PriceEvidence>> {
-  const result = new Map<string, PriceEvidence>();
-  const limit = Math.max(1, Math.min(60, maxBarcodes));
-  const cleanCodes = [...new Set(barcodes.map((b) => b.replace(/\D/g, '')).filter((b) => b.length >= 8))].slice(0, limit);
-  if (cleanCodes.length === 0 || signal?.aborted) return result;
-
-  // Bounded concurrency batches of 10 to respect Open Prices API rate limits & keep latency tight
-  const BATCH_SIZE = 10;
-  for (let i = 0; i < cleanCodes.length; i += BATCH_SIZE) {
-    if (signal?.aborted) break;
-    const batch = cleanCodes.slice(i, i + BATCH_SIZE);
-    await Promise.all(
-      batch.map(async (code) => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 4500);
-        if (signal) signal.addEventListener('abort', () => controller.abort(), { once: true });
-        try {
-          const url = `https://prices.openfoodfacts.org/api/v1/prices?product_code=${encodeURIComponent(code)}&page_size=5`;
-          const res = await fetch(url, {
-            signal: controller.signal,
-            headers: {
-              'User-Agent': 'ScanSafe-Guardian/2.3.7 (audit@scansafe.co.in)',
-              Accept: 'application/json',
-            },
-          });
-          if (!res.ok) return;
-          const json = await res.json();
-          const items: Array<Record<string, unknown>> = Array.isArray(json?.items) ? json.items : [];
-          if (items.length === 0) return;
-
-          // Prefer matching currency first, then most recent valid observation
-          const normalized = items
-            .map((it) => {
-              const p = typeof it.price === 'number' && Number.isFinite(it.price) && it.price > 0 ? it.price : null;
-              const c = typeof it.currency === 'string' ? it.currency.trim().toUpperCase() : null;
-              const d = typeof it.date === 'string' ? it.date : (typeof it.created === 'string' ? it.created : null);
-              const loc = (it.location && typeof it.location === 'object' ? it.location : {}) as Record<string, unknown>;
-              if (p === null || !c) return null;
-              return {
-                price: p,
-                currency: c,
-                date: d,
-                store: typeof loc.osm_name === 'string' ? loc.osm_name : (typeof loc.osm_brand === 'string' ? loc.osm_brand : null),
-                location: [loc.osm_address_city, loc.osm_address_country].filter((x) => typeof x === 'string' && x).join(', ') || null,
-              };
-            })
-            .filter((x): x is NonNullable<typeof x> => x !== null)
-            .sort((a, b) => {
-              const aMatch = a.currency === preferredCurrency ? 1 : 0;
-              const bMatch = b.currency === preferredCurrency ? 1 : 0;
-              if (aMatch !== bMatch) return bMatch - aMatch;
-              return (b.date || '').localeCompare(a.date || '');
-            });
-
-          if (normalized.length === 0) return;
-          const best = normalized[0];
-          const ageStatus = classifyPriceAgeStatus(best.date, 'HISTORICAL_PRICE');
-          const supported = best.currency === 'AED' || best.currency === 'USD' || best.currency === 'INR' || best.currency === 'GBP';
-          const status: PriceEvidenceStatus =
-            !supported || best.currency !== preferredCurrency ? 'CURRENCY_MISMATCH' : ageStatus;
-
-          result.set(code, {
-            amount: best.price,
-            currency: supported ? (best.currency as Currency) : null,
-            status,
-            source: `Open Prices Public Ledger (barcode ${code})`,
-            observedAt: best.date,
-            store: best.store,
-            location: best.location,
-            productBarcode: code,
-            originalAmount: best.price,
-            originalCurrency: best.currency,
-            notes:
-              status === 'CURRENCY_MISMATCH'
-                ? `Observed in ${best.currency}${best.store ? ` at ${best.store}` : ''} (${best.date || 'undated'}). No silent conversion to ${preferredCurrency}.`
-                : `Community-reported price observation${best.store ? ` at ${best.store}` : ''}${best.date ? ` on ${best.date}` : ''}. Confirm current shelf price in store.`,
-          });
-        } catch {
-          // Provider failure degrades silently to PRICE_MISSING — never fabricates a price.
-        } finally {
-          clearTimeout(timer);
-        }
-      })
-    );
-  }
-
-  return result;
+  const res = await fetchOpenPricesDetailed(barcodes, preferredCurrency, signal, maxBarcodes, 3500);
+  return res.prices;
 }

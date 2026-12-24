@@ -573,6 +573,9 @@ export async function runGuardianAutonomousAgent(
         categoryMatch: goalEval.categoryMatch,
         relevanceReasons: goalEval.relevanceReasons,
         attributeEvidence: goalEval.attributeEvidence,
+        ingredients: safetyEval.ingredients ?? item.ingredients,
+        allergenStatement: safetyEval.allergenStatement ?? item.allergenStatement,
+        labelComplete: safetyEval.labelComplete ?? item.labelComplete,
         reasons: [...safetyEval.reasons, ...goalEval.relevanceReasons]
       }
 

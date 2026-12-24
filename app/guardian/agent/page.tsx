@@ -124,6 +124,9 @@ const SAMPLE_EVIDENCE_PACK = [
 const blankProduct = (defaultCurrency: 'INR' | 'AED' | 'USD' | 'GBP' | '' = 'INR') => ({
   id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `prod_${Math.random().toString(36).substring(7)}`,
   name: '',
+  brand: '',
+  barcode: '',
+  quantityText: '',
   ingredients: '',
   allergenStatement: '',
   labelComplete: true,
@@ -158,6 +161,12 @@ interface EvaluatedProductItem {
   conflictingClaims?: boolean
   uncertaintyScore?: number
   sourceUrl?: string
+  gtin?: string
+  ingredients?: string
+  allergenStatement?: string
+  labelComplete?: boolean
+  quantityText?: string
+  imageUrl?: string
 }
 
 interface AgentResult {
@@ -224,12 +233,18 @@ export default function GuardianAgentPage() {
 
   useEffect(() => {
     const saved = loadStoredSession(user?.id ?? null)
-    if (saved) {
-      setShoppingSession(saved)
-      shoppingSessionRef.current = saved
-      setCurrencyRaw(saved.currency)
-      setBudgetRaw(saved.maxBudget !== null ? String(saved.maxBudget) : '')
-      setConstraintsRaw(saved.constraints)
+    const current = shoppingSessionRef.current
+    const hasFreshUnsavedWork = current.activeScannedProduct !== null || current.basket.length > 0
+    if (saved && (!hasFreshUnsavedWork || user?.id)) {
+      const merged =
+        hasFreshUnsavedWork && !saved.activeScannedProduct
+          ? { ...saved, activeScannedProduct: current.activeScannedProduct, revision: saved.revision + 1 }
+          : saved
+      setShoppingSession(merged)
+      shoppingSessionRef.current = merged
+      setCurrencyRaw(merged.currency)
+      setBudgetRaw(merged.maxBudget !== null ? String(merged.maxBudget) : '')
+      setConstraintsRaw(merged.constraints)
     }
     sessionHydratedRef.current = true
   }, [user?.id])
@@ -502,13 +517,18 @@ export default function GuardianAgentPage() {
         const newProd: ManualProduct = {
           id: `photo_${Date.now()}_${Math.random().toString(36).substring(7)}`,
           name: a.product_name || 'Scanned Food Product',
+          brand: a.brand || '',
+          barcode: a.barcode ? String(a.barcode) : '',
+          quantityText: a.serving_size || '',
           ingredients: ingText || '',
           allergenStatement: allergensText ? `Contains / May Contain: ${allergensText}` : '',
           // P0 invariant: never auto-mark an uploaded label complete solely because OCR succeeded
           labelComplete: false,
           evidenceSource: `Packaging Photo (${sourceName})`,
-          price: undefined,
-          currency: ''
+          price: typeof a.price === 'number' && Number.isFinite(a.price) && a.price >= 0 ? a.price : undefined,
+          currency: typeof a.currency === 'string' && ['AED', 'USD', 'GBP', 'INR'].includes(a.currency.toUpperCase())
+            ? (a.currency.toUpperCase() as 'AED' | 'USD' | 'GBP' | 'INR')
+            : ''
         }
 
         setApproveSave(false)
@@ -518,11 +538,37 @@ export default function GuardianAgentPage() {
           return [...curr, newProd]
         })
         setShowManualEvidence(true)
-        setOcrStatusText(`Extracted "${a.product_name || 'Product'}" — verify label completeness, price, and currency before running.`)
+        // Sync scanned product immediately into UnifiedShoppingSession so switching directly to Smart Swap preserves it
+        const syncedSwapOriginal: SwapProductInput = {
+          id: newProd.id,
+          barcode: newProd.barcode || undefined,
+          name: newProd.name,
+          brand: newProd.brand || undefined,
+          quantityText: newProd.quantityText || undefined,
+          ingredients: newProd.ingredients,
+          allergenStatement: newProd.allergenStatement,
+          labelComplete: false,
+          evidenceSource: newProd.evidenceSource,
+          sourceType: 'USER_UPLOADED_LABEL',
+          verificationStatus: 'MANUALLY_PROVIDED',
+          evidenceLimitations: ['Extracted via Vision OCR; confirm label completeness & shelf price before approving.'],
+          price: newProd.price,
+          currency: newProd.currency || undefined,
+          priceProvenance: newProd.price !== undefined ? 'OCR_EXTRACTED_UNCONFIRMED' : 'PRICE_UNKNOWN',
+        }
+        setShoppingSession(prev => {
+          const updated = setSessionScannedProduct(prev, syncedSwapOriginal)
+          shoppingSessionRef.current = updated
+          return updated
+        })
+        setOcrStatusText(`Extracted "${a.product_name || 'Product'}" — synced to Shopping Session. Verify label completeness, price, and currency before running.`)
       } else {
         const fallbackProd: ManualProduct = {
           id: `photo_${Date.now()}`,
           name: 'Package Photo Evidence',
+          brand: '',
+          barcode: '',
+          quantityText: '',
           ingredients: '',
           allergenStatement: '',
           labelComplete: false,
@@ -545,6 +591,9 @@ export default function GuardianAgentPage() {
       const fallbackProd: ManualProduct = {
         id: `photo_${Date.now()}`,
         name: 'Captured Packaging Photo',
+        brand: '',
+        barcode: '',
+        quantityText: '',
         ingredients: '',
         allergenStatement: '',
         labelComplete: false,
@@ -615,7 +664,39 @@ export default function GuardianAgentPage() {
 
   const updateProduct = (id: string, patch: Partial<ManualProduct>) => {
     setApproveSave(false)
-    setProducts(current => current.map(p => p.id === id ? { ...p, ...patch } : p))
+    setProducts(current => {
+      const updatedList = current.map(p => p.id === id ? { ...p, ...patch } : p)
+      const activeId = shoppingSessionRef.current.activeScannedProduct?.id
+      const targetRow = updatedList.find(p => p.id === id)
+      if (targetRow && (updatedList.length === 1 || activeId === id)) {
+        const nextScanned: SwapProductInput | null =
+          targetRow.name.trim() || targetRow.ingredients.trim()
+            ? {
+                id: targetRow.id,
+                barcode: targetRow.barcode?.trim() || undefined,
+                name: targetRow.name.trim() || 'Uploaded Product',
+                brand: targetRow.brand?.trim() || undefined,
+                quantityText: targetRow.quantityText?.trim() || undefined,
+                ingredients: targetRow.ingredients,
+                allergenStatement: targetRow.allergenStatement,
+                labelComplete: Boolean(targetRow.labelComplete && targetRow.ingredients.trim()),
+                evidenceSource: targetRow.evidenceSource || 'Guardian Agent Evidence',
+                sourceType: 'USER_UPLOADED_LABEL',
+                verificationStatus: 'MANUALLY_PROVIDED',
+                evidenceLimitations: [],
+                price: typeof targetRow.price === 'number' && Number.isFinite(targetRow.price) ? targetRow.price : undefined,
+                currency: targetRow.currency ? (targetRow.currency as 'INR' | 'AED' | 'USD' | 'GBP') : undefined,
+                priceProvenance: typeof targetRow.price === 'number' ? 'USER_CONFIRMED_PRICE' : 'PRICE_UNKNOWN',
+              }
+            : null
+        setShoppingSession(prev => {
+          const next = setSessionScannedProduct(prev, nextScanned)
+          shoppingSessionRef.current = next
+          return next
+        })
+      }
+      return updatedList
+    })
   }
 
   const toggleConstraint = (id: string) => {
@@ -626,7 +707,7 @@ export default function GuardianAgentPage() {
 
   const loadSampleEvidencePack = () => {
     setApproveSave(false)
-    setProducts(SAMPLE_EVIDENCE_PACK.map(item => ({ ...item })))
+    setProducts(SAMPLE_EVIDENCE_PACK.map(item => ({ brand: '', barcode: '', quantityText: '', ...item })))
     setShowManualEvidence(true)
     setError('')
   }
@@ -707,7 +788,11 @@ export default function GuardianAgentPage() {
         precautionaryNotice: ev.precautionaryNotice,
         conflictingClaims: ev.conflictingClaims,
         uncertaintyScore: ev.uncertaintyScore,
-        sourceUrl: ev.sourceUrl
+        sourceUrl: ev.sourceUrl,
+        gtin: ev.gtin,
+        ingredients: ev.ingredients,
+        allergenStatement: ev.allergenStatement,
+        labelComplete: ev.labelComplete,
       })),
       shortlist: shortlistIds,
       steps: [
@@ -1042,6 +1127,45 @@ export default function GuardianAgentPage() {
         )}
 
         {activeWorkspaceTab === 'swap' && (
+          <div className="space-y-4">
+            {(() => {
+              const validRows = products.filter(p => p.name.trim() || p.ingredients.trim())
+              if (validRows.length > 1 && !shoppingSession.activeScannedProduct) {
+                return (
+                  <div className="rounded-2xl border border-amber-500/40 bg-amber-950/20 p-4 space-y-2 text-xs">
+                    <p className="font-bold text-amber-200">
+                      Multiple uploaded/entered products detected ({validRows.length}). Select which original product you want to replace:
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {validRows.map(mp => (
+                        <button
+                          key={mp.id}
+                          type="button"
+                          onClick={() =>
+                            transferProductToSmartSwap({
+                              id: mp.id,
+                              name: mp.name || 'Uploaded Product',
+                              brand: mp.brand || undefined,
+                              barcode: mp.barcode || undefined,
+                              ingredients: mp.ingredients,
+                              allergenStatement: mp.allergenStatement,
+                              labelComplete: Boolean(mp.labelComplete && mp.ingredients.trim()),
+                              evidenceSource: mp.evidenceSource,
+                              price: mp.price,
+                              currency: mp.currency || undefined,
+                            })
+                          }
+                          className="rounded-xl border border-emerald-500/40 bg-black px-3 py-1.5 font-bold text-emerald-300 hover:bg-emerald-500/15 cursor-pointer"
+                        >
+                          Select &ldquo;{mp.name || 'Product'}&rdquo;
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )
+              }
+              return null
+            })()}
           <SmartSwapPanel
             currency={shoppingSession.currency}
             defaultMode="LIVE_PRODUCT"
@@ -1061,20 +1185,26 @@ export default function GuardianAgentPage() {
             scannedOriginalProduct={
               shoppingSession.activeScannedProduct ||
               (() => {
-                const mp = products.find(p => p.name.trim() || p.ingredients.trim())
-                if (!mp) return null
+                const validRows = products.filter(p => p.name.trim() || p.ingredients.trim())
+                // Only auto-select when there is an unambiguous single product; avoid guessing when multiple exist
+                if (validRows.length !== 1) return null
+                const mp = validRows[0]
                 return {
                   id: mp.id,
+                  barcode: mp.barcode?.trim() || undefined,
                   name: mp.name || 'Uploaded Product',
+                  brand: mp.brand?.trim() || undefined,
+                  quantityText: mp.quantityText?.trim() || undefined,
                   ingredients: mp.ingredients || '',
                   allergenStatement: mp.allergenStatement || '',
-                  labelComplete: Boolean(mp.labelComplete),
+                  labelComplete: Boolean(mp.labelComplete && mp.ingredients.trim()),
                   evidenceSource: mp.evidenceSource || 'Guardian Agent Evidence',
                   sourceType: 'USER_UPLOADED_LABEL' as const,
                   verificationStatus: 'MANUALLY_PROVIDED' as const,
                   evidenceLimitations: [],
                   price: mp.price,
                   currency: mp.currency || undefined,
+                  priceProvenance: typeof mp.price === 'number' ? ('USER_CONFIRMED_PRICE' as const) : ('PRICE_UNKNOWN' as const),
                 }
               })()
             }
@@ -1094,6 +1224,7 @@ export default function GuardianAgentPage() {
             onOpenBasket={() => setActiveWorkspaceTab('basket')}
             onRequestScanOriginal={() => setActiveWorkspaceTab('agent')}
           />
+          </div>
         )}
 
         {/* Task History Drawer (If toggled) */}
@@ -1823,13 +1954,20 @@ export default function GuardianAgentPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            const matchedManual = products.find(mp => mp.id === p.id || mp.name.trim().toLowerCase() === p.name.trim().toLowerCase())
+                            const matchedManual = products.find(
+                              mp => mp.id === p.id || mp.name.trim().toLowerCase() === p.name.trim().toLowerCase()
+                            )
+                            const fullIngredients = p.ingredients || matchedManual?.ingredients || ''
+                            const fullStmt = p.allergenStatement || matchedManual?.allergenStatement || ''
+                            const isComplete = p.labelComplete ?? Boolean(matchedManual?.labelComplete)
                             transferProductToSmartSwap({
                               id: p.id,
                               name: p.name,
-                              ingredients: matchedManual?.ingredients || '',
-                              allergenStatement: matchedManual?.allergenStatement || '',
-                              labelComplete: Boolean(matchedManual?.labelComplete),
+                              brand: p.brand || matchedManual?.brand || undefined,
+                              barcode: p.gtin || matchedManual?.barcode || undefined,
+                              ingredients: fullIngredients,
+                              allergenStatement: fullStmt,
+                              labelComplete: Boolean(isComplete && fullIngredients.trim()),
                               evidenceSource: p.evidenceSource,
                               sourceType: (matchedManual ? 'USER_UPLOADED_LABEL' : p.sourceType) as ProductEvidence['sourceType'],
                               price: p.price ?? matchedManual?.price,

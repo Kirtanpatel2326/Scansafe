@@ -15,7 +15,11 @@
 
 import { evaluateDeterministicSafety, toMinorCurrencyUnits } from './orchestrator/verifier'
 import { evaluateCategoryRelevance } from './category-taxonomy'
-import { isPlaceholderAllergenStatement } from './multilingual-allergens'
+import {
+  isPlaceholderAllergenStatement,
+  isPlaceholderIngredientsText,
+  isTruncatedIngredientsText,
+} from './multilingual-allergens'
 import type { Constraint, Currency, ProductEvidence } from './orchestrator/types'
 import type { PriceEvidenceStatus } from './price-evidence'
 
@@ -149,12 +153,19 @@ export function validateFinalApprovalGate(input: ApprovalGateInput): ApprovalGat
     }
   } else if (
     !input.replacement.labelComplete ||
+    !safetyEval.labelComplete ||
+    safetyEval.status !== 'candidate' ||
     !input.replacement.ingredients.trim() ||
     !input.replacement.allergenStatement.trim() ||
+    isPlaceholderIngredientsText(input.replacement.ingredients) ||
+    isTruncatedIngredientsText(input.replacement.ingredients) ||
     isPlaceholderAllergenStatement(input.replacement.allergenStatement)
   ) {
     codes.add('INSUFFICIENT_LABEL_EVIDENCE')
-    messages.push('Blocked (INSUFFICIENT_LABEL_EVIDENCE): Missing or placeholder allergen declaration is insufficient for approval.')
+    messages.push(
+      safetyEval.reasons.find((r) => r.includes('days old') || r.includes('AMBIGUOUS') || r.includes('INCOMPLETE')) ||
+        'Blocked (INSUFFICIENT_LABEL_EVIDENCE): Missing, truncated, stale, or placeholder label/allergen declaration is insufficient for approval.'
+    )
   }
 
   // 5b. Independent category compatibility check (when original product evidence is supplied)

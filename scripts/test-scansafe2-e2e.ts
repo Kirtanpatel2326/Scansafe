@@ -156,7 +156,7 @@ function run() {
       id: 'dark-1',
       name: 'Amul Pure Dark Chocolate',
       ingredients: 'Cocoa mass, cane sugar, cocoa butter, vanilla',
-      allergenStatement: 'None',
+      allergenStatement: 'Contains: None declared.',
       labelComplete: true,
       evidenceSource: 'User Wrapper Input',
       sourceType: 'USER_UPLOADED_LABEL',

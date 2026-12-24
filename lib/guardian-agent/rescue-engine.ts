@@ -1,17 +1,47 @@
 /**
- * ScanSafe Guardian AI 2.3.2 — Guardian Rescue Mode (Bounded 8-Pass Recovery Engine)
+ * ScanSafe Guardian AI 2.3.8 — Unified Canonical Product Eligibility & Guardian Rescue Engine
  *
- * Activates automatically whenever POST-VERIFICATION eligible candidate count
- * is below targetCount (NOT merely based on raw search count).
+ * Implements ONE canonical pure eligibility decision function shared across:
+ * - Public Search (/api/guardian/public-search)
+ * - Autonomous Agent & Guardian Rescue
+ * - Smart Swap Engine & Smart Swap UI
+ * - Smart Basket & Championship Workbench
+ *
+ * Guarantee: A product NEVER appears as a verified recommendation if it would
+ * fail product-level verification at the final approval gate under the same rules.
  *
  * Never weakens allergy, religious, dietary, or hard budget constraints.
- * Never fabricates alternatives when no verified match exists.
+ * Never fabricates alternatives or treats placeholder metadata as verified safety.
  */
 
 import { evaluateDeterministicSafety } from './orchestrator/verifier'
-import { classifyProductTaxonomy } from './category-taxonomy'
-import type { Constraint } from './orchestrator/types'
+import {
+  classifyProductTaxonomy,
+  evaluateCategoryRelevance,
+  type CategoryRelevanceResult,
+  type ProductTaxonomyInput,
+} from './category-taxonomy'
+import {
+  isPlaceholderAllergenStatement,
+  isPlaceholderIngredientsText,
+  isTruncatedIngredientsText,
+} from './multilingual-allergens'
+import type { Constraint, Currency, EvaluatedProduct } from './orchestrator/types'
 import { isLocallyConfirmedPriceStatus, type PriceEvidence } from './price-evidence'
+
+/** All 11 explicit canonical product-level statuses required across all ScanSafe workflows. */
+export type CanonicalProductStatus =
+  | 'ELIGIBLE_UNDER_CURRENT_RULES'
+  | 'REQUIRES_PRICE'
+  | 'REQUIRES_LABEL_REVIEW'
+  | 'REQUIRES_LANGUAGE_REVIEW'
+  | 'REQUIRES_CATEGORY_REVIEW'
+  | 'EXCLUDED_ALLERGEN'
+  | 'EXCLUDED_PRECAUTIONARY_WARNING'
+  | 'EXCLUDED_BUDGET'
+  | 'EXCLUDED_CATEGORY'
+  | 'EXCLUDED_STALE_EVIDENCE'
+  | 'CONFLICTING_EVIDENCE'
 
 export type CanonicalEligibilityBucket =
   | 'ELIGIBLE'
@@ -23,58 +53,220 @@ export type CanonicalEligibilityBucket =
   | 'UNAVAILABLE'
   | 'INSUFFICIENT_EVIDENCE'
 
+export interface CanonicalEligibilityDecision {
+  canonicalStatus: CanonicalProductStatus
+  bucket: CanonicalEligibilityBucket
+  evaluation: EvaluatedProduct
+  categoryRelevance: CategoryRelevanceResult | null
+  eligibleForRecommendation: boolean
+  reasons: string[]
+}
+
+export function mapCanonicalStatusToBucket(
+  status: CanonicalProductStatus,
+  budgetStatus?: EvaluatedProduct['budgetStatus']
+): CanonicalEligibilityBucket {
+  switch (status) {
+    case 'ELIGIBLE_UNDER_CURRENT_RULES':
+      return 'ELIGIBLE'
+    case 'EXCLUDED_ALLERGEN':
+    case 'EXCLUDED_PRECAUTIONARY_WARNING':
+      return 'ALLERGEN_CONFLICT'
+    case 'EXCLUDED_BUDGET':
+      return 'OVER_BUDGET'
+    case 'REQUIRES_PRICE':
+      return budgetStatus === 'CURRENCY_MISMATCH' ? 'CURRENCY_MISMATCH' : 'NEEDS_PRICE'
+    case 'EXCLUDED_CATEGORY':
+      return 'UNAVAILABLE'
+    case 'REQUIRES_LABEL_REVIEW':
+    case 'REQUIRES_LANGUAGE_REVIEW':
+    case 'REQUIRES_CATEGORY_REVIEW':
+    case 'EXCLUDED_STALE_EVIDENCE':
+    case 'CONFLICTING_EVIDENCE':
+      return 'NEEDS_LABEL_VERIFICATION'
+  }
+}
+
+/**
+ * Single Canonical Pure Product Eligibility Evaluator.
+ * Evaluates allergen rules, precautionary statements, placeholder/truncated evidence,
+ * unsupported languages, category relevance, price provenance/freshness/currency, and budget
+ * using identical rules to validateFinalApprovalGate().
+ */
+export function evaluateCanonicalProductEligibility(
+  item: Record<string, unknown>,
+  constraints: Constraint[],
+  currency: Currency,
+  maxBudget: number | undefined,
+  options?: {
+    originalProduct?: ProductTaxonomyInput | null
+    allowAdjacentFormats?: boolean
+    precomputedEvaluation?: EvaluatedProduct
+    precomputedCategoryRelevance?: CategoryRelevanceResult | null
+    nowMs?: number
+  }
+): CanonicalEligibilityDecision {
+  const pe = (item.priceEvidence && typeof item.priceEvidence === 'object' ? item.priceEvidence : null) as PriceEvidence | null
+  const hasPriceNum = typeof item.price === 'number' && Number.isFinite(item.price) && item.price >= 0
+  const hasLocalConfirmedPrice =
+    hasPriceNum &&
+    item.currency === currency &&
+    (!pe ||
+      (pe.status !== 'CURRENCY_MISMATCH' &&
+        pe.status !== 'FOREIGN_PRICE' &&
+        pe.status !== 'CURRENCY_UNKNOWN' &&
+        pe.status !== 'PRICE_EXPIRED')) &&
+    (!pe || isLocallyConfirmedPriceStatus(pe.status) || pe.status === 'HISTORICAL_PRICE')
+
+  const ev: EvaluatedProduct =
+    options?.precomputedEvaluation ??
+    evaluateDeterministicSafety(
+      {
+        id: String(item.id || ''),
+        name: String(item.name || ''),
+        brand: item.brand ? String(item.brand) : undefined,
+        ingredients: String(item.ingredients || ''),
+        allergenStatement: String(item.allergenStatement || ''),
+        labelComplete: Boolean(item.labelComplete),
+        evidenceSource: String(item.evidenceSource || ''),
+        sourceType: (item.sourceType as EvaluatedProduct['sourceType']) || 'OPEN_FOOD_FACTS_CROWDSOURCED',
+        verificationStatus: (item.verificationStatus as EvaluatedProduct['verificationStatus']) || 'CROWDSOURCED_COMMUNITY',
+        evidenceLimitations: Array.isArray(item.evidenceLimitations) ? item.evidenceLimitations.map(String) : [],
+        price: hasLocalConfirmedPrice ? (item.price as number) : undefined,
+        currency: hasLocalConfirmedPrice ? currency : undefined,
+        retrievedAt: item.retrievedAt ? String(item.retrievedAt) : undefined,
+      } as Parameters<typeof evaluateDeterministicSafety>[0],
+      constraints,
+      maxBudget,
+      currency,
+      'lte'
+    )
+
+  const categoryRelevance: CategoryRelevanceResult | null =
+    options?.precomputedCategoryRelevance !== undefined
+      ? options.precomputedCategoryRelevance
+      : options?.originalProduct
+      ? evaluateCategoryRelevance(
+          options.originalProduct,
+          {
+            name: String(item.name || ''),
+            brand: item.brand ? String(item.brand) : undefined,
+            ingredients: String(item.ingredients || ''),
+            categoriesDeclared: Array.isArray(item.categoriesDeclared) ? item.categoriesDeclared.map(String) : undefined,
+            quantityText: item.quantityText ? String(item.quantityText) : undefined,
+          },
+          Boolean(options.allowAdjacentFormats)
+        )
+      : (item.categoryRelevance as CategoryRelevanceResult | undefined) ?? null
+
+  const reasons = [...ev.reasons]
+  const rawIng = String(item.ingredients || '')
+  const rawStmt = String(item.allergenStatement || '')
+
+  const finish = (canonicalStatus: CanonicalProductStatus): CanonicalEligibilityDecision => ({
+    canonicalStatus,
+    bucket: mapCanonicalStatusToBucket(canonicalStatus, ev.budgetStatus),
+    evaluation: ev,
+    categoryRelevance,
+    eligibleForRecommendation: canonicalStatus === 'ELIGIBLE_UNDER_CURRENT_RULES',
+    reasons,
+  })
+
+  // 1. Hard allergen & precautionary cross-contact exclusions always come first
+  if (ev.allergenStatus === 'CONTAINS') {
+    return finish('EXCLUDED_ALLERGEN')
+  }
+  if (ev.allergenStatus === 'MAY_CONTAIN') {
+    return finish('EXCLUDED_PRECAUTIONARY_WARNING')
+  }
+
+  // 2. Category incompatibility comes before review/price prompts
+  if (categoryRelevance?.tier === 'INCOMPATIBLE') {
+    reasons.push(`Excluded (INCOMPATIBLE_CATEGORY): ${categoryRelevance.explanation}`)
+    return finish('EXCLUDED_CATEGORY')
+  }
+
+  // 3. Conflicting free-from claims or multi-source conflicts
+  if (ev.allergenStatus === 'CONFLICTING' || ev.conflictingClaims) {
+    return finish('CONFLICTING_EVIDENCE')
+  }
+
+  // 4. Unsupported language check
+  if (ev.reasons.some((r) => r.includes('UNSUPPORTED_LANGUAGE'))) {
+    return finish('REQUIRES_LANGUAGE_REVIEW')
+  }
+
+  // 5. Missing, blank, placeholder, truncated, or unconfirmed label evidence
+  const labelMissingOrPlaceholder =
+    !item.labelComplete ||
+    !ev.labelComplete ||
+    ev.allergenStatus === 'UNKNOWN' ||
+    isPlaceholderIngredientsText(rawIng) ||
+    isTruncatedIngredientsText(rawIng) ||
+    isPlaceholderAllergenStatement(rawStmt)
+
+  if (labelMissingOrPlaceholder) {
+    return finish('REQUIRES_LABEL_REVIEW')
+  }
+
+  // 6. Foreign currency mismatch (always non-eligible until confirmed in shopping currency)
+  const isCurrencyMismatch = Boolean(
+    pe?.status === 'CURRENCY_MISMATCH' || (hasPriceNum && item.currency && item.currency !== currency)
+  )
+  if (isCurrencyMismatch) {
+    return {
+      canonicalStatus: 'REQUIRES_PRICE',
+      bucket: 'CURRENCY_MISMATCH',
+      evaluation: ev,
+      categoryRelevance,
+      eligibleForRecommendation: false,
+      reasons,
+    }
+  }
+
+  // 7. Stale evidence (> 180d label OR > 365d price observation)
+  const nowMs = options?.nowMs ?? Date.now()
+  const labelStale = ev.reasons.some((r) => r.includes('days old (> 180 days)'))
+  const obsMs = pe?.observedAt ? Date.parse(pe.observedAt) : NaN
+  const priceExpiredByAge = Number.isFinite(obsMs) && nowMs - obsMs > 365 * 24 * 60 * 60 * 1000
+  if (labelStale || pe?.status === 'PRICE_EXPIRED' || priceExpiredByAge) {
+    return finish('EXCLUDED_STALE_EVIDENCE')
+  }
+
+  // 8. Category unverified or unpermitted Tier 3 adjacent format
+  if (categoryRelevance) {
+    if (categoryRelevance.tier === 'CATEGORY_UNVERIFIED') {
+      reasons.push(`Needs Review (REQUIRES_CATEGORY_REVIEW): ${categoryRelevance.explanation}`)
+      return finish('REQUIRES_CATEGORY_REVIEW')
+    }
+    if (categoryRelevance.tier === 'TIER_3_ADJACENT' && !options?.allowAdjacentFormats) {
+      reasons.push(`Needs Review (ADJACENT_FORMAT): ${categoryRelevance.explanation}`)
+      return finish('REQUIRES_CATEGORY_REVIEW')
+    }
+  }
+
+  // 9. Local price & budget checks
+  if (!hasLocalConfirmedPrice) {
+    return finish('REQUIRES_PRICE')
+  }
+  if (maxBudget !== undefined && ev.budgetStatus === 'OVER_BUDGET') {
+    return finish('EXCLUDED_BUDGET')
+  }
+
+  if (ev.status !== 'candidate') {
+    return finish('REQUIRES_LABEL_REVIEW')
+  }
+
+  return finish('ELIGIBLE_UNDER_CURRENT_RULES')
+}
+
 export function classifyCanonicalEligibility(
   item: Record<string, unknown>,
   constraints: Constraint[],
   currency: 'INR' | 'AED' | 'USD' | 'GBP',
   maxBudget: number | undefined
 ): CanonicalEligibilityBucket {
-  const pe = (item.priceEvidence && typeof item.priceEvidence === 'object' ? item.priceEvidence : null) as PriceEvidence | null
-  const hasLocalConfirmedPrice =
-    typeof item.price === 'number' &&
-    Number.isFinite(item.price) &&
-    item.currency === currency &&
-    (!pe || (pe.status !== 'CURRENCY_MISMATCH' && pe.status !== 'FOREIGN_PRICE' && pe.status !== 'PRICE_EXPIRED')) &&
-    (!pe || isLocallyConfirmedPriceStatus(pe.status) || pe.status === 'HISTORICAL_PRICE')
-
-  const ev = evaluateDeterministicSafety(
-    {
-      id: String(item.id || ''),
-      name: String(item.name || ''),
-      ingredients: String(item.ingredients || ''),
-      allergenStatement: String(item.allergenStatement || ''),
-      labelComplete: Boolean(item.labelComplete),
-      evidenceSource: String(item.evidenceSource || ''),
-      sourceType: 'OPEN_FOOD_FACTS_CROWDSOURCED',
-      verificationStatus: 'CROWDSOURCED_COMMUNITY',
-      evidenceLimitations: [],
-      price: hasLocalConfirmedPrice ? (item.price as number) : undefined,
-      currency: hasLocalConfirmedPrice ? currency : undefined,
-    },
-    constraints,
-    maxBudget,
-    currency,
-    'lte'
-  )
-
-  if (ev.allergenStatus === 'CONTAINS' || ev.allergenStatus === 'MAY_CONTAIN') {
-    return 'ALLERGEN_CONFLICT'
-  }
-  if (!item.labelComplete || ev.allergenStatus === 'UNKNOWN' || ev.allergenStatus === 'CONFLICTING') {
-    return 'NEEDS_LABEL_VERIFICATION'
-  }
-  if (pe?.status === 'CURRENCY_MISMATCH' || (typeof item.price === 'number' && item.currency && item.currency !== currency)) {
-    return 'CURRENCY_MISMATCH'
-  }
-  if (pe?.status === 'PRICE_EXPIRED') {
-    return 'NEEDS_PRICE'
-  }
-  if (maxBudget !== undefined) {
-    if (!hasLocalConfirmedPrice) return 'NEEDS_PRICE'
-    if (ev.budgetStatus === 'OVER_BUDGET') return 'OVER_BUDGET'
-  }
-  if (!hasLocalConfirmedPrice) return 'NEEDS_PRICE'
-  return ev.status === 'candidate' ? 'ELIGIBLE' : 'INSUFFICIENT_EVIDENCE'
+  return evaluateCanonicalProductEligibility(item, constraints, currency, maxBudget).bucket
 }
 
 export interface GuardianEventRecord {
@@ -143,8 +335,8 @@ export function generateRescueQueries(originalQuery: string, originalBrand?: str
     categoryTags.push('en:chocolate-truffles', 'en:dark-chocolates', 'en:chocolates')
     synonyms.push('dark chocolate', 'plain dark chocolate', 'chocolate truffles', 'dark chocolate confectionery')
     brandAlternatives.push('vegan dark chocolate', 'cocoa bar', 'dark chocolate bar', 'allergy-friendly chocolate')
-    if (active.has('milk')) restrictionAwareQueries.push('dairy free chocolate', 'milk free chocolate')
-    if (active.has('soy')) restrictionAwareQueries.push('soy free chocolate', 'dark chocolate sunflower lecithin', 'chocolate without soy lecithin')
+    if (active.has('milk')) restrictionAwareQueries.push('dairy free chocolate', 'milk free chocolate', 'vegan solid chocolate')
+    if (active.has('soy')) restrictionAwareQueries.push('soy free chocolate', 'chocolate with sunflower lecithin')
     if (active.has('tree_nut')) restrictionAwareQueries.push('nut free dark chocolate')
     if (restrictionAwareQueries.length === 0) restrictionAwareQueries.push('dairy free chocolate', 'soy free chocolate', 'vegan dark chocolate')
     multilingualQueries.push('chocolat noir sans lait', 'شوكولاتة داكنة')
