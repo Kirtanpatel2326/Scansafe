@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   description: "Scan packaged-food labels to understand listed ingredients, nutrition facts, and potential allergens with AI vision.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "ScanSafe Guardian AI 2.3.9 — Food Safety & Label Intelligence",
+    title: "ScanSafe Guardian AI 2.3.10 — Food Safety & Label Intelligence",
     description: "Evidence-first packaged food verification, autonomous Guardian AI shopping assistant, and deterministic allergen & dietary screening.",
     url: "https://scansafe.co.in",
     siteName: "ScanSafe",

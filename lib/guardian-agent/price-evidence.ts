@@ -282,9 +282,13 @@ export function formatPriceEvidenceDisplay(params: {
         : pe.status === 'OBSERVED_LOCAL_PRICE'
         ? 'Observed local price'
         : 'User-confirmed local price';
+    const provenanceMeta = [
+      pe.store || pe.location ? `${[pe.store, pe.location].filter(Boolean).join(' · ')}` : null,
+      pe.observedAt ? `Observed ${pe.observedAt.slice(0, 10)}` : null,
+    ].filter(Boolean).join(' · ');
     return {
       primaryLabel: `${params.shoppingCurrency} ${pe.amount!.toFixed(2)}`,
-      secondaryNote: `${statusLabel}${foreignRef}`,
+      secondaryNote: `${statusLabel}${provenanceMeta ? ` · ${provenanceMeta}` : ''}${foreignRef}`,
       isForeign: false,
       isMissing: false,
       isUnknownCurrency: false,

@@ -1,12 +1,12 @@
 /**
- * ScanSafe Guardian AI 2.3.9 — End-to-End Real Chrome CDP Browser Verification
+ * ScanSafe Guardian AI 2.3.10 — End-to-End Real Chrome CDP Browser Verification
  *
  * Verifies real browser interactions on rendered Next.js UI:
  * 1) /guardian/agent manual evidence -> Transfer to Smart Swap -> preserves budget, currency, constraints, original product
  * 2) "Scan Another Alternative" drawer -> second product comparison (Original AED 21 vs Alt AED 10 under AED 12)
- * 3) Approving clean second product updates Connected Shopping Basket IMMEDIATELY inside /guardian/agent -> Smart Basket v2.3.9 (remaining AED 2.00)
+ * 3) Approving clean second product updates Connected Shopping Basket IMMEDIATELY inside /guardian/agent -> Smart Basket v2.3.10 (remaining AED 2.00)
  * 4) Full page reload preserves Smart Basket & session without empty-mount overwrite!
- * 5) Captures clean screenshots into docs/submission_2.3.9/screenshots/
+ * 5) Captures clean screenshots into docs/submission_2.3.10/screenshots/
  */
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -17,7 +17,7 @@ import path from 'node:path'
 const BASE_URL = (process.env.BASE_URL || 'http://127.0.0.1:3099').replace(/\/$/, '')
 const CHROME_PATH = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const DEBUG_PORT = Number(process.env.CDP_PORT || 9335)
-const SHOT_DIR = process.env.SCREENSHOT_DIR || path.resolve('docs/submission_2.3.9/screenshots')
+const SHOT_DIR = process.env.SCREENSHOT_DIR || path.resolve('docs/submission_2.3.10/screenshots')
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -113,7 +113,7 @@ async function launchChrome() {
 }
 
 async function main() {
-  console.log(`Executing v2.3.9 Real Chrome CDP E2E Suite against ${BASE_URL}...\n`)
+  console.log(`Executing v2.3.10 Real Chrome CDP E2E Suite against ${BASE_URL}...\n`)
   const { proc, userDataDir, wsUrl } = await launchChrome()
   const cdp = new CdpClient(wsUrl)
   let passed = 0
@@ -134,9 +134,9 @@ async function main() {
     await sleep(1500)
     await waitForSelector(cdp, 'h1')
     const champTitle = await cdp.eval(`document.body.innerText`)
-    assert.ok(champTitle.includes('2.3.9'), 'Championship page must show 2.3.9')
+    assert.ok(champTitle.includes('2.3.10'), 'Championship page must show 2.3.10')
     await cdp.screenshot('championship_desktop_239.png')
-    pass('CDP 01. /championship renders v2.3.9 cleanly on desktop (1440x900)')
+    pass('CDP 01. /championship renders v2.3.10 cleanly on desktop (1440x900)')
 
     // Mobile responsive + Arabic RTL switch on /championship
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
@@ -147,7 +147,7 @@ async function main() {
       const btn = Array.from(document.querySelectorAll('button')).find(b => b.innerText.includes('العربية'));
       if (btn) btn.click();
     })()`)
-    await sleep(300)
+    await waitForSelector(cdp, '[dir="rtl"]', 6000)
     const dirRtl = await cdp.eval(`document.querySelector('[dir="rtl"]') !== null`)
     assert.equal(dirRtl, true, 'Arabic RTL container must activate')
     await cdp.screenshot('championship_mobile_rtl_239.png')
@@ -221,7 +221,7 @@ async function main() {
     await sleep(300)
 
     await cdp.eval(`(() => {
-      const btn = Array.from(document.querySelectorAll('button')).find(b => b.innerText.includes('Smart Swap v2.3.9'));
+      const btn = Array.from(document.querySelectorAll('button')).find(b => b.innerText.includes('Smart Swap v2.3.10'));
       if (btn) btn.click();
     })()`)
     await sleep(500)
@@ -296,7 +296,7 @@ async function main() {
 
     // Switch to Smart Basket tab in /guardian/agent & verify AED 10.00 / Remaining AED 2.00
     await cdp.eval(`(() => {
-      const b = Array.from(document.querySelectorAll('button')).find(x => x.innerText.includes('Smart Basket v2.3.9'));
+      const b = Array.from(document.querySelectorAll('button')).find(x => x.innerText.includes('Smart Basket v2.3.10'));
       if (b) b.click();
     })()`)
     await waitForSelector(cdp, '[data-testid="connected-session-basket"]')
@@ -311,7 +311,7 @@ async function main() {
     await cdp.send('Page.reload', { ignoreCache: false })
     await sleep(1600)
     await cdp.eval(`(() => {
-      const b = Array.from(document.querySelectorAll('button')).find(x => x.innerText.includes('Smart Basket v2.3.9'));
+      const b = Array.from(document.querySelectorAll('button')).find(x => x.innerText.includes('Smart Basket v2.3.10'));
       if (b) b.click();
     })()`)
     await waitForSelector(cdp, '[data-testid="connected-session-basket"]')
@@ -320,7 +320,7 @@ async function main() {
     pass('CDP 05. Full page refresh preserves Smart Basket & session cleanly')
 
     assert.equal(cdp.consoleErrors.length, 0, `Unexpected browser console errors: ${cdp.consoleErrors.join('; ')}`)
-    console.log(`\n✅ ScanSafe 2.3.9 Real Chrome CDP E2E Suite Passed: ${passed}/${passed} assertions (0 console errors).`)
+    console.log(`\n✅ ScanSafe 2.3.10 Real Chrome CDP E2E Suite Passed: ${passed}/${passed} assertions (0 console errors).`)
   } finally {
     await cdp.close().catch(() => {})
     proc.kill('SIGKILL')
@@ -329,6 +329,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('❌ CDP v2.3.9 E2E failed:', err)
+  console.error('❌ CDP v2.3.10 E2E failed:', err)
   process.exit(1)
 })

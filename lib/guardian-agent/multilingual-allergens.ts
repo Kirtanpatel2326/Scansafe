@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.9 — Canonical Precompiled Multilingual Allergen Knowledge Base
+ * ScanSafe Guardian AI 2.3.10 — Canonical Universal Fail-Closed Multilingual Allergen KB
  *
  * Single authoritative, versioned vocabulary and precompiled matching pipeline shared
  * across deterministic verifier, canonical eligibility engine, approval gate, Smart Swap,
@@ -26,7 +26,7 @@
 
 import type { Constraint } from './orchestrator/types'
 
-export const ALLERGEN_KB_VERSION = '2.3.9'
+export const ALLERGEN_KB_VERSION = '2.3.10'
 
 export const MAX_INGREDIENT_SCREEN_CHARS = 12000
 
@@ -36,11 +36,18 @@ export const SUPPORTED_ALLERGEN_LANGUAGES = [
 ] as const
 
 export const PARTIAL_COVERAGE_ALERT_SCRIPTS = [
+  'Tamil',
+  'Bengali',
+  'Telugu',
+  'Kannada',
+  'Malayalam',
+  'Gurmukhi',
   'CJK / Japanese',
   'Korean Hangul',
   'Thai',
   'Hebrew',
   'Cyrillic',
+  'Non-verified Unicode script',
 ] as const
 
 export type SupportedLanguageCode = typeof SUPPORTED_ALLERGEN_LANGUAGES[number]
@@ -141,11 +148,15 @@ export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
     // ar / hi / gu
     'فول سوداني', 'الفول السوداني', 'فول سودانى', 'زبدة الفول السوداني', 'كاكاوية',
     'मूंगफली', 'મગફળી', 'સીંગદાણા',
-    // reviewed partial-coverage triggers (ru / zh / ja / ko — script still triggers language review if not excluded)
+    // reviewed partial-coverage triggers (ru / zh / ja / ko / ta / bn / id-ms / etc.)
     'арахис', 'арахиса', 'арахисом', 'арахисовая паста',
     '花生', '落花生', '花生酱',
     'ピーナッツ',
     '땅콩',
+    'வேர்க்கடலை', 'நிலக்கடலை',
+    'চিনাবাদাম',
+    'kacang tanah', 'selai kacang',
+    'đậu phộng', 'lạc',
   ],
   tree_nut: [
     // en (generic + specific tree nuts; peanut handled strictly separately)
@@ -196,11 +207,15 @@ export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
     'مكسرات', 'لوز', 'كاجو', 'جوز', 'بندق', 'فستق', 'فستق حلبي', 'عين الجمل', 'بيكان', 'ماكاديميا', 'جوز البرازيل',
     'काजू', 'बादाम', 'अखरोट', 'पिस्ता', 'हेजलनट', 'मेवे',
     'કાજુ', 'બદામ', 'અખરોટ', 'પિસ્તા', 'સૂકો મેવો',
-    // reviewed partial-coverage triggers (ru / zh / ja / ko)
+    // reviewed partial-coverage triggers (ru / zh / ja / ko / ta / bn / id-ms / etc.)
     'орехи', 'орехов', 'орех', 'миндаль', 'миндаля', 'кешью', 'фундук', 'фундука', 'грецкий орех', 'грецкие орехи', 'фисташки', 'фисташек', 'пекан', 'макадамия',
     '坚果', '木本坚果', '杏仁', '巴旦木', '腰果', '核桃', '榛子', '开心果', '夏威夷果', '碧根果',
     'アーモンド', 'カシューナッツ', 'くるみ', 'クルミ', 'ヘーゼルナッツ', 'ピスタチオ', 'マカダミアナッツ', 'ナッツ',
     '견과류', '캐슈넛', '아몬드', '호두', '헤이즐넛', '피스타치오',
+    'முந்திரி', 'பாதாம்', 'பிஸ்தா', 'வால்நட்', 'கொட்டைகள்', 'மரக்கொட்டை',
+    'কাজু', 'কাজুবাদাম', 'বাদাম', 'পেস্তা', 'আখরোট',
+    'kacang mete', 'kacang mede', 'kacang almond', 'kacang kenari', 'kacang hazelnut', 'kacang pistachio', 'kacang pohon', 'kacang-kacangan', 'kacang', 'kemiri',
+    'hạt điều', 'hạnh nhân', 'óc chó',
   ],
   milk: [
     // en
@@ -242,11 +257,16 @@ export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
     'بروتين الحليب', 'مشتقات الحليب', 'مصل اللبن', 'لبن', 'زبدة', 'سمن', 'لاكتوز', 'سكر الحليب', 'جبن', 'جبنة', 'كريمة', 'قشطة', 'كازين',
     'दूध', 'दूध पाउडर', 'मक्खन', 'घी', 'पनीर', 'मट्ठा', 'क्रीम', 'दही', 'लैक्टोज',
     'દૂધ', 'દૂધ પાવડર', 'માખણ', 'ઘી', 'પનીર', 'ક્રીમ', 'દહીં', 'લેક્ટોઝ',
-    // reviewed partial-coverage triggers (ru / zh / ja / ko)
+    // reviewed partial-coverage triggers (ru / zh / ja / ko / ta / bn / id-ms / te / ml / kn / pa / vi / sw)
     'молоко', 'молока', 'молоком', 'молочный', 'молочного', 'сухое молоко', 'сливки', 'сливок', 'сливочное масло', 'масло сливочное', 'казеин', 'сыворотка', 'молочная сыворотка', 'лактоза', 'сыр',
     '牛奶', '牛乳', '奶粉', '全脂奶粉', '脱脂奶粉', '乳制品', '乳成分', '乳清', '酪蛋白', '黄油', '奶油', '奶酪', '乳糖',
     '全粉乳', '脱脂粉乳', 'ホエイ', 'カゼイン', 'バター', 'チーズ', 'クリーム', '生クリーム',
     '우유', '유당', '유청', '카제인', '버터', '치즈', '분유',
+    'பால்', 'பால் பவுடர்', 'பால் பொருட்கள்', 'வெண்ணெய்', 'நெய்', 'தயிர்', 'பனீர்', 'மோர்', 'லாக்டோஸ்',
+    'দুধ', 'গুঁড়ো দুধ', 'দুগ্ধজাত', 'মাখন', 'ঘি', 'পনির', 'দই', 'ছানা', 'হোয়ে', 'ল্যাকটোজ',
+    'পালে', 'పాలు', 'പാൽ', 'ಹಾಲು', 'ਦੁੱਧ',
+    'susu', 'susu bubuk', 'bubuk susu', 'susu skim', 'susu full cream', 'lemak susu', 'padatan susu', 'protein susu', 'gula susu', 'tenusu', 'serbuk susu', 'mentega', 'keju', 'laktosa', 'dadih', 'krim susu',
+    'sữa', 'sữa bột', 'bơ sữa', 'maziwa',
   ],
   egg: [
     'egg', 'eggs', 'albumin', 'albumen', 'ovalbumin', 'mayonnaise', 'meringue', 'lysozyme',
@@ -270,6 +290,7 @@ export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
     '鸡蛋', '蛋类', '全蛋', '蛋清', '蛋黄', '鸡蛋白',
     '卵', '鶏卵', '卵白', '卵黄',
     '달걀', '계란', '난백',
+    'முட்டை', 'ডিম', 'telur', 'trứng',
   ],
   soy: [
     // en
@@ -296,11 +317,15 @@ export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
     'صويا', 'فول الصويا', 'ليسيثين الصويا', 'بروتين الصويا', 'زيت الصويا', 'دقيق الصويا',
     'सोया', 'सोयाबीन', 'सोया लेसिथिन',
     'સોયા', 'સોયાબીન', 'સોયા લેસિથિન',
-    // reviewed partial-coverage triggers (ru / zh / ja / ko)
+    // reviewed partial-coverage triggers (ru / zh / ja / ko / ta / bn / id-ms / vi)
     'соя', 'сои', 'сою', 'соевый', 'соевый лецитин', 'соевого лецитина', 'соевый белок', 'изолят соевого белка', 'соевая мука',
     '大豆', '黄豆', '大豆卵磷脂', '大豆蛋白', '豆粉',
     '大豆レシチン', '大豆たんぱく',
     '대두', '대두레시틴', '콩',
+    'சோயா', 'சோயா லெசித்தின்', 'சோயாபீன்',
+    'সয়া', 'সয়াবিন', 'সয়া লেসিথিন',
+    'kedelai', 'kacang kedelai', 'lesitin kedelai', 'protein kedelai', 'tepung kedelai', 'soya lesitin',
+    'đậu nành', 'đậu tương',
   ],
   wheat: [
     'wheat', 'wheat flour', 'whole wheat', 'maida', 'semolina', 'durum', 'atta', 'spelt', 'farina', 'couscous', 'bulgur', 'graham', 'emmer', 'einkorn',
@@ -311,6 +336,7 @@ export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
     'गेहूं', 'મેંદો', 'ઘઉં',
     'пшеница', 'пшеницы', 'пшеничная мука', 'пшеничный',
     '小麦', '小麦粉', '밀', '밀가루',
+    'கோதுமை', 'গম', 'ময়দা', 'gandum', 'tepung terigu', 'lúa mì',
   ],
   gluten: [
     'gluten', 'wheat', 'barley', 'rye', 'malt', 'triticale', 'spelt', 'brewer\'s yeast',
@@ -331,6 +357,7 @@ export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
     'तिल', 'તલ',
     'кунжут', 'кунжута', 'кунжутное масло', 'тахини',
     '芝麻', 'ごま', 'ゴマ', '胡麻', '참깨',
+    'எள்', 'তিল', 'wijen', 'bijan', 'mè', 'vừng',
   ],
   crustacean: ['crustacean', 'crustaceans', 'shellfish', 'shrimp', 'prawn', 'prawns', 'crab', 'lobster', 'crayfish', 'krill', 'crustacés', 'krebstiere', 'crevette', 'gambas', 'قشريات', 'روبيان', 'جمبري', 'كابوريا', 'ракообразные', 'креветки', 'креветок', 'краб', '甲壳类', 'えび', 'エビ', 'かに', 'カニ', '새우', '갑각류'],
   fish: ['fish', 'fishes', 'salmon', 'tuna', 'cod', 'anchovy', 'anchovies', 'tilapia', 'halibut', 'trout', 'surimi', 'poisson', 'fisch', 'pescado', 'pesce', 'peixe', 'vis', 'kala', 'fisk', 'ryba', 'balık', 'ψάρι', 'سمك', 'أسماك', 'تونة', 'سلمون', 'मछली', 'માછલી', 'рыба', 'рыбы', '鱼类', '생선', '어류'],
@@ -387,7 +414,7 @@ export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
  * or `منشأة تتعامل مع` ("facility handling"), NEVER bare `يحتوي على` ("contains")!
  */
 export const MULTILINGUAL_PRECAUTIONARY_REGEX =
-  /(?:may\s+contain|traces?\s+of|peut\s+contenir|traces?\s+[eé]ventuelles?|kann\s+spuren\s+(?:von\s+)?enthalten|spuren\s+von|kann\s+.*?\s+enthalten\s+sein|puede\s+contener|trazas?\s+de|pu[oò]\s+contenere|tracce\s+di|pode\s+conter|vest[ií]gios\s+de|kan\s+sporen\s+bevatten|saattaa\s+sis[aä]lt[aä][aä]|kan\s+inneh[aå]lla\s+sp[aå]r|kan\s+indeholde\s+spor|kan\s+inneholde\s+spor|mo[zż]e\s+zawiera[cć]|izler\s+i[cç]erebilir|ενδέχεται\s+να\s+περιέχει|قد\s+يحتوي(?:\s+على)?|آثار\s+من|تم\s+تصنيعه\s+في\s+منشأ[ةه]\s+تتعامل\s+مع|في\s+منشأ[ةه]\s+تتعامل\s+مع|может\s+содержать|следы(?:\s+других)?|на\s+(?:одном|том\s+же)\s+оборудовании|可能含有|或含有|生产(?:线|车间|设备).*?也(?:生产|加工)|同じ(?:製造ライン|工場|設備)|(?:含む|使用した)製品を(?:製造|生産)|コンタミネーション|혼입\s*가능|같은\s*(?:제조시설|생산라인)|shared\s+(?:equipment|facility|line)|(?:manufactured|processed|made|produced|packaged|handled)\s+(?:on|in)|cross.contact)/iu
+  /(?:may\s+contain|traces?\s+of|peut\s+contenir|traces?\s+[eé]ventuelles?|kann\s+spuren\s+(?:von\s+)?enthalten|spuren\s+von|kann\s+.*?\s+enthalten\s+sein|puede\s+contener|trazas?\s+de|pu[oò]\s+contenere|tracce\s+di|pode\s+conter|vest[ií]gios\s+de|kan\s+sporen\s+bevatten|saattaa\s+sis[aä]lt[aä][aä]|kan\s+inneh[aå]lla\s+sp[aå]r|kan\s+indeholde\s+spor|kan\s+inneholde\s+spor|mo[zż]e\s+zawiera[cć]|izler\s+i[cç]erebilir|ενδέχεται\s+να\s+περιέχει|قد\s+يحتوي(?:\s+على)?|آثار\s+من|تم\s+تصنيعه\s+في\s+منشأ[ةه]\s+تتعامل\s+مع|في\s+منشأ[ةه]\s+تتعامل\s+مع|может\s+содержать|следы(?:\s+других)?|на\s+(?:одном|том\s+же)\s+оборудовании|可能含有|或含有|生产(?:线|车间|设备).*?也(?:生产|加工)|同じ(?:製造ライン|工場|設備)|(?:含む|使用した)製品を(?:製造|生産)|コンタミネーション|혼입\s*가능|같은\s*(?:제조시설|생산라인)|dapat\s+mengandung|mungkin\s+mengandung|bisa\s+mengandung|mungkin\s+mengandungi|có\s+thể\s+chứa|shared\s+(?:equipment|facility|line)|(?:manufactured|processed|made|produced|packaged|handled)\s+(?:on|in)|cross.contact)/iu
 
 export interface CompiledAllergenMatcher {
   alias: string
@@ -414,13 +441,14 @@ function buildBoundaryRegex(needle: string, globalFlag: boolean): RegExp {
     // directly after a Unicode non-letter boundary without blind arbitrary prefix stripping.
     const prefixGroup = '(?:[وفبلك]?ال|لل|[وفبلك])?'
     return new RegExp(
-      `(?:^|[^\\p{L}\\p{N}])${prefixGroup}${escaped}(?:[^\\p{L}\\p{N}]|$)`,
+      `(?:^|[^\\p{L}\\p{N}\\p{M}])${prefixGroup}${escaped}(?:[^\\p{L}\\p{N}\\p{M}]|$)`,
       globalFlag ? 'igu' : 'iu'
     )
   }
   if (isNonAscii) {
+    // Include \p{M} (combining vowel signs / virama in Indic & Tamil/Bengali scripts) in word boundary checks.
     return new RegExp(
-      `(?:^|[^\\p{L}\\p{N}])${escaped}(?:[^\\p{L}\\p{N}]|$)`,
+      `(?:^|[^\\p{L}\\p{N}\\p{M}])${escaped}(?:[^\\p{L}\\p{N}\\p{M}]|$)`,
       globalFlag ? 'igu' : 'iu'
     )
   }
@@ -642,7 +670,16 @@ export function matchGermanCompoundOnSurface(
   return null
 }
 
+const UNVERIFIED_UNICODE_SCRIPT_LETTER_RE =
+  /(?![\p{Script=Latin}\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Gujarati}\p{Script=Greek}])\p{L}/u
+
 const SCRIPT_DETECTORS: Array<{ label: string; regex: RegExp }> = [
+  { label: 'Tamil', regex: /[\u0B80-\u0BFF]/ },
+  { label: 'Bengali', regex: /[\u0980-\u09FF]/ },
+  { label: 'Telugu', regex: /[\u0C00-\u0C7F]/ },
+  { label: 'Kannada', regex: /[\u0C80-\u0CFF]/ },
+  { label: 'Malayalam', regex: /[\u0D00-\u0D7F]/ },
+  { label: 'Gurmukhi', regex: /[\u0A00-\u0A7F]/ },
   { label: 'CJK / Japanese', regex: /[\u4E00-\u9FFF\u3040-\u30FF]/ },
   { label: 'Korean Hangul', regex: /[\uAC00-\uD7AF]/ },
   { label: 'Thai', regex: /[\u0E00-\u0E7F]/ },
@@ -651,8 +688,10 @@ const SCRIPT_DETECTORS: Array<{ label: string; regex: RegExp }> = [
 ]
 
 /**
- * Checks whether an ingredient/allergen text uses a script outside verified 17-language coverage
- * (e.g. CJK, Korean Hangul, Thai, Hebrew, Cyrillic). Fail-closed -> NEEDS_REVIEW / REQUIRES_LANGUAGE_REVIEW.
+ * Checks whether an ingredient/allergen text uses ANY Unicode script outside verified
+ * 17-language full coverage (allowlist: Latin, Arabic, Devanagari, Gujarati, Greek).
+ * Automatically fails closed for Tamil, Bengali, Telugu, Kannada, Malayalam, CJK, Cyrillic,
+ * Hangul, Thai, Hebrew, and ANY other non-verified Unicode script.
  */
 export function detectUnsupportedIngredientLanguage(rawText: string): {
   unsupported: boolean
@@ -666,6 +705,9 @@ export function detectUnsupportedIngredientLanguage(rawText: string): {
     if (det.regex.test(s)) {
       detectedScripts.push(det.label)
     }
+  }
+  if (detectedScripts.length === 0 && UNVERIFIED_UNICODE_SCRIPT_LETTER_RE.test(s)) {
+    detectedScripts.push('Non-verified Unicode script')
   }
   return {
     unsupported: detectedScripts.length > 0,
@@ -727,7 +769,7 @@ const LEADING_DECLARATION_PREFIX_RE =
 
 const SEMANTIC_PLACEHOLDER_BODY_RES: RegExp[] = [
   /^no\s+explicit\s+allergen\s+(?:tags|declaration|info|information)(?:\s+in\s+public\s+record)?\.?$/i,
-  /^(?:allergen\s+(?:info|information|declaration)\s+)?(?:is\s+)?(?:unavailable|not\s+available|not\s+specified|not\s+declared|not\s+listed|not\s+provided|unknown|missing|unrecorded|unverified)\.?$/i,
+  /^(?:allergen\s+(?:info|information|declaration)\s+)?(?:is\s+)?(?:unavailable|not\s+available|not\s+specified|not\s+declared|not\s+listed|not\s+provided|not\s+verified|unknown|missing|unrecorded|unverified)\.?$/i,
   /^(?:ingredients?\s+(?:list|info|information)?\s+)?(?:is\s+)?(?:unavailable|not\s+available|not\s+specified|unknown|missing|unrecorded|unpopulated(?:\s+in\s+public\s+database\s+record)?)\.?$/i,
   /^no\s+(?:data|info|information)\s*(?:provided|available|recorded|found)?\.?$/i,
   /^(?:see|check|refer\s+to|consult)\s+(?:packaging|package|label|physical\s+label|manufacturer)\.?$/i,
@@ -937,6 +979,98 @@ function scanSurfaceForConstraints(
   return { matched, phrases }
 }
 
+const UNSUPPORTED_LATIN_INTRODUCER_RE =
+  /^\s*(?:mengandung|mengandungi|dapat\s+mengandung|bisa\s+mengandung|mungkin\s+mengandung|tartalmaz|nyomokban|obsahuje|může\s+obsahovat|môže\s+obsahovať|conține|contine|poate\s+conține|sadrži|može\s+sadržavati|vsebuje|sisaldab|satur|sudėtyje|bevat\s+sporen\s+niet_unused)\b/iu
+
+const UNSUPPORTED_LATIN_BODY_MARKER_RE =
+  /(?:^|[^\p{L}\p{N}])(?:mengandung|mengandungi|dapat\s+mengandung|mungkin\s+mengandung|bisa\s+mengandung|bahan[- ]bahan|kandungan|gula\s+pasir|lemak\s+nabati|garam\s+dapur|inaweza\s+kuwa\s+na|maziwa|viungo|sukari|tartalmaz|nyomokban|összetevők|összetevok|obsahuje|složení|může\s+obsahovat|môže\s+obsahovať|zloženie|poate\s+conține|conține|contine|sadrži|može\s+sadržavati|sastojci|vsebuje|sestavine|thành\s+phần|có\s+thể\s+chứa|dị\s+ứng|kacang\s+tanah|kacang\s+mete|kedelai|bubuk\s+susu|susu\s+bubuk)(?:[^\p{L}\p{N}]|$)/iu
+
+const VERIFIED_DECLARATION_WORDS = new Set([
+  'contains', 'contain', 'allergen', 'allergens', 'allergeninfo', 'information', 'info',
+  'may', 'can', 'could', 'might', 'trace', 'traces', 'of', 'the', 'a', 'an', 'and', 'or',
+  'in', 'on', 'at', 'by', 'to', 'with', 'for', 'from', 'without', 'no', 'none', 'not',
+  'is', 'are', 'be', 'as', 'any', 'all', 'also', 'other', 'only', 'per', 'under', 'into',
+  'via', 'same', 'that', 'which', 'both', 'declared', 'stated', 'listed', 'present', 'known',
+  'major', 'common', 'product', 'products', 'food', 'foods', 'item', 'manufactured', 'processed',
+  'made', 'produced', 'packaged', 'packed', 'handled', 'shared', 'dedicated', 'certified',
+  'facility', 'facilities', 'plant', 'factory', 'line', 'lines', 'equipment', 'machinery',
+  'handles', 'processes', 'uses', 'claim', 'front', 'pack', 'synthetic', 'package', 'label', 'warning',
+  'note', 'derived', 'source', 'sources', 'free', 'pure', '100', 'spices', 'spice', 'coconut',
+  'oats', 'oat', 'salt', 'sugar', 'water', 'cocoa', 'cacao', 'oil', 'oils', 'natural', 'flavor',
+  'flavour', 'flavoring', 'flavouring', 'flavors', 'flavours', 'extract', 'extracts', 'corn',
+  'maize', 'rice', 'potato', 'barley', 'rye', 'cereals', 'containing', 'beans', 'seeds', 'nuts',
+  'nut', 'dairy', 'sulphur', 'sulfur', 'dioxide', 'sulphites', 'sulfites', 'crustaceans',
+  'molluscs', 'mollusks', 'lupin', 'celery', 'mustard', 'sesame', 'soybeans', 'soy', 'soya',
+  'peanuts', 'peanut', 'wheat', 'egg', 'eggs', 'milk', 'gluten', 'fish', 'shellfish', 'tree',
+  // Verified 17-language boilerplate words for EU / non-English supported labels
+  'enthaelt', 'enthalt', 'kann', 'spuren', 'von', 'enthalten', 'sein', 'milchfrei', 'nussfrei',
+  'laktosefrei', 'glutenfrei', 'ohne', 'frei', 'contient', 'peut', 'contenir', 'eventuelles',
+  'sans', 'aucun', 'aucune', 'traces', 'laitier', 'contiene', 'puede', 'trazas', 'sin',
+  'ninguno', 'puo', 'contenere', 'tracce', 'di', 'senza', 'pode', 'conter', 'vestigios',
+  'sem', 'kan', 'sporen', 'bevatten', 'zonder', 'saattaa', 'sisaltaa', 'sisaltaa', 'gluteeniton',
+  'laktoositon', 'maidoton', 'innehalla', 'innehaller', 'spar', 'utand', 'utan', 'indeholder',
+  'inneholder', 'spor', 'uten', 'moze', 'zawierac', 'zawiera', 'sladowe', 'ilosci', 'bez',
+  'icerebilir', 'icerir', 'izler', 'yoktur', 'en', 'fr', 'de', 'es', 'it', 'nl', 'pt', 'fi',
+  'sv', 'da', 'no', 'pl', 'tr', 'el', 'ar', 'hi', 'gu', 'id',
+])
+
+function detectUnresolvedLatinOrLanguage(
+  fieldName: EvidenceFieldName,
+  text: string
+): { unresolved: boolean; reason: string | null } {
+  const trimmed = (text || '').trim()
+  if (!trimmed) return { unresolved: false, reason: null }
+
+  // Skip placeholder/truncated statements (handled as REQUIRES_LABEL_REVIEW)
+  if (fieldName === 'allergenStatement' && (isPlaceholderAllergenStatement(trimmed) || isTruncatedStatementText(trimmed))) {
+    return { unresolved: false, reason: null }
+  }
+  if (fieldName === 'precautionaryStatement' && isTruncatedStatementText(trimmed)) {
+    return { unresolved: false, reason: null }
+  }
+
+  // Unsupported Latin-script food/allergen language markers (e.g. Indonesian/Malay, Swahili, Romanian, Hungarian, etc.)
+  if (UNSUPPORTED_LATIN_INTRODUCER_RE.test(trimmed) || UNSUPPORTED_LATIN_BODY_MARKER_RE.test(trimmed)) {
+    return {
+      unresolved: true,
+      reason: `${fieldName} contains unsupported Latin-script food/allergen wording; manual language review required.`,
+    }
+  }
+
+  // Inside allergenStatement / precautionaryStatement, ensure EVERY declared Latin term is resolved:
+  // either an explicit negative declaration, a known allergen across ANY canonical class, or verified declaration vocab.
+  if (fieldName === 'allergenStatement' || fieldName === 'precautionaryStatement') {
+    if (EXPLICIT_NEGATIVE_DECLARATION_RE.test(trimmed)) {
+      return { unresolved: false, reason: null }
+    }
+    const stripped = stripDeclarationPrefixes(trimmed)
+    const clauses = stripped.split(/[.;,\n/&()]+/).map((c) => c.trim()).filter(Boolean)
+    for (const clause of clauses) {
+      // Only inspect clauses containing ASCII/Latin letters
+      if (!/[a-zA-Z]/.test(clause)) continue
+      const clauseSurface = prepareNormalizedSurface(clause)
+      const words = foldDiacritics(clauseSurface.normalized)
+        .replace(/[^a-z0-9\s-]/g, ' ')
+        .split(/[\s-]+/)
+        .filter((w) => w.length >= 2 && !/^\d+$/.test(w))
+
+      // Fast-path O(1) vocabulary check avoids scanning 18 allergen regex suites per clean candidate
+      const unknownWords = words.filter((w) => !VERIFIED_DECLARATION_WORDS.has(w))
+      if (unknownWords.length === 0) continue
+
+      const knownInAnyClass = scanSurfaceForConstraints(clauseSurface, ALL_CONSTRAINTS_FOR_AUDIT, true)
+      if (knownInAnyClass.matched.length > 0) continue
+
+      return {
+        unresolved: true,
+        reason: `${fieldName} declares unresolved Latin term(s) [${unknownWords.slice(0, 4).join(', ')}]; fail-closed manual language review required.`,
+      }
+    }
+  }
+
+  return { unresolved: false, reason: null }
+}
+
 /**
  * Canonical 2.3.9 separate-field multilingual analyzer.
  * Evaluates every supplied evidence field independently, preserving raw text while
@@ -1063,16 +1197,23 @@ export function analyzeMultilingualProductEvidence(
     for (const c of mayContainAllergens) mayContainSet.add(c)
     for (const p of matchedPhrases) phraseSet.add(p)
 
+    const unresolvedLatin =
+      matchedAllergens.length === 0 && mayContainAllergens.length === 0
+        ? detectUnresolvedLatinOrLanguage(fieldName, text)
+        : { unresolved: false, reason: null }
+
     let decision: FieldEvidenceAnalysis['decision'] = 'CLEAR_OR_NON_BLOCKING'
     if (matchedAllergens.length > 0) {
       decision = 'EXCLUDED_ALLERGEN'
     } else if (mayContainAllergens.length > 0) {
       decision = 'EXCLUDED_PRECAUTIONARY'
-    } else if (scriptCheck.unsupported) {
+    } else if (scriptCheck.unsupported || unresolvedLatin.unresolved) {
       decision = 'REQUIRES_LANGUAGE_REVIEW'
       requiresLanguageReview = true
       if (!uncertaintyReason) {
-        uncertaintyReason = `${fieldName} uses partial-coverage script (${scriptCheck.detectedScript}); manual verification required.`
+        uncertaintyReason =
+          unresolvedLatin.reason ||
+          `${fieldName} uses partial-coverage or unverified script (${scriptCheck.detectedScript}); manual verification required.`
       }
     } else if (completeness === 'PLACEHOLDER' || completeness === 'TRUNCATED') {
       decision = 'REQUIRES_LABEL_REVIEW'
@@ -1085,7 +1226,7 @@ export function analyzeMultilingualProductEvidence(
       source: sourceLabel,
       detectedScript: detectedScripts.join(', ') || 'Latin/Supported',
       detectedScripts,
-      languageCoverage: scriptCheck.unsupported ? 'PARTIAL_COVERAGE' : 'FULL_COVERAGE',
+      languageCoverage: scriptCheck.unsupported || unresolvedLatin.unresolved ? 'PARTIAL_COVERAGE' : 'FULL_COVERAGE',
       matchedAllergens,
       mayContainAllergens,
       matchedOriginalPhrases: matchedPhrases,

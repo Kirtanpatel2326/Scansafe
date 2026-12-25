@@ -327,16 +327,18 @@ export function evaluateDeterministicSafety(
 
   const translationConflict = fieldAnalysis.translationMismatchReasons.length > 0
 
-  // 5. Determine Allergen Classification Status (FAIL-CLOSED precedence: CONTAINS -> MAY_CONTAIN -> UNSUPPORTED_LANGUAGE/UNKNOWN -> CONFLICTING)
+  // 5. Determine Allergen Classification Status (FAIL-CLOSED precedence: CONTAINS -> MAY_CONTAIN -> UNSUPPORTED_LANGUAGE -> CONFLICTING -> INCOMPLETE/UNKNOWN)
   let allergenStatus: AllergenStatus = 'NO_RESTRICTED_TOKENS_DETECTED'
   if (allergenHits.length > 0) {
     allergenStatus = 'CONTAINS'
   } else if (precautionaryNotice) {
     allergenStatus = 'MAY_CONTAIN'
-  } else if (hasUnsupportedFieldNeedingReview || labelInsufficient || hasUnspecifiedLecithin) {
+  } else if (hasUnsupportedFieldNeedingReview) {
     allergenStatus = 'UNKNOWN'
   } else if (conflictingClaims || translationConflict) {
     allergenStatus = 'CONFLICTING'
+  } else if (labelInsufficient || hasUnspecifiedLecithin) {
+    allergenStatus = 'UNKNOWN'
   }
 
   const uniqueHits = [...new Set(allergenHits)]

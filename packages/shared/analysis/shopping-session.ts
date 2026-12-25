@@ -73,7 +73,7 @@ export interface ReplacementRecord {
 }
 
 export interface UnifiedShoppingSession {
-  version: '2.3.9'
+  version: '2.3.10'
   sessionId: string
   revision: number
   mode: ShoppingSessionMode
@@ -97,7 +97,8 @@ export interface UnifiedShoppingSession {
   updatedAt: string
 }
 
-export const SESSION_STORAGE_KEY = 'scansafe_shopping_session_v239'
+export const SESSION_STORAGE_KEY = 'scansafe_shopping_session_v2310'
+export const LEGACY_SESSION_KEY_239 = 'scansafe_shopping_session_v239'
 export const LEGACY_SESSION_KEY_238 = 'scansafe_shopping_session_v238'
 export const LEGACY_SESSION_KEY_237 = 'scansafe_shopping_session_v237'
 export const LEGACY_SESSION_KEY_236 = 'scansafe_shopping_session_v236'
@@ -132,7 +133,7 @@ export function createInitialShoppingSession(
   constraints: Constraint[] = []
 ): UnifiedShoppingSession {
   return {
-    version: '2.3.9',
+    version: '2.3.10',
     sessionId: createOperationId('sess'),
     revision: 1,
     mode,
@@ -1177,7 +1178,7 @@ export function computeBasketTotals(session: UnifiedShoppingSession): BasketTota
 
 export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShoppingSession | null {
   try {
-    if ((raw.version === '2.3.9' || raw.version === '2.3.8' || raw.version === '2.3.7' || raw.version === '2.3.6' || raw.version === '2.3.5' || raw.version === '2.3.4' || raw.version === '2.3.3' || raw.version === '2.3.2' || raw.version === '2.3.1') && Array.isArray(raw.basket)) {
+    if ((raw.version === '2.3.10' || raw.version === '2.3.9' || raw.version === '2.3.8' || raw.version === '2.3.7' || raw.version === '2.3.6' || raw.version === '2.3.5' || raw.version === '2.3.4' || raw.version === '2.3.3' || raw.version === '2.3.2' || raw.version === '2.3.1') && Array.isArray(raw.basket)) {
       const currency = (raw.currency as Currency) || 'AED'
       const constraints = Array.isArray(raw.constraints) ? (raw.constraints as Constraint[]) : []
       const maxBudget = typeof raw.maxBudget === 'number' && Number.isFinite(raw.maxBudget) ? raw.maxBudget : null
@@ -1219,7 +1220,7 @@ export function migrateLegacySession(raw: Record<string, unknown>): UnifiedShopp
         addedAt: String(b.addedAt || new Date().toISOString()),
       }))
       return {
-        version: '2.3.9',
+        version: '2.3.10',
         sessionId: String(raw.sessionId || createOperationId('sess')),
         revision: (typeof raw.revision === 'number' ? raw.revision : 1),
         mode: (raw.mode as ShoppingSessionMode) || 'LIVE_MODE',
@@ -1253,10 +1254,12 @@ export function loadStoredSession(userId?: string | null): UnifiedShoppingSessio
     const clean = typeof userId === 'string' ? userId.trim().replace(/[^a-zA-Z0-9_-]/g, '') : ''
     const raw = userId
       ? window.localStorage.getItem(scopedKey) ||
+        (clean ? window.localStorage.getItem(`${LEGACY_SESSION_KEY_239}_user_${clean}`) : null) ||
         (clean ? window.localStorage.getItem(`${LEGACY_SESSION_KEY_238}_user_${clean}`) : null) ||
         (clean ? window.localStorage.getItem(`${LEGACY_SESSION_KEY_237}_user_${clean}`) : null)
       : window.localStorage.getItem(scopedKey) ||
         window.localStorage.getItem(SESSION_STORAGE_KEY) ||
+        window.localStorage.getItem(LEGACY_SESSION_KEY_239) ||
         window.localStorage.getItem(LEGACY_SESSION_KEY_238) ||
         window.localStorage.getItem(LEGACY_SESSION_KEY_237) ||
         window.localStorage.getItem(LEGACY_SESSION_KEY_236) ||

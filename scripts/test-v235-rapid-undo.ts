@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.9 — Rapid Double-Click Undo & Binding Regression Suite
+ * ScanSafe Guardian AI 2.3.10 — Rapid Double-Click Undo & Binding Regression Suite
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -63,29 +63,29 @@ function buildTwoSwapSession() {
 
 async function main() {
   const root = path.resolve(__dirname, '..')
-  console.log('Running ScanSafe Guardian AI 2.3.9 Rapid Undo Hotfix Suite...\n')
+  console.log('Running ScanSafe Guardian AI 2.3.10 Rapid Undo Hotfix Suite...\n')
 
-  ok('Version 2.3.9 consistent across root, lockfiles, mobile, Expo, Android, and iOS', () => {
-    assert.equal(APP_VERSION, '2.3.9')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.9')
+  ok('Version 2.3.10 consistent across root, lockfiles, mobile, Expo, Android, and iOS', () => {
+    assert.equal(APP_VERSION, '2.3.10')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.10')
     const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'))
-    assert.equal(lock.version, '2.3.9')
-    assert.equal(lock.packages[''].version, '2.3.9')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.9')
+    assert.equal(lock.version, '2.3.10')
+    assert.equal(lock.packages[''].version, '2.3.10')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.10')
     const mlock = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8'))
-    assert.equal(mlock.version, '2.3.9')
-    assert.equal(mlock.packages[''].version, '2.3.9')
+    assert.equal(mlock.version, '2.3.10')
+    assert.equal(mlock.packages[''].version, '2.3.10')
     const aj = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(aj.expo.version, '2.3.9')
-    assert.equal(aj.expo.android.versionCode, 239)
-    assert.equal(aj.expo.ios.buildNumber, '239')
+    assert.equal(aj.expo.version, '2.3.10')
+    assert.equal(aj.expo.android.versionCode, 2310)
+    assert.equal(aj.expo.ios.buildNumber, '2310')
   })
 
-  await okAsync('/api/version returns 2.3.9 ok', async () => {
+  await okAsync('/api/version returns 2.3.10 ok', async () => {
     const res = await getVersion()
     assert.equal(res.status, 200)
     const body = await res.json()
-    assert.equal(body.version, '2.3.9')
+    assert.equal(body.version, '2.3.10')
     assert.equal(body.status, 'ok')
   })
 
@@ -238,10 +238,10 @@ async function main() {
       replacementHistory: [],
     })
     assert.ok(mig)
-    assert.equal(mig!.version, '2.3.9')
+    assert.equal(mig!.version, '2.3.10')
   })
 
-  console.log(`\n✅ ScanSafe 2.3.9 Rapid Undo Hotfix Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.10 Rapid Undo Hotfix Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {

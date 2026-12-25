@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.9 — P0 Multilingual Allergen Safety & Championship Suite
+ * ScanSafe Guardian AI 2.3.10 — P0 Multilingual Allergen Safety & Championship Suite
  *
  * Covers the exact Cocoa Orange (barcode 5060088705100, German `_Kaschunüsse_ 40%`)
  * critical false negative, all 17-language canonical allergen rules, contextual
@@ -68,27 +68,27 @@ const LINDT_ORIG = makeEvidence({
 
 async function main() {
   const root = path.resolve(__dirname, '..')
-  console.log('Running ScanSafe Guardian AI 2.3.9 Multilingual Allergen Safety Suite...\n')
+  console.log('Running ScanSafe Guardian AI 2.3.10 Multilingual Allergen Safety Suite...\n')
 
-  ok('01. Version 2.3.9 & Allergen KB 2.3.9 (17 languages) consistent across manifests', () => {
-    assert.equal(APP_VERSION, '2.3.9')
-    assert.equal(ALLERGEN_KB_VERSION, '2.3.9')
+  ok('01. Version 2.3.10 & Allergen KB 2.3.10 (17 languages) consistent across manifests', () => {
+    assert.equal(APP_VERSION, '2.3.10')
+    assert.equal(ALLERGEN_KB_VERSION, '2.3.10')
     assert.equal(SUPPORTED_ALLERGEN_LANGUAGES.length, 17)
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.9')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).version, '2.3.9')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.9')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8')).version, '2.3.9')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.10')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).version, '2.3.10')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.10')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8')).version, '2.3.10')
     const aj = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(aj.expo.version, '2.3.9')
-    assert.equal(aj.expo.android.versionCode, 239)
-    assert.equal(aj.expo.ios.buildNumber, '239')
+    assert.equal(aj.expo.version, '2.3.10')
+    assert.equal(aj.expo.android.versionCode, 2310)
+    assert.equal(aj.expo.ios.buildNumber, '2310')
   })
 
-  await okAsync('02. /api/version returns 2.3.9 ok', async () => {
+  await okAsync('02. /api/version returns 2.3.10 ok', async () => {
     const res = await getVersion()
     assert.equal(res.status, 200)
     const body = await res.json()
-    assert.equal(body.version, '2.3.9')
+    assert.equal(body.version, '2.3.10')
     assert.equal(body.status, 'ok')
   })
 
@@ -315,12 +315,12 @@ async function main() {
       replacementHistory: [],
     })
     assert.ok(mig)
-    assert.equal(mig!.version, '2.3.9')
+    assert.equal(mig!.version, '2.3.10')
     assert.ok(mig!.basket[0].flaggedForReviewReasons?.some((r) => r.includes('tree_nut')))
     assert.equal(normalizeIngredientText('Datteln 40%, _Kaschunüsse_ 40%').includes('_'), false)
   })
 
-  console.log(`\n✅ ScanSafe 2.3.9 Multilingual Allergen Safety Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.10 Multilingual Allergen Safety Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {

@@ -693,11 +693,16 @@ export function SmartSwapPanel({
       })
       const res = await fetch(`/api/guardian/public-search?${qs.toString()}`)
       const json = await res.json().catch(() => ({}))
-      if (!res.ok || !Array.isArray(json.candidates) || json.candidates.length === 0) {
+      const list = Array.isArray(json.products) && json.products.length > 0
+        ? json.products
+        : Array.isArray(json.candidates)
+        ? json.candidates
+        : []
+      if (!res.ok || list.length === 0) {
         setAltError(`No public record found for barcode ${clean}. Enter package details manually or upload label photo.`)
         return
       }
-      const p = json.candidates[0]
+      const p = list[0]
       if (p.name) setAltName(String(p.name))
       if (p.brand) setAltBrand(String(p.brand))
       if (p.quantityText) setAltQuantity(String(p.quantityText))
@@ -1561,6 +1566,11 @@ export function SmartSwapPanel({
                       : 'No replacement has been verified under your current requirements.'}
                   </p>
                   {liveHonestSummary && <p className="text-[11px] text-amber-200/90">{liveHonestSummary}</p>}
+                  <p className="text-[11px] text-zinc-400">
+                    {arabic
+                      ? 'الخطوات التالية: أضف السعر المحلي للمنتجات تحت "بحاجة للتحقق"، أو امسح منتجًا بديلاً مباشرة، دون تخفيف أي قيود.'
+                      : 'Next steps: 1) Confirm local shelf price on leads under "Needs Verification", 2) Click "Scan Another Alternative" above to test a real shelf product, or 3) Enable Tier 3 adjacent formats separately. Restrictions are never relaxed.'}
+                  </p>
                   <label className="inline-flex items-center gap-2 text-[11px] text-zinc-300 cursor-pointer pt-1">
                     <input
                       type="checkbox"
@@ -1857,6 +1867,45 @@ export function SmartSwapPanel({
                     setApprovedToBasketNotice(
                       `Approved (${rec.approvalId}) & updated basket with ${swapQty}× ${selectedSwap.product.name}.`
                     )
+                    // Server-side final gate verification audit (never allows unsafe payload via server endpoint)
+                    if (typeof window !== 'undefined') {
+                      fetch('/api/guardian/approve', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          opId,
+                          processedOpIds: [],
+                          expectedSessionRevision: sessionRevision,
+                          currentSessionRevision: sessionRevision,
+                          originalProductId: activeOriginalProduct.id,
+                          originalProduct: activeOriginalProduct,
+                          allowAdjacentFormats,
+                          replacement: selectedSwap.product,
+                          replacementPrice: selectedSwap.evaluation.price,
+                          replacementCurrency: selectedSwap.product.currency ?? null,
+                          priceStatus: selectedSwap.priceEvidenceStatus,
+                          quantity: swapQty,
+                          activeConstraints: constraints,
+                          shoppingCurrency: currency,
+                          itemBudgetCap: controlledItemBudgetCap,
+                          basketBudget: maxBudget,
+                          existingBasketOtherMinor,
+                          approvalExpiresAt: rec.expiresAt,
+                        }),
+                      })
+                        .then(async (r) => {
+                          if (r.status === 422) {
+                            const j = await r.json().catch(() => ({}))
+                            setGateRejectionMsgs(
+                              Array.isArray(j.messages) && j.messages.length > 0
+                                ? j.messages
+                                : ['Server safety gate rejected approval.']
+                            )
+                            onUndoLastReplacement?.()
+                          }
+                        })
+                        .catch(() => undefined)
+                    }
                   } else {
                     setGateRejectionMsgs([])
                     setActiveApproval(rec)
