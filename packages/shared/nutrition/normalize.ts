@@ -89,7 +89,7 @@ export function parseMeasurementQuantity(input?: string | null): MeasurementQuan
     return { value, unit: 'mg', dimension: 'mass', standardValue: value / 1000, standardUnit: 'g' };
   }
   if (unitRaw === 'oz') {
-    return { value, unit: 'oz', dimension: 'mass', standardValue: Number((value * 28.3495).toFixed(2)), standardUnit: 'g' };
+    return { value, unit: 'oz', dimension: 'mass', standardValue: Number((value * 28.349523125).toFixed(4)), standardUnit: 'g' };
   }
   if (unitRaw === 'ml' || unitRaw === 'milliliter' || unitRaw === 'milliliters' || unitRaw === 'millilitre' || unitRaw === 'millilitres') {
     return { value, unit: 'ml', dimension: 'volume', standardValue: value, standardUnit: 'ml' };
@@ -98,7 +98,7 @@ export function parseMeasurementQuantity(input?: string | null): MeasurementQuan
     return { value, unit: 'l', dimension: 'volume', standardValue: value * 1000, standardUnit: 'ml' };
   }
   if (unitRaw === 'floz') {
-    return { value, unit: 'fl oz', dimension: 'volume', standardValue: Number((value * 29.5735).toFixed(2)), standardUnit: 'ml' };
+    return { value, unit: 'fl oz', dimension: 'volume', standardValue: Number((value * 29.5735295625).toFixed(4)), standardUnit: 'ml' };
   }
 
   return { value, unit: unitRaw, dimension: 'count', standardValue: value, standardUnit: 'count' };

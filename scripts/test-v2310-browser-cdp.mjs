@@ -1,8 +1,8 @@
 /**
- * ScanSafe Guardian AI 2.3.10 — Real Chrome CDP End-to-End Championship Verification
+ * ScanSafe Guardian AI 2.3.11 — Real Chrome CDP End-to-End Championship Verification
  *
  * Tests in real Google Chrome over native CDP (local http://127.0.0.1:3099 or https://scansafe.co.in):
- * 1) /championship desktop + mobile (390x844) + Arabic RTL rendering v2.3.10
+ * 1) /championship desktop + mobile (390x844) + Arabic RTL rendering v2.3.11
  * 2) Exact Lindor 009542465025 + AED 21 inclusive budget + milk/soy/tree_nut workflow in LIVE MODE
  * 3) Live "dark chocolate" search + Guardian Rescue + genuine 0-results transparency (zero fabricated items)
  * 4) Second-product AED 10 blocking for Tamil (Contains: பால்), Bengali (Contains: দুধ),
@@ -18,7 +18,7 @@ import path from 'node:path'
 const BASE_URL = (process.env.BASE_URL || 'http://127.0.0.1:3099').replace(/\/$/, '')
 const CHROME_PATH = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const DEBUG_PORT = Number(process.env.CDP_PORT || 9336)
-const SHOT_DIR = process.env.SCREENSHOT_DIR || path.resolve('docs/submission_2.3.10/screenshots')
+const SHOT_DIR = process.env.SCREENSHOT_DIR || path.resolve('docs/submission_2.3.11/screenshots')
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -139,7 +139,7 @@ async function submitSecondAlternative(cdp, { name, ingredients, allergenStmt, p
 }
 
 async function main() {
-  console.log(`Executing v2.3.10 Real Chrome CDP Suite against ${BASE_URL}...\n`)
+  console.log(`Executing v2.3.11 Real Chrome CDP Suite against ${BASE_URL}...\n`)
   const { proc, userDataDir, wsUrl } = await launchChrome()
   const cdp = new CdpClient(wsUrl)
   let passed = 0
@@ -155,14 +155,14 @@ async function main() {
     await cdp.send('DOM.enable')
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
 
-    // 1. /championship v2.3.10 + mobile Arabic RTL
+    // 1. /championship v2.3.11 + mobile Arabic RTL
     await cdp.send('Page.navigate', { url: `${BASE_URL}/championship` })
     await sleep(1500)
     await waitForSelector(cdp, 'h1')
     const champTxt = await cdp.eval(`document.body.innerText`)
-    assert.ok(champTxt.includes('2.3.10'), 'Championship page must show v2.3.10')
+    assert.ok(champTxt.includes('2.3.11'), 'Championship page must show v2.3.11')
     await cdp.screenshot('championship_desktop_2310.png')
-    pass('CDP 01. /championship renders v2.3.10 cleanly on desktop')
+    pass('CDP 01. /championship renders v2.3.11 cleanly on desktop')
 
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
     await sleep(400)
@@ -182,7 +182,7 @@ async function main() {
     await sleep(300)
     pass('CDP 02. /championship mobile (390x844) + Arabic RTL verified')
 
-    // 2. Open /guardian/agent -> set Lindor 009542465025, AED 21, milk/soy/tree_nut -> Smart Swap v2.3.10
+    // 2. Open /guardian/agent -> set Lindor 009542465025, AED 21, milk/soy/tree_nut -> Smart Swap v2.3.11
     await cdp.send('Page.navigate', { url: `${BASE_URL}/guardian/agent` })
     await sleep(1500)
     await waitForSelector(cdp, 'h1')
@@ -228,11 +228,11 @@ async function main() {
     await sleep(300)
 
     await cdp.eval(`(() => {
-      const btn = Array.from(document.querySelectorAll('button')).find(b => b.innerText.includes('Smart Swap v2.3.10'));
+      const btn = Array.from(document.querySelectorAll('button')).find(b => b.innerText.includes('Smart Swap v2.3.11'));
       if (btn) btn.click();
     })()`)
     await waitForSelector(cdp, '[data-testid="toggle-scan-alt-btn"]')
-    pass('CDP 03. Lindor Assorted Truffles 600g (AED 21) + milk/soy/tree_nut transferred cleanly to Smart Swap v2.3.10')
+    pass('CDP 03. Lindor Assorted Truffles 600g (AED 21) + milk/soy/tree_nut transferred cleanly to Smart Swap v2.3.11')
 
     // 3. Verify Tamil, Bengali, Malay/Indonesian, Arabic, Unknown Latin AED 10 declarations ALL BLOCKED
     for (const [tag, stmt] of [
@@ -271,7 +271,7 @@ async function main() {
     await sleep(600)
 
     await cdp.eval(`(() => {
-      const b = Array.from(document.querySelectorAll('button')).find(x => x.innerText.includes('Smart Basket v2.3.10'));
+      const b = Array.from(document.querySelectorAll('button')).find(x => x.innerText.includes('Smart Basket v2.3.11'));
       if (b) b.click();
     })()`)
     await waitForSelector(cdp, '[data-testid="connected-session-basket"]')
@@ -286,7 +286,7 @@ async function main() {
     await cdp.send('Page.reload', { ignoreCache: false })
     await sleep(1600)
     await cdp.eval(`(() => {
-      const b = Array.from(document.querySelectorAll('button')).find(x => x.innerText.includes('Smart Basket v2.3.10'));
+      const b = Array.from(document.querySelectorAll('button')).find(x => x.innerText.includes('Smart Basket v2.3.11'));
       if (b) b.click();
     })()`)
     await waitForSelector(cdp, '[data-testid="connected-session-basket"]')
@@ -295,7 +295,7 @@ async function main() {
     pass('CDP 06. Reload preserves Smart Basket & AED 21 budget cleanly')
 
     assert.equal(cdp.consoleErrors.length, 0, `Unexpected browser console errors: ${cdp.consoleErrors.join('; ')}`)
-    console.log(`\n✅ ScanSafe 2.3.10 Real Chrome CDP Suite Passed: ${passed}/${passed} assertions (0 console errors).`)
+    console.log(`\n✅ ScanSafe 2.3.11 Real Chrome CDP Suite Passed: ${passed}/${passed} assertions (0 console errors).`)
   } finally {
     await cdp.close().catch(() => {})
     proc.kill('SIGKILL')
@@ -304,6 +304,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('❌ CDP v2.3.10 failed:', err)
+  console.error('❌ CDP v2.3.11 failed:', err)
   process.exit(1)
 })

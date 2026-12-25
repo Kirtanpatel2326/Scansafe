@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.10 — Final Hotfix Regression Suite
+ * ScanSafe Guardian AI 2.3.11 — Final Hotfix Regression Suite
  *
  * Proves all four independently confirmed production defects are permanently fixed:
  *  FIX 1: Quantity-based budget bypass (`+` button under AED 12 / 20 / 19.99 / 17.50)
@@ -66,23 +66,23 @@ const makeProd = (over: Partial<SwapProductInput>): SwapProductInput => ({
 async function main() {
   const root = path.resolve(__dirname, '..')
 
-  ok('Version 2.3.10 consistent across root, locks, mobile, Expo, Android, iOS', () => {
-    assert.equal(APP_VERSION, '2.3.10')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.10')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).version, '2.3.10')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.10')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8')).version, '2.3.10')
+  ok('Version 2.3.11 consistent across root, locks, mobile, Expo, Android, iOS', () => {
+    assert.equal(APP_VERSION, '2.3.11')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.11')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).version, '2.3.11')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.11')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8')).version, '2.3.11')
     const aj = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(aj.expo.version, '2.3.10')
-    assert.equal(aj.expo.android.versionCode, 2310)
-    assert.equal(aj.expo.ios.buildNumber, '2310')
+    assert.equal(aj.expo.version, '2.3.11')
+    assert.equal(aj.expo.android.versionCode, 2311)
+    assert.equal(aj.expo.ios.buildNumber, '2311')
   })
 
-  await okAsync('/api/version returns 2.3.10 ok', async () => {
+  await okAsync('/api/version returns 2.3.11 ok', async () => {
     const res = await getVersion()
     assert.equal(res.status, 200)
     const body = await res.json()
-    assert.equal(body.version, '2.3.10')
+    assert.equal(body.version, '2.3.11')
     assert.equal(body.status, 'ok')
   })
 
@@ -311,11 +311,11 @@ async function main() {
       basket: [{ id: 'bk_1', productId: 'r1', name: 'Safe Oat', ingredients: 'oats', allergenStatement: 'Contains: Oats.', labelComplete: true, quantity: 1, unitPrice: 10, currency: 'AED', priceStatus: 'USER_CONFIRMED', priceSource: 'User', evidenceSource: 'OFF', mode: 'LIVE_MODE', replacedFromName: 'Old', replacedFromPrice: 21 }],
     })
     assert.ok(migrated)
-    assert.equal(migrated!.version, '2.3.10')
+    assert.equal(migrated!.version, '2.3.11')
     assert.equal(computeBasketTotals(migrated!).verifiedSavings, 11)
   })
 
-  console.log(`\n✅ ScanSafe 2.3.10 Final Hotfix Regression Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.11 Final Hotfix Regression Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {

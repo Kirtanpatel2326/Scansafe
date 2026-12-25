@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.10 — Mandatory Safety & Reliability Regression Suite (70 Checks)
+ * ScanSafe Guardian AI 2.3.11 — Mandatory Safety & Reliability Regression Suite (70 Checks)
  *
  * Exercises actual runtime modules across:
  * - Arabic morphology (ال, والـ, harakat, tatweel, contextual coconut/almond milk, precautionary vs contains)
@@ -7,7 +7,7 @@
  * - Unified canonical eligibility <-> approval gate parity
  * - Placeholder & truncated evidence fail-closed enforcement
  * - Deadline-aware public search (timeouts, partial/total provider failures, pagination, 100-item benchmark)
- * - Smart Swap sync, Undo safety, cross-account isolation, and session migration to 2.3.10
+ * - Smart Swap sync, Undo safety, cross-account isolation, and session migration to 2.3.11
  */
 
 import assert from 'node:assert/strict'
@@ -123,7 +123,7 @@ function checkGateParity(item: SwapProductInput, constraints: Constraint[], curr
 
 async function main() {
   const root = path.resolve(__dirname, '..')
-  console.log('Running ScanSafe Guardian AI 2.3.10 Safety & Reliability Suite (70 Mandatory Checks)...\n')
+  console.log('Running ScanSafe Guardian AI 2.3.11 Safety & Reliability Suite (70 Mandatory Checks)...\n')
 
   // 01 - 09: Arabic Morphology & Context
   ok('01. Arabic bare milk term (حليب) blocked', () => {
@@ -468,7 +468,7 @@ async function main() {
     assert.deepEqual(sess.constraints, ['milk', 'soy', 'tree_nut'])
   })
 
-  ok('40. Shopping session save/load/refresh migration restores 2.3.10 cleanly', () => {
+  ok('40. Shopping session save/load/refresh migration restores 2.3.11 cleanly', () => {
     const lsMap = new Map<string, string>()
     ;(globalThis as any).window = { localStorage: { getItem: (k: string) => lsMap.get(k) ?? null, setItem: (k: string, v: string) => lsMap.set(k, v) } }
     try {
@@ -476,7 +476,7 @@ async function main() {
       sess = setSessionScannedProduct(sess, makeEvidence({ id: 'persisted_orig', price: 21, currency: 'AED' }))
       assert.equal(saveStoredSession(sess, 'user_238', true), true)
       const restored = loadStoredSession('user_238')
-      assert.equal(restored?.version, '2.3.10')
+      assert.equal(restored?.version, '2.3.11')
       assert.equal(restored?.activeScannedProduct?.id, 'persisted_orig')
     } finally {
       delete (globalThis as any).window
@@ -789,16 +789,16 @@ async function main() {
     assert.equal(typeof getPublicSearch, 'function')
   })
 
-  await okAsync('62. Version verification: 2.3.10 across manifests, KB, and /api/version', async () => {
-    assert.equal(APP_VERSION, '2.3.10')
-    assert.equal(ALLERGEN_KB_VERSION, '2.3.10')
-    assert.ok(RELEASE_NAME.includes('2.3.10'))
+  await okAsync('62. Version verification: 2.3.11 across manifests, KB, and /api/version', async () => {
+    assert.equal(APP_VERSION, '2.3.11')
+    assert.equal(ALLERGEN_KB_VERSION, '2.3.11')
+    assert.ok(RELEASE_NAME.includes('2.3.11'))
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-    assert.equal(pkg.version, '2.3.10')
+    assert.equal(pkg.version, '2.3.11')
     const res = await getVersion()
     assert.equal(res.status, 200)
     const j = await res.json()
-    assert.equal(j.version, '2.3.10')
+    assert.equal(j.version, '2.3.11')
   })
 
   ok('63. LIVE_PRODUCT mode contains zero synthetic benchmark fixtures', () => {
@@ -880,7 +880,7 @@ async function main() {
     assert.equal(evals.filter((e) => e.status === 'candidate').length, 20)
   })
 
-  ok('69. Legacy 2.3.7 basket containing الكاجو or Mandelmus is flagged on migration to 2.3.10', () => {
+  ok('69. Legacy 2.3.7 basket containing الكاجو or Mandelmus is flagged on migration to 2.3.11', () => {
     const legacy237 = {
       version: '2.3.7',
       sessionId: 'mig_237',
@@ -926,7 +926,7 @@ async function main() {
       processedOpIds: [],
     }
     const migrated = migrateLegacySession(legacy237 as unknown as Record<string, unknown>)
-    assert.equal(migrated?.version, '2.3.10')
+    assert.equal(migrated?.version, '2.3.11')
     assert.equal(migrated?.basket.length, 2)
     assert.ok((migrated?.basket[0].flaggedForReviewReasons?.length ?? 0) > 0)
     assert.ok((migrated?.basket[1].flaggedForReviewReasons?.length ?? 0) > 0)
@@ -953,10 +953,10 @@ async function main() {
     assert.ok(out.honestSummary?.includes('1 relevant product(s)'))
   })
 
-  console.log(`\n✅ ScanSafe 2.3.10 Safety & Reliability Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.11 Safety & Reliability Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {
-  console.error('❌ v2.3.10 reliability suite failed:', err)
+  console.error('❌ v2.3.11 reliability suite failed:', err)
   process.exit(1)
 })

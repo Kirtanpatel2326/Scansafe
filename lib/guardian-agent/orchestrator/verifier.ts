@@ -61,6 +61,12 @@ export const AMBIGUOUS_DISCLOSURE_PATTERNS: Array<{
     reason: 'Mono- and diglycerides may be plant-based or animal-fat derived unless certified.',
   },
   {
+    pattern: /(?<!\b(?:water|coconut|coconut\s+water|soy|soya|oat|almond|vegan|plant[- ]based|non[- ]?dairy)\s)\bkefir(?:\s+(?:grains?|cultures?|ferment|starter))?\b/i,
+    label: 'Kefir (unspecified fermentation source)',
+    affects: ['milk'],
+    reason: 'Kefir is typically cultured from mammalian milk unless explicitly verified as water kefir or plant-based dairy-free.',
+  },
+  {
     pattern: /(?<!\b(?:soy|soya|soybean|sunflower|rapeseed|canola|egg|tournesol|soja)\s)\blecithin\b|\be\s*-?\s*322\b(?!\s*\(?\s*(?:sunflower|tournesol|sonnenblumen))/i,
     label: 'Unspecified Lecithin / E322',
     affects: ['soy'],
@@ -247,10 +253,14 @@ export function evaluateDeterministicSafety(
     }
   }
 
-  // 3b. Ambiguous FSSAI / GCC ingredient disclosures
+  // 3b. Ambiguous FSSAI / GCC / fermentation ingredient disclosures (scan both normalized & collapsed OCR surface)
   const ambiguousDisclosures: string[] = []
   for (const amb of AMBIGUOUS_DISCLOSURE_PATTERNS) {
-    if (amb.pattern.test(directIngredientsSurface.normalized) && amb.affects.some((a) => constraints.includes(a))) {
+    if (
+      (amb.pattern.test(directIngredientsSurface.normalized) ||
+        amb.pattern.test(directIngredientsSurface.collapsedFolded)) &&
+      amb.affects.some((a) => constraints.includes(a))
+    ) {
       ambiguousDisclosures.push(`${amb.label}: ${amb.reason}`)
     }
   }
@@ -327,7 +337,7 @@ export function evaluateDeterministicSafety(
 
   const translationConflict = fieldAnalysis.translationMismatchReasons.length > 0
 
-  // 5. Determine Allergen Classification Status (FAIL-CLOSED precedence: CONTAINS -> MAY_CONTAIN -> UNSUPPORTED_LANGUAGE -> CONFLICTING -> INCOMPLETE/UNKNOWN)
+  // 5. Determine Allergen Classification Status (FAIL-CLOSED precedence: CONTAINS -> MAY_CONTAIN -> UNSUPPORTED_LANGUAGE -> CONFLICTING -> INCOMPLETE/AMBIGUOUS/UNKNOWN)
   let allergenStatus: AllergenStatus = 'NO_RESTRICTED_TOKENS_DETECTED'
   if (allergenHits.length > 0) {
     allergenStatus = 'CONTAINS'
@@ -337,7 +347,7 @@ export function evaluateDeterministicSafety(
     allergenStatus = 'UNKNOWN'
   } else if (conflictingClaims || translationConflict) {
     allergenStatus = 'CONFLICTING'
-  } else if (labelInsufficient || hasUnspecifiedLecithin) {
+  } else if (labelInsufficient || hasUnspecifiedLecithin || ambiguousDisclosures.length > 0) {
     allergenStatus = 'UNKNOWN'
   }
 

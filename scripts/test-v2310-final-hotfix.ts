@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.10 — Dubai Championship Final Release Regression Suite (60 Checks)
+ * ScanSafe Guardian AI 2.3.11 — Dubai Championship Final Release Regression Suite (60 Checks)
  *
  * Covers:
  * - Universal mixed-language allergen defense (Tamil பால், Bengali দুধ, Indonesian/Malay susu & kedelai,
@@ -62,7 +62,7 @@ let seq = 1
 function makeBar(overrides: Partial<SwapProductInput> & Record<string, unknown> = {}): SwapProductInput {
   const n = seq++
   return {
-    id: (overrides.id as string) || `v2310_bar_${n}`,
+    id: (overrides.id as string) || `v2311_bar_${n}`,
     name: (overrides.name as string) || `Dark Chocolate Alternative #${n}`,
     brand: (overrides.brand as string) || `Maker_${n}`,
     barcode: 'barcode' in overrides ? (overrides.barcode as string | undefined) : `62923100${String(n).padStart(5, '0')}`,
@@ -140,7 +140,7 @@ function assertBlockedAcrossAllLayers(
 
 async function main() {
   const root = path.resolve(__dirname, '..')
-  console.log('Running ScanSafe Guardian AI 2.3.10 Dubai Championship Final Release Suite (60 Checks)...\n')
+  console.log('Running ScanSafe Guardian AI 2.3.11 Dubai Championship Final Release Suite (60 Checks)...\n')
 
   // 01-11: Mandatory 11 controlled AED 10 declarations under Lindor AED 21
   const mandatoryUnsafeCases: Array<[string, string, string]> = [
@@ -205,8 +205,14 @@ async function main() {
     assert.equal(assertBlockedAcrossAllLayers(unknownBengali).canonical.canonicalStatus, 'REQUIRES_LANGUAGE_REVIEW')
   })
 
-  ok('UNIT', '17. Unknown Latin-script allergen declarations fail closed (lapte, tejet, tajemna, unknown_zat)', () => {
-    for (const stmt of ['Contains: lapte', 'Contains: tejet', 'Allergens: tajemna složka', 'Mengandung: zat_asing_x']) {
+  ok('UNIT', '17. Recognized RO/HU milk & Unknown Latin-script allergen declarations fail closed', () => {
+    for (const stmt of ['Contains: lapte', 'Contains: tejet']) {
+      const p = makeBar({ allergenStatement: stmt })
+      const { canonical, gate } = assertBlockedAcrossAllLayers(p, ['milk', 'soy', 'tree_nut'])
+      assert.equal(canonical.canonicalStatus, 'EXCLUDED_ALLERGEN')
+      assert.ok(gate.codes.includes('ALLERGEN_CONFLICT'))
+    }
+    for (const stmt of ['Allergens: tajemna složka', 'Mengandung: zat_asing_x']) {
       const p = makeBar({ allergenStatement: stmt })
       const { canonical, gate } = assertBlockedAcrossAllLayers(p, ['milk', 'soy', 'tree_nut'])
       assert.equal(canonical.canonicalStatus, 'REQUIRES_LANGUAGE_REVIEW')
@@ -320,7 +326,7 @@ async function main() {
     ['27', 'Contains: দুধ', 'ALLERGEN_CONFLICT'],
     ['28', 'Contains: susu', 'ALLERGEN_CONFLICT'],
     ['29', 'Contains: 乳成分', 'ALLERGEN_CONFLICT'],
-    ['30', 'Contains: lapte', 'UNSUPPORTED_LANGUAGE'],
+    ['30', 'Contains: tajemna', 'UNSUPPORTED_LANGUAGE'],
     ['31', 'Contains: No explicit allergen tags in public record.', 'INSUFFICIENT_LABEL_EVIDENCE'],
   ] as const) {
     await okAsync('API', `${idx}. Server POST /api/guardian/approve rejects "${stmt}" (${expectedCode}, HTTP 422)`, async () => {
@@ -410,7 +416,7 @@ async function main() {
     assert.equal(typeof b.serverGateDigest, 'string')
   })
 
-  // 34-48: Session synchronization, quantity guard, Undo, storage isolation, migration 2.3.9->2.3.10
+  // 34-48: Session synchronization, quantity guard, Undo, storage isolation, migration 2.3.9->2.3.11
   ok('INTEGRATION', '34. Lindor -> Clean AED 10 -> Basket AED 10 total / AED 11 remaining / AED 11 diff, qty 3 blocked (> AED 21)', () => {
     let sess = createInitialShoppingSession('LIVE_MODE', 'AED', 21, ['milk', 'soy', 'tree_nut'])
     sess = setSessionScannedProduct(sess, LINDOR_ORIGINAL)
@@ -439,7 +445,7 @@ async function main() {
     assert.equal(q3.code, 'OVER_BASKET_BUDGET')
   })
 
-  ok('UNIT', '35. Legacy 2.3.9 session containing Tamil பால் / Bengali দুধ / susu flags automatically on migration to 2.3.10', () => {
+  ok('UNIT', '35. Legacy 2.3.9 session containing Tamil பால் / Bengali দুধ / susu flags automatically on migration to 2.3.11', () => {
     const legacy239 = {
       version: '2.3.9',
       sessionId: 'mig_239',
@@ -458,7 +464,7 @@ async function main() {
       processedOpIds: [],
     }
     const migrated = migrateLegacySession(legacy239 as unknown as Record<string, unknown>)
-    assert.equal(migrated?.version, '2.3.10')
+    assert.equal(migrated?.version, '2.3.11')
     assert.ok((migrated?.basket[0].flaggedForReviewReasons?.length ?? 0) > 0)
     assert.ok((migrated?.basket[1].flaggedForReviewReasons?.length ?? 0) > 0)
     assert.ok((migrated?.basket[2].flaggedForReviewReasons?.length ?? 0) > 0)
@@ -480,15 +486,15 @@ async function main() {
     assert.equal(undoLastReplacementWithValidation(s, { opId: 'u_x', expectedSessionId: s.sessionId, expectedReplacementOpId: 's2', expectedSessionRevision: s.revision }).mode, 'BLOCKED')
   })
 
-  ok('INTEGRATION', '37. Reload hydration round-trip preserves 2.3.10 user session, Lindor product, constraints & AED 21 budget', () => {
+  ok('INTEGRATION', '37. Reload hydration round-trip preserves 2.3.11 user session, Lindor product, constraints & AED 21 budget', () => {
     const ls = new Map<string, string>()
     ;(globalThis as unknown as Record<string, unknown>).window = { localStorage: { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => ls.set(k, v) } }
     try {
       let s = createInitialShoppingSession('LIVE_MODE', 'AED', 21, ['milk', 'soy', 'tree_nut'])
       s = setSessionScannedProduct(s, LINDOR_ORIGINAL)
-      saveStoredSession(s, 'user_2310', true)
-      const reloaded = loadStoredSession('user_2310')
-      assert.equal(reloaded?.version, '2.3.10')
+      saveStoredSession(s, 'user_2311', true)
+      const reloaded = loadStoredSession('user_2311')
+      assert.equal(reloaded?.version, '2.3.11')
       assert.equal(reloaded?.activeScannedProduct?.barcode, '009542465025')
       assert.equal(reloaded?.maxBudget, 21)
     } finally {
@@ -498,7 +504,7 @@ async function main() {
 
   await okAsync('INTEGRATION', '38. Public search blocks Tamil/Bengali/Malay candidates in partial failure & respects deadline', async () => {
     const out = await executePublicGuardianSearch({
-      sessionId: 'v2310_part',
+      sessionId: 'v2311_part',
       query: 'dark chocolate',
       constraints: ['milk', 'soy', 'tree_nut'],
       currency: 'AED',
@@ -563,7 +569,7 @@ async function main() {
     ['48', 'Korean peanut/egg (땅콩, 달걀)', '땅콩, 달걀', ['peanut', 'egg'], 'EXCLUDED_ALLERGEN'],
     ['49', 'Mixed Tamil + Chinese (Contains: பால், 牛奶)', 'Contains: பால், 牛奶', ['milk'], 'EXCLUDED_ALLERGEN'],
     ['50', 'Unrecognized Czech allergen (Obsahuje: arašídy)', 'Obsahuje: arašídy', ['peanut'], 'REQUIRES_LANGUAGE_REVIEW'],
-    ['51', 'Unrecognized Croatian allergen (Sadrži: bademi)', 'Sadrži: bademi', ['tree_nut'], 'REQUIRES_LANGUAGE_REVIEW'],
+    ['51', 'Recognized Croatian allergen (Sadrži: bademi)', 'Sadrži: bademi', ['tree_nut'], 'EXCLUDED_ALLERGEN'],
     ['52', 'Generic cross-contact without specific allergen fails closed', 'Processed in a facility that handles common allergens', ['milk'], 'EXCLUDED_PRECAUTIONARY_WARNING'],
     ['53', 'Empty ingredients + Tamil statement blocked', 'Contains: பால்', ['milk'], 'EXCLUDED_ALLERGEN'],
   ]
@@ -586,20 +592,20 @@ async function main() {
     assert.ok(shopRoute.includes('SAFETY_GATE_BLOCKED'))
   })
 
-  await okAsync('UNIT', '55. Version 2.3.10 consistent across manifests, KB, /api/version, and mobile build numbers', async () => {
-    assert.equal(APP_VERSION, '2.3.10')
-    assert.equal(ALLERGEN_KB_VERSION, '2.3.10')
-    assert.ok(RELEASE_NAME.includes('2.3.10'))
+  await okAsync('UNIT', '55. Version 2.3.11 consistent across manifests, KB, /api/version, and mobile build numbers', async () => {
+    assert.equal(APP_VERSION, '2.3.11')
+    assert.equal(ALLERGEN_KB_VERSION, '2.3.11')
+    assert.ok(RELEASE_NAME.includes('2.3.11'))
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
     const mpkg = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8'))
     const appJson = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(pkg.version, '2.3.10')
-    assert.equal(mpkg.version, '2.3.10')
-    assert.equal(appJson.expo.version, '2.3.10')
-    assert.equal(appJson.expo.android.versionCode, 2310)
-    assert.equal(appJson.expo.ios.buildNumber, '2310')
+    assert.equal(pkg.version, '2.3.11')
+    assert.equal(mpkg.version, '2.3.11')
+    assert.equal(appJson.expo.version, '2.3.11')
+    assert.equal(appJson.expo.android.versionCode, 2311)
+    assert.equal(appJson.expo.ios.buildNumber, '2311')
     const res = await getVersion()
-    assert.equal((await res.json()).version, '2.3.10')
+    assert.equal((await res.json()).version, '2.3.11')
   })
 
   // 56-60: Additional parity, cancellation, negative controls & layout verification
@@ -616,7 +622,7 @@ async function main() {
       makeBar({ id: 'p_ro', allergenStatement: 'Contains: lapte' }),
       makeBar({ id: 'p_ok', ingredients: 'cocoa mass, cane sugar, cocoa butter', allergenStatement: 'Contains: None declared.' }),
     ]
-    const out = runGuardianSmartSwap({ runId: 'disjoint_2310', mode: 'LIVE_PRODUCT', originalProduct: LINDOR_ORIGINAL, pass1Candidates: pool, constraints: ['milk', 'soy', 'tree_nut'], currency: 'AED', maxBudget: 21 })
+    const out = runGuardianSmartSwap({ runId: 'disjoint_2311', mode: 'LIVE_PRODUCT', originalProduct: LINDOR_ORIGINAL, pass1Candidates: pool, constraints: ['milk', 'soy', 'tree_nut'], currency: 'AED', maxBudget: 21 })
     assert.equal(out.recommended.length, 1)
     assert.equal(out.recommended[0].product.id, 'p_ok')
   })
@@ -625,7 +631,7 @@ async function main() {
     const ac = new AbortController()
     ac.abort()
     const out = await executePublicGuardianSearch({
-      sessionId: 'aborted_2310',
+      sessionId: 'aborted_2311',
       query: 'dark chocolate',
       constraints: ['milk'],
       currency: 'AED',
@@ -643,7 +649,7 @@ async function main() {
       ...mandatoryUnsafeCases.map(([, , stmt]) => makeBar({ allergenStatement: stmt, price: 10, currency: 'AED' })),
       makeBar({ ingredients: 'cocoa mass, cane sugar, cocoa butter', allergenStatement: 'Contains: None declared.', price: 10, currency: 'AED' }),
     ]
-    const swap = runGuardianSmartSwap({ runId: 'parity_2310', mode: 'LIVE_PRODUCT', originalProduct: LINDOR_ORIGINAL, pass1Candidates: items, constraints: ['milk', 'soy', 'tree_nut'], currency: 'AED', maxBudget: 21 })
+    const swap = runGuardianSmartSwap({ runId: 'parity_2311', mode: 'LIVE_PRODUCT', originalProduct: LINDOR_ORIGINAL, pass1Candidates: items, constraints: ['milk', 'soy', 'tree_nut'], currency: 'AED', maxBudget: 21 })
     assert.equal(swap.recommended.length, 1)
     for (const r of swap.recommended) {
       const g = validateFinalApprovalGate({ opId: `par_${r.product.id}`, processedOpIds: [], currentSessionRevision: 1, originalProductId: LINDOR_ORIGINAL.id, originalProduct: LINDOR_ORIGINAL, replacement: r.product, replacementPrice: r.evaluation.price, replacementCurrency: 'AED', priceStatus: 'USER_CONFIRMED', quantity: 1, activeConstraints: ['milk', 'soy', 'tree_nut'], shoppingCurrency: 'AED', basketBudget: 21, existingBasketOtherMinor: 0 })
@@ -657,10 +663,10 @@ async function main() {
     assert.ok(champ.includes("dir={arabic ? 'rtl' : 'ltr'}") && champ.includes('max-w-6xl') && agent.includes('overflow-x-clip'))
   })
 
-  console.log(`\n✅ ScanSafe 2.3.10 Dubai Championship Final Release Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.11 Dubai Championship Final Release Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {
-  console.error('❌ v2.3.10 suite failed:', err)
+  console.error('❌ v2.3.11 suite failed:', err)
   process.exit(1)
 })

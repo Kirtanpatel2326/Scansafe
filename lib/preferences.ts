@@ -1,4 +1,24 @@
 import { z } from "zod";
+import {
+  COMPILED_ALLERGEN_MATCHERS,
+  matchCompiledAllergenOnSurface,
+  matchGermanCompoundOnSurface,
+  prepareNormalizedSurface,
+} from "./guardian-agent/multilingual-allergens";
+import { AMBIGUOUS_DISCLOSURE_PATTERNS } from "./guardian-agent/orchestrator/verifier";
+import type { Constraint } from "./guardian-agent/orchestrator/types";
+
+const PREFERENCE_TO_CONSTRAINTS: Record<string, Constraint[]> = {
+  "dairy-free": ["milk"],
+  "gluten-free": ["gluten"],
+  "nut-free": ["peanut", "tree_nut"],
+  "soy-free": ["soy"],
+  "egg-free": ["egg"],
+  "fish-free": ["fish", "crustacean", "mollusc"],
+  jain: ["jain"],
+  swaminarayan: ["swaminarayan"],
+  halal: ["halal"],
+};
 
 export interface PreferenceDefinition {
   id: string;
@@ -639,6 +659,67 @@ export function evaluateDietaryCompatibility(
                   source_label_text: token
                 });
                 break; // avoid duplicate violations for same token & def
+              }
+            }
+          }
+
+          // Canonical multilingual & concatenated/OCR-collapsed bridge (catches lapte praf, MILKPOWDER, m i l k, mılk, soyprotein, etc.)
+          const mappedConstraints = PREFERENCE_TO_CONSTRAINTS[def.id];
+          if (
+            mappedConstraints &&
+            !violations.some(
+              (v) => v.preference === def.label && v.ingredient === rawName
+            )
+          ) {
+            const surf = prepareNormalizedSurface(token);
+            let multiHit: string | null = null;
+            for (const c of mappedConstraints) {
+              const matchers = COMPILED_ALLERGEN_MATCHERS[c] || [];
+              for (const m of matchers) {
+                if (matchCompiledAllergenOnSurface(surf, m, c, false)) {
+                  multiHit = m.alias;
+                  break;
+                }
+              }
+              if (!multiHit) {
+                multiHit = matchGermanCompoundOnSurface(surf, c);
+              }
+              if (multiHit) break;
+            }
+            if (multiHit) {
+              violations.push({
+                preference: def.label,
+                ingredient: rawName,
+                reason: `${token} contains ${multiHit} (${def.label}).`,
+              });
+              dietaryAlerts.push({
+                preference_id: def.id,
+                preference_label: def.label,
+                state: "potential_match",
+                title: "Potential Match Requiring Review",
+                explanation: `Ingredient "${rawName}" matches "${multiHit}" (${def.label}).`,
+                source_label_text: token,
+              });
+            } else {
+              const ambHit = AMBIGUOUS_DISCLOSURE_PATTERNS.find(
+                (amb) =>
+                  amb.affects.some((c) => mappedConstraints.includes(c)) &&
+                  (amb.pattern.test(surf.normalized) || amb.pattern.test(surf.collapsedFolded))
+              );
+              if (ambHit) {
+                violations.push({
+                  preference: def.label,
+                  ingredient: rawName,
+                  reason: `${token}: ${ambHit.label} — ${ambHit.reason}`,
+                });
+                dietaryAlerts.push({
+                  preference_id: def.id,
+                  preference_label: def.label,
+                  state: "potential_match",
+                  title: "Ambiguous Ingredient Requiring Review",
+                  explanation: `${ambHit.label}: ${ambHit.reason}`,
+                  source_label_text: token,
+                });
               }
             }
           }

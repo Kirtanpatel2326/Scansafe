@@ -345,16 +345,56 @@ export interface MeasurementQuantity {
   value: number | null;
   unit: string | null;
   dimension: "mass" | "volume" | "count" | "unknown";
-  standardValue: number | null; // normalized to grams (for mass) or milliliters (for volume)
+  standardValue: number | null; // normalized to grams (for mass) or milliliters (for volume) with full precision
   standardUnit: "g" | "ml" | "count" | null;
+  system?: "us" | "imperial" | "metric" | "ambiguous";
+  ambiguousNote?: string;
+}
+
+export const US_FL_OZ_TO_ML = 29.5735295625;
+export const IMPERIAL_FL_OZ_TO_ML = 28.4130625;
+export const AVOIRDUPOIS_OZ_TO_G = 28.349523125;
+export const AVOIRDUPOIS_LB_TO_G = 453.59237;
+
+function normalizeMeasurementSurface(raw: string): string {
+  return raw
+    .trim()
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    // Expand common vulgar Unicode fractions into mixed/simple ASCII fractions
+    .replace(/(\d)\s*½/g, "$1.5")
+    .replace(/½/g, "0.5")
+    .replace(/(\d)\s*¼/g, "$1.25")
+    .replace(/¼/g, "0.25")
+    .replace(/(\d)\s*¾/g, "$1.75")
+    .replace(/¾/g, "0.75")
+    .replace(/⅓/g, "0.3333333333")
+    .replace(/⅔/g, "0.6666666667")
+    // Locale-safe Arabic unit transliterations
+    .replace(/(?:جرامات|جرام|جم)(?=\s|$|[.,;/)])/g, " g ")
+    .replace(/(?:كيلوجرام|كيلو\s*جرام|كجم)(?=\s|$|[.,;/)])/g, " kg ")
+    .replace(/(?:ملليلتر|مليلتر|ملل|مل)(?=\s|$|[.,;/)])/g, " ml ")
+    .replace(/(?:لتر)(?=\s|$|[.,;/)])/g, " l ")
+    // Convert mixed fractions ("1 1/2") and simple fractions ("1/2") to decimal
+    .replace(/\b(\d+)\s+(\d+)\s*\/\s*(\d+)\b/g, (_m, w, n, d) => {
+      const den = Number(d);
+      return den > 0 ? String(Number(w) + Number(n) / den) : _m;
+    })
+    .replace(/\b(\d+)\s*\/\s*(\d+)\b/g, (_m, n, d) => {
+      const den = Number(d);
+      return den > 0 ? String(Number(n) / den) : _m;
+    })
+    // Convert unambiguous European decimal comma (e.g. "1,5 g" or "25,5ml") to dot decimal
+    .replace(/(\d),(\d{1,3})(?=\s*[a-zA-Z%])/g, "$1.$2")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**
  * Defined quantity grammar and structured measurement parser.
- * Supports leading decimals (e.g. ".5g" -> 0.5g), standard decimals ("0.5g"),
- * punctuation abbreviations ("8 fl. oz.", "1.5 oz.", "250 ml.", "1 kg."),
- * and explicit separation of mass vs volume dimensions.
- * Rejects negative quantities ("-20g"), malformed numbers ("1.2.3g", "1..5g"), and unitless quantities.
+ * Uses exact US/Imperial/NIST conversion factors (US fl oz = 29.5735295625 mL,
+ * Imperial fl oz = 28.4130625 mL, avoirdupois oz = 28.349523125 g) keeping full
+ * internal precision and separating mass vs volume vs ambiguous culinary units.
  */
 export function parseMeasurementQuantity(input?: string | null): MeasurementQuantity {
   const invalid: MeasurementQuantity = {
@@ -366,46 +406,83 @@ export function parseMeasurementQuantity(input?: string | null): MeasurementQuan
   };
 
   if (!input || typeof input !== "string") return invalid;
-  let str = input.trim();
+  const rawTrimmed = input.trim();
+  if (rawTrimmed.length === 0) return invalid;
+
+  // Reject explicit negative values and unreasonable >1e7 absurd quantities
+  if (/-\s*[\d.]/.test(rawTrimmed)) return invalid;
+
+  let str = normalizeMeasurementSurface(rawTrimmed);
   if (str.length === 0) return invalid;
 
-  // Reject explicit negative values
-  if (/-\s*[\d.]/.test(str)) return invalid;
-
-  // If input contains packaging details like "1 bar (45g)" or "1 can (330ml)", extract the parenthetical measurement
-  const parenMatch = str.match(/\(([^)]+)\)/);
-  if (parenMatch) {
-    const inside = parenMatch[1].trim();
-    if (/[a-zA-Z]/.test(inside) && /\d/.test(inside)) {
-      str = inside;
-    }
+  // Disambiguate multi-clause strings ("Serving size: 2 biscuits (25 g), Package: 200 g"):
+  // prioritize explicit "serving size" clause before generic package weight.
+  const servingClause = str.match(/serving\s+size\s*[:\-]\s*([^;\n]+)/i);
+  if (servingClause) {
+    str = servingClause[1].trim();
   }
 
-  // Check for supported fluid ounces first (handles "8 fl oz", "8 fl. oz.", "8 fl.oz.", "8 fluid ounces", "8 floz")
-  const flOzMatch = str.match(/^(\d*\.?\d+)\s*(?:fl\.?\s*oz\.?|fluid\s+ounces?|floz)\b/i);
+  // Extract explicit parenthetical measurement ("3 pieces (36 g)", "2 biscuits (25 g)")
+  const parenMatch = str.match(/\(([^)]*(?:kg|g|grams?|gm|mg|ml|milliliters?|millilitres?|l|liters?|litres?|fl\.?\s*oz\.?|oz\.?|lbs?|pounds?)[^)]*)\)/i);
+  if (parenMatch) {
+    str = parenMatch[1].trim();
+  }
+
+  // Reject calories masquerading as serving sizes
+  if (/^\d+(?:\.\d+)?\s*(?:kcal|calories?|cal)\b/i.test(str)) {
+    return invalid;
+  }
+
+  // Distinguish US vs Imperial vs standard fl oz:
+  // Handles "8 fl oz", "8 US fl oz", "8 imperial fl oz", "8 UK fl. oz.", "8 fl. oz.", "8 floz"
+  const flOzMatch = str.match(/^(\d*\.?\d+)\s*(?:(us|u\.s\.|imperial|imp\.?|uk)\s*)?(?:fl\.?\s*oz\.?|fluid\s+ounces?|floz)\b/i);
   if (flOzMatch) {
     const rawValStr = flOzMatch[1];
     if (rawValStr === "." || (rawValStr.match(/\./g) || []).length > 1) return invalid;
     const num = parseFloat(rawValStr);
     if (!isNaN(num) && isFinite(num) && num > 0) {
+      const tag = (flOzMatch[2] || "").toLowerCase().replace(/\./g, "");
+      const isImperial = tag === "imperial" || tag === "imp" || tag === "uk";
+      const factor = isImperial ? IMPERIAL_FL_OZ_TO_ML : US_FL_OZ_TO_ML;
       return {
         value: num,
-        unit: "fl oz",
+        unit: isImperial ? "imperial fl oz" : "fl oz",
         dimension: "volume",
-        standardValue: num * 29.5735,
-        standardUnit: "ml"
+        standardValue: num * factor,
+        standardUnit: "ml",
+        system: isImperial ? "imperial" : tag ? "us" : "us"
       };
     }
   }
 
-  // Normalize other abbreviation dots on unit words while preserving decimal points in numbers
-  // e.g. "250 ml." -> "250 ml", "1.5 oz." -> "1.5 oz", "2 kg." -> "2 kg", "10 g." -> "10 g"
+  // Preserve ambiguous culinary / count units cleanly WITHOUT guessing grams or mL
+  const ambiguousUnitMatch = str.match(/^(\d*\.?\d+)\s*(cups?|tbsp|tablespoons?|tsp|teaspoons?|servings?|pieces?|pcs?|balls?|biscuits?|bars?|slices?|packets?|sachets?)\b/i);
+  if (ambiguousUnitMatch) {
+    const rawValStr = ambiguousUnitMatch[1];
+    if (rawValStr === "." || (rawValStr.match(/\./g) || []).length > 1) return invalid;
+    const num = parseFloat(rawValStr);
+    if (!isNaN(num) && isFinite(num) && num > 0) {
+      const unitWord = ambiguousUnitMatch[2].toLowerCase();
+      const isCupOrSpoon = /^(?:cups?|tbsp|tablespoons?|tsp|teaspoons?)$/.test(unitWord);
+      return {
+        value: num,
+        unit: unitWord,
+        dimension: "unknown",
+        standardValue: null,
+        standardUnit: null,
+        system: "ambiguous",
+        ambiguousNote: isCupOrSpoon
+          ? `Culinary unit "${unitWord}" depends on ingredient density and regional cup convention (240 mL US vs 250 mL metric). Supply gram or mL label value.`
+          : `Count unit "${unitWord}" lacks verified per-unit mass or volume weight.`
+      };
+    }
+  }
+
+  // Normalize abbreviation dots on unit words while preserving decimal points in numbers
   const cleanStr = str.replace(/\b([a-zA-Z]+)\./g, "$1");
 
-  // Regex to extract numeric part and unit part
   const numMatch = cleanStr.match(/^(\d*\.?\d+)\s*([a-zA-Z%]+)?$/);
   if (!numMatch) {
-    // Check if format is like "1 liter", "250 milliliters"
     const wordsMatch = cleanStr.match(/^(\d*\.?\d+)\s+([a-zA-Z\s]+)$/);
     if (!wordsMatch) return invalid;
     const rawNumStr = wordsMatch[1];
@@ -415,25 +492,25 @@ export function parseMeasurementQuantity(input?: string | null): MeasurementQuan
     const uStr = wordsMatch[2].trim().toLowerCase();
 
     if (/^(?:milliliters?|millilitres?|ml)$/i.test(uStr)) {
-      return { value: num, unit: "ml", dimension: "volume", standardValue: num, standardUnit: "ml" };
+      return { value: num, unit: "ml", dimension: "volume", standardValue: num, standardUnit: "ml", system: "metric" };
     }
     if (/^(?:liters?|litres?|l)$/i.test(uStr)) {
-      return { value: num, unit: "l", dimension: "volume", standardValue: num * 1000, standardUnit: "ml" };
+      return { value: num, unit: "l", dimension: "volume", standardValue: num * 1000, standardUnit: "ml", system: "metric" };
     }
     if (/^(?:grams?|gm|g)$/i.test(uStr)) {
-      return { value: num, unit: "g", dimension: "mass", standardValue: num, standardUnit: "g" };
+      return { value: num, unit: "g", dimension: "mass", standardValue: num, standardUnit: "g", system: "metric" };
     }
     if (/^(?:kilograms?|kg)$/i.test(uStr)) {
-      return { value: num, unit: "kg", dimension: "mass", standardValue: num * 1000, standardUnit: "g" };
+      return { value: num, unit: "kg", dimension: "mass", standardValue: num * 1000, standardUnit: "g", system: "metric" };
     }
     if (/^(?:milligrams?|mg)$/i.test(uStr)) {
-      return { value: num, unit: "mg", dimension: "mass", standardValue: num * 0.001, standardUnit: "g" };
+      return { value: num, unit: "mg", dimension: "mass", standardValue: num * 0.001, standardUnit: "g", system: "metric" };
     }
     if (/^(?:ounces?|oz)$/i.test(uStr)) {
-      return { value: num, unit: "oz", dimension: "mass", standardValue: num * 28.3495, standardUnit: "g" };
+      return { value: num, unit: "oz", dimension: "mass", standardValue: num * AVOIRDUPOIS_OZ_TO_G, standardUnit: "g", system: "us" };
     }
     if (/^(?:pounds?|lbs?)$/i.test(uStr)) {
-      return { value: num, unit: "lb", dimension: "mass", standardValue: num * 453.592, standardUnit: "g" };
+      return { value: num, unit: "lb", dimension: "mass", standardValue: num * AVOIRDUPOIS_LB_TO_G, standardUnit: "g", system: "us" };
     }
     return invalid;
   }
@@ -450,30 +527,30 @@ export function parseMeasurementQuantity(input?: string | null): MeasurementQuan
 
   // Mass units
   if (unitStr === "g" || unitStr === "gm" || unitStr === "gram" || unitStr === "grams") {
-    return { value: num, unit: "g", dimension: "mass", standardValue: num, standardUnit: "g" };
+    return { value: num, unit: "g", dimension: "mass", standardValue: num, standardUnit: "g", system: "metric" };
   }
   if (unitStr === "kg" || unitStr === "kilogram" || unitStr === "kilograms") {
-    return { value: num, unit: "kg", dimension: "mass", standardValue: num * 1000, standardUnit: "g" };
+    return { value: num, unit: "kg", dimension: "mass", standardValue: num * 1000, standardUnit: "g", system: "metric" };
   }
   if (unitStr === "mg" || unitStr === "milligram" || unitStr === "milligrams") {
-    return { value: num, unit: "mg", dimension: "mass", standardValue: num * 0.001, standardUnit: "g" };
+    return { value: num, unit: "mg", dimension: "mass", standardValue: num * 0.001, standardUnit: "g", system: "metric" };
   }
   if (unitStr === "oz" || unitStr === "ounce" || unitStr === "ounces") {
-    return { value: num, unit: "oz", dimension: "mass", standardValue: num * 28.3495, standardUnit: "g" };
+    return { value: num, unit: "oz", dimension: "mass", standardValue: num * AVOIRDUPOIS_OZ_TO_G, standardUnit: "g", system: "us" };
   }
   if (unitStr === "lb" || unitStr === "lbs" || unitStr === "pound" || unitStr === "pounds") {
-    return { value: num, unit: "lb", dimension: "mass", standardValue: num * 453.592, standardUnit: "g" };
+    return { value: num, unit: "lb", dimension: "mass", standardValue: num * AVOIRDUPOIS_LB_TO_G, standardUnit: "g", system: "us" };
   }
 
   // Volume units
   if (unitStr === "ml" || unitStr === "milliliter" || unitStr === "milliliters" || unitStr === "millilitre" || unitStr === "millilitres") {
-    return { value: num, unit: "ml", dimension: "volume", standardValue: num, standardUnit: "ml" };
+    return { value: num, unit: "ml", dimension: "volume", standardValue: num, standardUnit: "ml", system: "metric" };
   }
   if (unitStr === "l" || unitStr === "liter" || unitStr === "liters" || unitStr === "litre" || unitStr === "litres") {
-    return { value: num, unit: "l", dimension: "volume", standardValue: num * 1000, standardUnit: "ml" };
+    return { value: num, unit: "l", dimension: "volume", standardValue: num * 1000, standardUnit: "ml", system: "metric" };
   }
   if (unitStr === "floz") {
-    return { value: num, unit: "fl oz", dimension: "volume", standardValue: num * 29.5735, standardUnit: "ml" };
+    return { value: num, unit: "fl oz", dimension: "volume", standardValue: num * US_FL_OZ_TO_ML, standardUnit: "ml", system: "us" };
   }
 
   return invalid;
@@ -481,7 +558,7 @@ export function parseMeasurementQuantity(input?: string | null): MeasurementQuan
 
 /**
  * Cleans and validates a numeric nutrient measurement.
- * Supports leading decimals (e.g. ".5", ".5g" -> 0.5), standard decimals ("0.5g"),
+ * Supports leading decimals (".5g"), locale decimal commas ("1,5g"), Arabic-Indic numerals,
  * and units with punctuation abbreviations ("8 fl. oz.", "1.5 oz.").
  * Rejects negative, non-finite, NaN, and malformed values (e.g. "1.2.3g"). Preserves true zeros.
  */
@@ -494,18 +571,21 @@ export function cleanNumericValue(val: any): number | null {
   if (typeof val === "string") {
     const trimmed = val.trim();
     if (trimmed.length === 0 || trimmed.toLowerCase() === "null" || trimmed.toLowerCase() === "undefined") return null;
-    if (/-\s*[\d.]/.test(trimmed)) return null; // Explicitly reject negative strings like "-20g"
-    
-    // Normalize unit abbreviations (e.g. "fl. oz.", "oz.", "ml.", "g.")
-    const normalizedUnits = trimmed.replace(/\b([a-zA-Z]+)\./g, "$1");
+    if (/-\s*[\d.]/.test(trimmed)) return null;
 
-    // Check multiple decimal points in number part
+    const normalizedLocale = trimmed
+      .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+      .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+      .replace(/(\d),(\d{1,3})(?=\s*(?:[a-zA-Z%]*)$)/g, "$1.$2");
+
+    // Normalize unit abbreviations (e.g. "fl. oz.", "oz.", "ml.", "g.")
+    const normalizedUnits = normalizedLocale.replace(/\b([a-zA-Z]+)\./g, "$1");
+
     const numPartMatch = normalizedUnits.match(/^([^\s[a-zA-Z%]+)/);
     if (numPartMatch) {
       if ((numPartMatch[1].match(/\./g) || []).length > 1) return null;
     }
 
-    // Match valid non-negative float or integer with optional leading decimal and optional unit
     const match = normalizedUnits.match(/^(\d*\.?\d+)\s*(?:[a-zA-Z%]*)$/);
     if (match && match[1] && match[1] !== ".") {
       const parsed = parseFloat(match[1]);
@@ -518,14 +598,16 @@ export function cleanNumericValue(val: any): number | null {
 
 /**
  * Extracts serving size in grams or milliliters from a string.
- * Supports "20g", ".5g", "40 grams", "100ml", "1l", "1 liter", "1 bar (45g)", "1.5 oz", "8 fl oz", "8 fl. oz.", etc.
- * Strictly rejects negative values, malformed strings (e.g. "1.2.3g"), and ambiguous unitless sizes (e.g. "20").
+ * Supports "20g", ".5g", "1,5g", "40 grams", "100ml", "0.5 L", "1 kg", "3 pieces (36 g)",
+ * "1.5 oz", "8 fl oz", "8 US fl oz", "8 imperial fl oz", Arabic numerals, etc.
+ * Rejects negative, malformed ("1.2.3g"), ambiguous unitless ("20"), and cup/serving counts without weight.
  */
 export function parseServingSizeGrams(servingSizeStr?: string | null): { 
   grams: number | null; 
   isLiquid: boolean; 
   unit: string | null;
   dimension: "mass" | "volume" | "unknown";
+  ambiguousNote?: string;
 } {
   const measurement = parseMeasurementQuantity(servingSizeStr);
   if (measurement.standardValue !== null) {
@@ -533,10 +615,17 @@ export function parseServingSizeGrams(servingSizeStr?: string | null): {
       grams: measurement.standardValue,
       isLiquid: measurement.dimension === "volume",
       unit: measurement.unit,
-      dimension: measurement.dimension as "mass" | "volume"
+      dimension: measurement.dimension as "mass" | "volume",
+      ...(measurement.ambiguousNote ? { ambiguousNote: measurement.ambiguousNote } : {}),
     };
   }
-  return { grams: null, isLiquid: false, unit: null, dimension: "unknown" };
+  return {
+    grams: null,
+    isLiquid: false,
+    unit: measurement.unit,
+    dimension: "unknown",
+    ...(measurement.ambiguousNote ? { ambiguousNote: measurement.ambiguousNote } : {}),
+  };
 }
 
 export interface Normalized100gNutrients {

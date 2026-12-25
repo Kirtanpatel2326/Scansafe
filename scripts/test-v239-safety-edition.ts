@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.10 — Final Safety Edition Mandatory Regression Suite (55 Checks)
+ * ScanSafe Guardian AI 2.3.11 — Final Safety Edition Mandatory Regression Suite (55 Checks)
  *
  * Classifications:
  * - [UNIT] Pure deterministic verifier, multilingual KB, canonical eligibility, approval gate
@@ -7,7 +7,7 @@
  * - [CONTROLLED_FIXTURE] Labeled controlled math (AED 21 / AED 12 / AED 10 / AED 2 / AED 11)
  *
  * Live provider checks and real Chrome CDP browser checks are run separately
- * and reported distinctly under PRODUCTION_VERIFICATION_2.3.10.md.
+ * and reported distinctly under PRODUCTION_VERIFICATION_2.3.11.md.
  */
 
 import assert from 'node:assert/strict'
@@ -121,7 +121,7 @@ function assertUnsafeBlocked(item: SwapProductInput, constraints: Constraint[] =
 
 async function main() {
   const root = path.resolve(__dirname, '..')
-  console.log('Running ScanSafe Guardian AI 2.3.10 Final Safety Edition Suite (55 Behavioral Checks)...\n')
+  console.log('Running ScanSafe Guardian AI 2.3.11 Final Safety Edition Suite (55 Behavioral Checks)...\n')
 
   // 01 - 27: Mixed-language, scripts, placeholders, parity
   ok('UNIT', '01. English ingredients + Russian milk declaration (Содержит молоко) blocked', () => {
@@ -441,7 +441,7 @@ async function main() {
       s = setSessionScannedProduct(s, makeItem({ id: 'keep_on_refresh', price: 21 }))
       saveStoredSession(s, 'u_refresh', true)
       const restored = loadStoredSession('u_refresh')
-      assert.equal(restored?.version, '2.3.10')
+      assert.equal(restored?.version, '2.3.11')
       assert.equal(restored?.activeScannedProduct?.id, 'keep_on_refresh')
     } finally {
       delete (globalThis as any).window
@@ -550,19 +550,19 @@ async function main() {
     assert.ok(champ.includes("dir={arabic ? 'rtl' : 'ltr'}"))
   })
 
-  await okAsync('UNIT', '50. Version 2.3.10 consistent across package manifests, KB, /api/version, & route exports', async () => {
-    assert.equal(APP_VERSION, '2.3.10')
-    assert.equal(ALLERGEN_KB_VERSION, '2.3.10')
-    assert.ok(RELEASE_NAME.includes('2.3.10'))
+  await okAsync('UNIT', '50. Version 2.3.11 consistent across package manifests, KB, /api/version, & route exports', async () => {
+    assert.equal(APP_VERSION, '2.3.11')
+    assert.equal(ALLERGEN_KB_VERSION, '2.3.11')
+    assert.ok(RELEASE_NAME.includes('2.3.11'))
     assert.equal(typeof getPublicSearch, 'function')
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-    assert.equal(pkg.version, '2.3.10')
+    assert.equal(pkg.version, '2.3.11')
     const res = await getVersion()
-    assert.equal((await res.json()).version, '2.3.10')
+    assert.equal((await res.json()).version, '2.3.11')
   })
 
   // 51 - 55: Additional independent negative & migration tests
-  ok('UNIT', '51. Legacy 2.3.8 session containing Содержит молоко / 含有牛奶 / prefixed placeholder flags on migration to 2.3.10', () => {
+  ok('UNIT', '51. Legacy 2.3.8 session containing Содержит молоко / 含有牛奶 / prefixed placeholder flags on migration to 2.3.11', () => {
     const legacy238 = {
       version: '2.3.8',
       sessionId: 'mig_238',
@@ -580,7 +580,7 @@ async function main() {
       processedOpIds: [],
     }
     const migrated = migrateLegacySession(legacy238 as unknown as Record<string, unknown>)
-    assert.equal(migrated?.version, '2.3.10')
+    assert.equal(migrated?.version, '2.3.11')
     assert.ok((migrated?.basket[0].flaggedForReviewReasons?.length ?? 0) > 0)
     assert.ok((migrated?.basket[1].flaggedForReviewReasons?.length ?? 0) > 0)
   })
@@ -629,10 +629,10 @@ async function main() {
     assert.equal(f?.originalText, rawStmt)
   })
 
-  console.log(`\n✅ ScanSafe 2.3.10 Final Safety Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.11 Final Safety Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {
-  console.error('❌ v2.3.10 suite failed:', err)
+  console.error('❌ v2.3.11 suite failed:', err)
   process.exit(1)
 })

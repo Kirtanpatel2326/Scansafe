@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.10 — Canonical Universal Fail-Closed Multilingual Allergen KB
+ * ScanSafe Guardian AI 2.3.11 — Canonical Universal Fail-Closed Multilingual Allergen KB
  *
  * Single authoritative, versioned vocabulary and precompiled matching pipeline shared
  * across deterministic verifier, canonical eligibility engine, approval gate, Smart Swap,
@@ -26,7 +26,7 @@
 
 import type { Constraint } from './orchestrator/types'
 
-export const ALLERGEN_KB_VERSION = '2.3.10'
+export const ALLERGEN_KB_VERSION = '2.3.11'
 
 export const MAX_INGREDIENT_SCREEN_CHARS = 12000
 
@@ -118,6 +118,9 @@ export function normalizeIngredientText(raw: string): string {
 export function foldDiacritics(input: string): string {
   return input
     .normalize('NFKC')
+    .replace(/İ/g, 'i')
+    .replace(/ı/g, 'i')
+    .replace(/[łŁ]/g, 'l')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ة/g, 'ه')
     .replace(/ى/g, 'ي')
@@ -129,6 +132,26 @@ export function foldDiacritics(input: string): string {
     .replace(/ß/g, 'ss')
     .replace(/œ/g, 'oe')
     .replace(/æ/g, 'ae')
+}
+
+/**
+ * Collapses suspicious OCR spaced-out single-letter runs (`m i l k`, `m.i.l.k`, `m . i . l . k`, `s o y`)
+ * into contiguous words while preserving normal multi-letter words and `vitamin A B C` series.
+ */
+export function collapseOcrSpacedLetters(input: string): string {
+  if (!input) return ''
+  return input.replace(
+    /(^|[^a-zA-Z0-9])([a-zA-Z])(?:(?:\s*\.\s*|\s+)([a-zA-Z])){2,}(?=[^a-zA-Z0-9]|$)/g,
+    (fullMatch, prefix: string, _first: string, _last: string, offset: number, whole: string) => {
+      const before = whole.slice(Math.max(0, offset - 18), offset)
+      if (/vitamins?\s*$/i.test(before)) {
+        return fullMatch
+      }
+      const body = fullMatch.slice(prefix.length)
+      const collapsed = body.replace(/[^a-zA-Z]+/g, '')
+      return `${prefix}${collapsed}`
+    }
+  )
 }
 
 export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
@@ -203,10 +226,15 @@ export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
     'orzechy', 'migdały', 'orzechy laskowe', 'orzechy włoskie', 'orzechy nerkowca', 'nerkowiec', 'pistacje',
     'kabuklu yemiş', 'badem', 'fındık', 'ceviz', 'kaju', 'antep fıstığı',
     'καρποί με κέλυφος', 'αμύγδαλο', 'αμύγδαλα', 'φουντούκι', 'φουντούκια', 'καρύδι', 'καρύδια', 'κάσιους', 'φιστίκι',
-    // ar (prefix handling also matches ال / والـ) + hi + gu
+    // ar (prefix handling also matches ال / والـ) + hi + gu + ro + hu + cs + sk + hr
     'مكسرات', 'لوز', 'كاجو', 'جوز', 'بندق', 'فستق', 'فستق حلبي', 'عين الجمل', 'بيكان', 'ماكاديميا', 'جوز البرازيل',
     'काजू', 'बादाम', 'अखरोट', 'पिस्ता', 'हेजलनट', 'मेवे',
     'કાજુ', 'બદામ', 'અખરોટ', 'પિસ્તા', 'સૂકો મેવો',
+    // concatenated compounds & European variants (sv/ro/hu/cs/hr)
+    'almondmeal', 'almondflour', 'almondpaste', 'almondbutter', 'cashewnut', 'cashewnuts', 'cashewmeal', 'cashewflour', 'cashewbutter', 'cashewpaste',
+    'hazelnutpaste', 'hazelnutmeal', 'hazelnutflour', 'hazelnutbutter', 'walnutmeal', 'pistachiopaste', 'pecanmeal', 'macadamiapaste',
+    'mandelmassa', 'mandelmasse', 'hasselnotsmassa', 'migdale', 'faina de migdale', 'nuci', 'nuci caju', 'alune de padure', 'fistic',
+    'mandula', 'kesudio', 'torokmogyoro', 'mandle', 'kesu', 'vlasske orechy', 'liskove orechy', 'bademi', 'orasi', 'ljesnjaci',
     // reviewed partial-coverage triggers (ru / zh / ja / ko / ta / bn / id-ms / etc.)
     'орехи', 'орехов', 'орех', 'миндаль', 'миндаля', 'кешью', 'фундук', 'фундука', 'грецкий орех', 'грецкие орехи', 'фисташки', 'фисташек', 'пекан', 'макадамия',
     '坚果', '木本坚果', '杏仁', '巴旦木', '腰果', '核桃', '榛子', '开心果', '夏威夷果', '碧根果',
@@ -224,7 +252,8 @@ export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
     'butter', 'butterfat', 'butter oil', 'ghee', 'paneer',
     'cheese', 'yogurt', 'yoghurt', 'curd', 'cream', 'lactose', 'lactalbumin', 'lactoglobulin',
     'buttermilk', 'skim milk', 'skimmed milk', 'whole milk', 'whole milk powder',
-    'skimmed milk powder', 'milk solids', 'milk powder', 'milk protein', 'dairy', 'dairy fat',
+    'skimmed milk powder', 'skimmedmilkpowder', 'skimmilkpowder', 'wholemilkpowder', 'buttermilkpowder',
+    'milk solids', 'milksolids', 'milk powder', 'milkpowder', 'milk protein', 'milkprotein', 'dairy', 'dairy fat', 'milk kefir', 'kefir milk',
     // de (strict milk-allergy policy includes dairy proteins AND Milchzucker/lactose)
     'milch', 'milchpulver', 'vollmilch', 'vollmilchpulver', 'magermilch', 'magermilchpulver',
     'molke', 'molkenpulver', 'süßmolkenpulver', 'suessmolkenpulver', 'susmolkenpulver',
@@ -257,6 +286,10 @@ export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
     'بروتين الحليب', 'مشتقات الحليب', 'مصل اللبن', 'لبن', 'زبدة', 'سمن', 'لاكتوز', 'سكر الحليب', 'جبن', 'جبنة', 'كريمة', 'قشطة', 'كازين',
     'दूध', 'दूध पाउडर', 'मक्खन', 'घी', 'पनीर', 'मट्ठा', 'क्रीम', 'दही', 'लैक्टोज',
     'દૂધ', 'દૂધ પાવડર', 'માખણ', 'ઘી', 'પનીર', 'ક્રીમ', 'દહીં', 'લેક્ટોઝ',
+    // ro / hu / cs / sk / hr
+    'lapte', 'lapte praf', 'lapte degresat', 'lapte integral', 'zer', 'praf de zer', 'cazeina', 'lactoza', 'smantana', 'branza', 'unt',
+    'tej', 'tejet', 'tejpor', 'tejsavo', 'savoport', 'tejszin', 'vaj', 'sajt',
+    'mleko', 'mlieko', 'susene mleko', 'syrovatka', 'srvatka', 'mlijeko',
     // reviewed partial-coverage triggers (ru / zh / ja / ko / ta / bn / id-ms / te / ml / kn / pa / vi / sw)
     'молоко', 'молока', 'молоком', 'молочный', 'молочного', 'сухое молоко', 'сливки', 'сливок', 'сливочное масло', 'масло сливочное', 'казеин', 'сыворотка', 'молочная сыворотка', 'лактоза', 'сыр',
     '牛奶', '牛乳', '奶粉', '全脂奶粉', '脱脂奶粉', '乳制品', '乳成分', '乳清', '酪蛋白', '黄油', '奶油', '奶酪', '乳糖',
@@ -294,9 +327,11 @@ export const MULTILINGUAL_ALLERGEN_ALIASES: Record<Constraint, string[]> = {
   ],
   soy: [
     // en
-    'soy', 'soya', 'soybean', 'soybeans', 'soyabean', 'soyabeans', 'soy protein', 'soy protein isolate', 'soya protein',
-    'soy flour', 'soya flour', 'soy milk', 'soya milk', 'tofu', 'tempeh', 'edamame', 'miso',
-    'soy lecithin', 'soya lecithin', 'soyalecithin', 'soybean oil', 'textured vegetable protein', 'tvp',
+    'soy', 'soya', 'soybean', 'soybeans', 'soyabean', 'soyabeans', 'soy protein', 'soyprotein', 'soy protein isolate', 'soyproteinisolate', 'soyproteinconcentrate', 'soya protein', 'soyabeanprotein',
+    'soy flour', 'soyflour', 'soya flour', 'soyaflour', 'soy milk', 'soya milk', 'tofu', 'tempeh', 'edamame', 'miso',
+    'soy lecithin', 'soylecithin', 'soya lecithin', 'soyalecithin', 'soybean oil', 'textured vegetable protein', 'tvp',
+    // ro / hu / cs
+    'soia', 'proteina de soia', 'lecitina de soia', 'faina de soia', 'szoja', 'szojafeherje', 'szojalecitin',
     // de (compounds)
     'soja', 'sojabohne', 'sojabohnen', 'sojalecithin', 'sojalecithine', 'sojalezithin',
     'sojamehl', 'sojaeiweiß', 'sojaeiweiss', 'sojaprotein', 'sojaproteinisolat', 'sojaproteinkonzentrat',
@@ -487,30 +522,55 @@ export const COMPILED_ALLERGEN_MATCHERS: Record<Constraint, CompiledAllergenMatc
 })()
 
 /**
- * Validated German & compound allergen word detector.
- * Only allows curated compound combinations around verified allergen roots so unrelated
- * words like `Butterblume` or `Kakaobutter` never false-positive.
+ * Validated German & Multilingual Concatenated Compound Allergen Detector.
+ * Uses context-safe root+suffix/prefix rules and explicit benign exceptions
+ * (`coconutmilk`, `cocoabutter`, `nutmeg`, `dairyfree`, etc.) instead of blind substrings.
  */
-const GERMAN_COMPOUND_RULES: Array<{ constraint: Constraint; label: string; regex: RegExp }> = [
+const SAFE_COMPOUND_EXCLUSIONS_BY_CONSTRAINT: Partial<Record<Constraint, RegExp>> = {
+  milk: /^(?:coconutmilk|coconutcream|coconutbutter|oatmilk|ricemilk|soymilk|soyamilk|almondmilk|cashewmilk|hazelnutmilk|hempmilk|peamilk|plantmilk|kokosmilch|mandelmilch|hafermilch|sojamilch|reismilch|cocoabutter|cacaobutter|kakaobutter|sheabutter|mangobutter|kokumbutter|salbutter|illipebutter|butternut|milkfree|dairyfree|lactosefree|milchfrei|laktosefrei|sanslait|semleite|sinleche)$/i,
+  tree_nut: /^(?:kokosnuss|kokosnusse|kokosnüsse|coconut|coconuts|coconutwater|coconutmilk|cocoanut|nutmeg|doughnut|doughnuts|donut|donuts|chestnut|chestnuts|waterchestnut|tigernut|tigernuts|kolanut|colanut|betelnut|butternut|butter|nutfree|nussfrei)$/i,
+  soy: /^(?:soyfree|soyafree|sojafrei|sanssoja|sinsoja)$/i,
+  peanut: /^(?:peanutfree|erdnussfrei)$/i,
+  egg: /^(?:eggplant|eggplants|eggfree|eifrei)$/i,
+  wheat: /^(?:buckwheat|wheatfree|weizenfrei)$/i,
+  gluten: /^(?:glutenfree|glutenfrei)$/i,
+}
+
+const COMPOUND_ALLERGEN_RULES: Array<{ constraint: Constraint; label: string; regex: RegExp }> = [
   {
     constraint: 'tree_nut',
-    label: 'German/EU tree-nut compound',
-    regex: /(?:^|[^\p{L}\p{N}])(?:mandel|cashew|kaschu|haselnuss|walnuss|pistazien|pekan|paranuss|macadamia)(?:mus|mehl|creme|kreme|paste|pulver|stücke|stuecke|stückchen|stueckchen|splitter|kern|kerne|öl|oel|mark|flocken|stück|brot|milch|nuss|nüsse|nussen|nüssen)(?=[^\p{L}\p{N}]|$)/iu,
+    label: 'Multilingual tree-nut compound',
+    regex: /(?:^|[^\p{L}\p{N}])(?:(?:roasted|toasted|blanched|chopped|crushed|ground)+(?:almond|almonds|cashew|cashews|kaschu|hazelnut|hazelnuts|haselnuss|walnut|walnuts|walnuss|pistachio|pistachios|pistazien|pecan|pecans|macadamia|mandel|pekan|paranuss)(?:meal|flour|paste|butter|cream|creme|kreme|crema|pasta|massa|masse|mus|pulver|powder|protein|oil|oel|öl|milk|milch|nut|nuts|kernel|kernels|kern|kerne|pieces|bits|flakes|splitter|stücke|stuecke|stückchen|stueckchen|mark|nuss|nüsse|nussen|nüssen|brot)?|(?:almond|almonds|cashew|cashews|kaschu|hazelnut|hazelnuts|haselnuss|walnut|walnuts|walnuss|pistachio|pistachios|pistazien|pecan|pecans|macadamia|mandel|pekan|paranuss)(?:meal|flour|paste|butter|cream|creme|kreme|crema|pasta|massa|masse|mus|pulver|powder|protein|oil|oel|öl|milk|milch|nut|nuts|kernel|kernels|kern|kerne|pieces|bits|flakes|splitter|stücke|stuecke|stückchen|stueckchen|mark|nuss|nüsse|nussen|nüssen|brot)+)(?=[^\p{L}\p{N}]|$)/iu,
   },
   {
     constraint: 'peanut',
-    label: 'German peanut compound',
-    regex: /(?:^|[^\p{L}\p{N}])(?:erdnuss)(?:mus|mehl|creme|paste|butter|protein|öl|oel|kerne|stücke|stuecke|flocken|mark)(?=[^\p{L}\p{N}]|$)/iu,
+    label: 'Multilingual peanut compound',
+    regex: /(?:^|[^\p{L}\p{N}])(?:(?:roasted|salted)+(?:peanut|peanuts|groundnut|groundnuts|erdnuss)(?:butter|flour|meal|paste|powder|protein|extract|oil|oel|öl|mus|creme|kerne|stücke|stuecke|flocken|mark|pieces|bits)?|(?:peanut|peanuts|groundnut|groundnuts|erdnuss)(?:butter|flour|meal|paste|powder|protein|extract|oil|oel|öl|mus|creme|kerne|stücke|stuecke|flocken|mark|pieces|bits)+)(?=[^\p{L}\p{N}]|$)/iu,
   },
   {
     constraint: 'soy',
-    label: 'German soy compound',
-    regex: /(?:^|[^\p{L}\p{N}])(?:soja)(?:proteinisolat|proteinkonzentrat|protein|eiweiß|eiweiss|mehl|lecithin|lecithine|lezithin|öl|oel|flocken|extrakt|sauce|soße|sosse|milch|drink|bohne|bohnen)(?=[^\p{L}\p{N}]|$)/iu,
+    label: 'Multilingual soy compound',
+    regex: /(?:^|[^\p{L}\p{N}])(?:(?:textured|defatted|hydrolyzed)+(?:soy|soya|soybean|soyabean|soja)(?:protein|proteinisolate|proteinconcentrate|eiweiß|eiweiss|flour|mehl|lecithin|lecithine|lezithin|lesitiini|oil|oel|öl|flakes|extract|extrakt|sauce|soße|sosse|milk|milch|drink|bean|beans|bohne|bohnen|fiber|fibre|isolat|concentrate)?|(?:soy|soya|soybean|soyabean|soja)(?:protein|proteinisolate|proteinconcentrate|eiweiß|eiweiss|flour|mehl|lecithin|lecithine|lezithin|lesitiini|oil|oel|öl|flakes|extract|extrakt|sauce|soße|sosse|milk|milch|drink|bean|beans|bohne|bohnen|fiber|fibre|isolat|concentrate)+)(?=[^\p{L}\p{N}]|$)/iu,
   },
   {
     constraint: 'milk',
-    label: 'German dairy/lactose compound',
-    regex: /(?:^|[^\p{L}\p{N}])(?:vollmilch|magermilch|buttermilch|kondensmilch|trockenmilch|süßmolken|suessmolken|susmolken|molken|molke|milch)(?:pulver|zucker|eiweiß|eiweiss|protein|proteinkonzentrat|fett|säure|saeure|erzeugnis|serum|creme|schokolade)?(?=[^\p{L}\p{N}]|$)/iu,
+    label: 'Multilingual dairy/lactose compound',
+    regex: /(?:^|[^\p{L}\p{N}])(?:(?:skimmed|skim|whole|full|dry|dried|nonfat|lowfat|condensed|evaporated|malted|butter|voll|mager|trocken|kondens|süßmolken|suessmolken|susmolken|molken|molke|milch|milk|whey|casein|lactose)+(?:milk|milch|whey|molke|casein|caseinate|lactose|butter)(?:powder|pulver|solids|protein|proteinisolate|proteinconcentrate|proteinkonzentrat|eiweiß|eiweiss|fat|fett|oil|oel|öl|sugar|zucker|säure|saeure|erzeugnis|serum|creme|cream|chocolate|schokolade|butter)?|(?:milk|milch|whey|molke|casein|caseinate|lactose|butter)(?:powder|pulver|solids|protein|proteinisolate|proteinconcentrate|proteinkonzentrat|eiweiß|eiweiss|fat|fett|oil|oel|öl|sugar|zucker|säure|saeure|erzeugnis|serum|creme|cream|chocolate|schokolade|butter)+)(?=[^\p{L}\p{N}]|$)/iu,
+  },
+  {
+    constraint: 'egg',
+    label: 'Multilingual egg compound',
+    regex: /(?:^|[^\p{L}\p{N}])(?:(?:whole|dried|liquid)+(?:egg|eggs|albumin|ovalbumin)(?:powder|white|whites|yolk|yolks|protein)?|(?:egg)(?:white|whites|yolk|yolks|powder|protein|albumin|noodles)+)(?=[^\p{L}\p{N}]|$)/iu,
+  },
+  {
+    constraint: 'wheat',
+    label: 'Multilingual wheat compound',
+    regex: /(?:^|[^\p{L}\p{N}])(?:(?:whole|refined|vital)+(?:wheat)(?:flour|gluten|starch|bran|germ|protein)?|(?:wheat)(?:flour|gluten|starch|bran|germ|protein|semolina)+)(?=[^\p{L}\p{N}]|$)/iu,
+  },
+  {
+    constraint: 'gluten',
+    label: 'Multilingual wheat/gluten compound',
+    regex: /(?:^|[^\p{L}\p{N}])(?:(?:whole|refined|vital)+(?:wheat|barley|rye|gluten)(?:flour|gluten|starch|malt|bran|germ|protein)?|(?:wheat|barley|rye)(?:flour|gluten|starch|malt|bran|germ|protein)+)(?=[^\p{L}\p{N}]|$)/iu,
   },
 ]
 
@@ -540,6 +600,7 @@ export interface NormalizedIngredientSurface {
   raw: string
   normalized: string
   folded: string
+  collapsedFolded: string
   truncatedByLengthLimit: boolean
 }
 
@@ -548,10 +609,13 @@ export function prepareNormalizedSurface(raw: string): NormalizedIngredientSurfa
   const truncatedByLengthLimit = safeRaw.length > MAX_INGREDIENT_SCREEN_CHARS
   const clipped = truncatedByLengthLimit ? safeRaw.slice(0, MAX_INGREDIENT_SCREEN_CHARS) : safeRaw
   const normalized = normalizeIngredientText(clipped)
+  const folded = foldDiacritics(normalized)
+  const collapsedFolded = foldDiacritics(collapseOcrSpacedLetters(normalized))
   return {
     raw: safeRaw,
     normalized,
-    folded: foldDiacritics(normalized),
+    folded,
+    collapsedFolded,
     truncatedByLengthLimit,
   }
 }
@@ -625,7 +689,11 @@ export function matchCompiledAllergenOnSurface(
   ignoreNegationAndContext: boolean = false
 ): boolean {
   if (!surface.normalized) return false
-  if (!matcher.testRegex.test(surface.normalized) && !matcher.foldedTestRegex.test(surface.folded)) {
+  const hitBasic =
+    matcher.testRegex.test(surface.normalized) ||
+    matcher.foldedTestRegex.test(surface.folded) ||
+    (surface.collapsedFolded !== surface.folded && matcher.foldedTestRegex.test(surface.collapsedFolded))
+  if (!hitBasic) {
     return false
   }
   if (ignoreNegationAndContext) return true
@@ -643,29 +711,46 @@ export function matchCompiledAllergenOnSurface(
 
   return (
     tryRegex(surface.normalized, surface.folded, matcher.matchRegex) ||
-    tryRegex(surface.folded, surface.folded, matcher.foldedMatchRegex)
+    tryRegex(surface.folded, surface.folded, matcher.foldedMatchRegex) ||
+    (surface.collapsedFolded !== surface.folded &&
+      tryRegex(surface.collapsedFolded, surface.collapsedFolded, matcher.foldedMatchRegex))
   )
 }
 
-/** Checks curated German/EU compound words on a normalized surface (without double-counting plant milk exceptions). */
+/** Checks curated multilingual/German compound allergen words on normalized & collapsed OCR surfaces. */
 export function matchGermanCompoundOnSurface(
   surface: NormalizedIngredientSurface,
   constraint: Constraint
 ): string | null {
   if (!surface.normalized) return null
-  for (const rule of GERMAN_COMPOUND_RULES) {
+  const haystacks = [
+    surface.normalized,
+    surface.folded,
+    ...(surface.collapsedFolded !== surface.folded ? [surface.collapsedFolded] : []),
+  ]
+  const benignRe = SAFE_COMPOUND_EXCLUSIONS_BY_CONSTRAINT[constraint]
+
+  for (const rule of COMPOUND_ALLERGEN_RULES) {
     if (rule.constraint !== constraint) continue
-    const m = surface.normalized.match(rule.regex) || surface.folded.match(rule.regex)
-    if (!m) continue
-    const hitWord = foldDiacritics(m[0]).trim()
-    // Kokosmilch / Mandelmilch / Hafermilch / Sojamilch never hit dairy milk
-    if (constraint === 'milk' && /^(?:kokosmilch|mandelmilch|hafermilch|sojamilch|reismilch)/.test(hitWord)) {
-      continue
+    for (const hay of haystacks) {
+      const gRe = new RegExp(rule.regex.source, 'giu')
+      for (const m of hay.matchAll(gRe)) {
+        const idx = m.index ?? 0
+        const hitWord = foldDiacritics(m[0]).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').trim()
+        if (!hitWord || hitWord.length < 4) continue
+        if (benignRe && benignRe.test(hitWord)) continue
+        // Avoid triggering on plain generic words that aren't compounded (e.g. bare "free", bare "butter" matched elsewhere with cocoa check)
+        if (hitWord === 'butter' || hitWord === 'free' || hitWord === 'oil' || hitWord === 'powder') continue
+        // Respect explicit negation phrases ("dairyfree", "milk-free", "without milkpowder")
+        const preceding = hay.slice(Math.max(0, idx - 32), idx).toLowerCase()
+        const following = hay.slice(idx + m[0].length, idx + m[0].length + 14).toLowerCase()
+        if (/(?:free\s+from|no\s+added|no|without|does\s+not\s+contain|contains\s+no|sans|ohne|frei\s+von|بدون|خال[ٍي]?\s+من)\s*$/.test(preceding)) {
+          continue
+        }
+        if (/^\s*[- ]?free\b|^\s*frei\b/i.test(following)) continue
+        return hitWord
+      }
     }
-    if (constraint === 'tree_nut' && /^(?:kokosnuss|kokosnusse|kokosnüsse)/.test(hitWord)) {
-      continue
-    }
-    return hitWord
   }
   return null
 }
@@ -980,10 +1065,10 @@ function scanSurfaceForConstraints(
 }
 
 const UNSUPPORTED_LATIN_INTRODUCER_RE =
-  /^\s*(?:mengandung|mengandungi|dapat\s+mengandung|bisa\s+mengandung|mungkin\s+mengandung|tartalmaz|nyomokban|obsahuje|může\s+obsahovat|môže\s+obsahovať|conține|contine|poate\s+conține|sadrži|može\s+sadržavati|vsebuje|sisaldab|satur|sudėtyje|bevat\s+sporen\s+niet_unused)\b/iu
+  /^\s*(?:mengandung|mengandungi|dapat\s+mengandung|bisa\s+mengandung|mungkin\s+mengandung|tartalmaz|nyomokban|összetevők|osszetevok|obsahuje|složení|slozeni|zloženie|zlozenie|může\s+obsahovat|môže\s+obsahovať|conține|contine|poate\s+conține|ingrediente|sadrži|može\s+sadržavati|sastojci|vsebuje|sestavine|sisaldab|satur|sudėtyje|koostisosad|sastāvdaļas)(?:\s*[:\-–—]|\s+)/iu
 
 const UNSUPPORTED_LATIN_BODY_MARKER_RE =
-  /(?:^|[^\p{L}\p{N}])(?:mengandung|mengandungi|dapat\s+mengandung|mungkin\s+mengandung|bisa\s+mengandung|bahan[- ]bahan|kandungan|gula\s+pasir|lemak\s+nabati|garam\s+dapur|inaweza\s+kuwa\s+na|maziwa|viungo|sukari|tartalmaz|nyomokban|összetevők|összetevok|obsahuje|složení|může\s+obsahovat|môže\s+obsahovať|zloženie|poate\s+conține|conține|contine|sadrži|može\s+sadržavati|sastojci|vsebuje|sestavine|thành\s+phần|có\s+thể\s+chứa|dị\s+ứng|kacang\s+tanah|kacang\s+mete|kedelai|bubuk\s+susu|susu\s+bubuk)(?:[^\p{L}\p{N}]|$)/iu
+  /(?:^|[^\p{L}\p{N}])(?:mengandung|mengandungi|dapat\s+mengandung|mungkin\s+mengandung|bisa\s+mengandung|bahan[- ]bahan|kandungan|gula\s+pasir|lemak\s+nabati|garam\s+dapur|inaweza\s+kuwa\s+na|maziwa|viungo|sukari|tartalmaz|nyomokban|összetevők|osszetevok|tejet|tejpor|buza|búza|foldimogyoro|földimogyoró|obsahuje|složení|slozeni|může\s+obsahovat|môže\s+obsahovať|zloženie|zlozenie|mlieko|mleko|arasidy|arašídy|poate\s+conține|poate\s+contine|conține|contine|lapte|lapte\s+praf|zahar|zahăr|unt\s+de\s+cacao|ingrediente|sadrži|može\s+sadržavati|sastojci|mlijeko|bademi|vsebuje|sestavine|thành\s+phần|có\s+thể\s+chứa|dị\s+ứng|kacang\s+tanah|kacang\s+mete|kedelai|bubuk\s+susu|susu\s+bubuk)(?:[^\p{L}\p{N}]|$)/iu
 
 const VERIFIED_DECLARATION_WORDS = new Set([
   'contains', 'contain', 'allergen', 'allergens', 'allergeninfo', 'information', 'info',

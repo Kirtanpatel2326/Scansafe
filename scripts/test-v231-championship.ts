@@ -1,5 +1,5 @@
 /**
- * ScanSafe Guardian AI 2.3.10 — Dubai Championship Mandatory Acceptance Suite (Cases A–Q + Extensions)
+ * ScanSafe Guardian AI 2.3.11 — Dubai Championship Mandatory Acceptance Suite (Cases A–Q + Extensions)
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -70,24 +70,24 @@ const makeLiveProd = (over: Partial<SwapProductInput>): SwapProductInput => ({
 async function main() {
   const root = path.resolve(__dirname, '..')
 
-  // Version 2.3.10 consistency
-  ok('Version 2.3.10 consistent across all manifests & Android/iOS build numbers', () => {
-    assert.equal(APP_VERSION, '2.3.10')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.10')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).version, '2.3.10')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.10')
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8')).version, '2.3.10')
+  // Version 2.3.11 consistency
+  ok('Version 2.3.11 consistent across all manifests & Android/iOS build numbers', () => {
+    assert.equal(APP_VERSION, '2.3.11')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '2.3.11')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).version, '2.3.11')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package.json'), 'utf8')).version, '2.3.11')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/package-lock.json'), 'utf8')).version, '2.3.11')
     const aj = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'))
-    assert.equal(aj.expo.version, '2.3.10')
-    assert.equal(aj.expo.android.versionCode, 2310)
-    assert.equal(aj.expo.ios.buildNumber, '2310')
+    assert.equal(aj.expo.version, '2.3.11')
+    assert.equal(aj.expo.android.versionCode, 2311)
+    assert.equal(aj.expo.ios.buildNumber, '2311')
   })
 
-  await okAsync('/api/version returns 2.3.10 ok', async () => {
+  await okAsync('/api/version returns 2.3.11 ok', async () => {
     const res = await getVersion()
     assert.equal(res.status, 200)
     const body = await res.json()
-    assert.equal(body.version, '2.3.10')
+    assert.equal(body.version, '2.3.11')
     assert.equal(body.status, 'ok')
   })
 
@@ -396,7 +396,7 @@ async function main() {
     assert.equal(res.recommended[0].savingsAmount, 2)
   })
 
-  console.log(`\n✅ ScanSafe 2.3.10 Mandatory Acceptance Suite Passed: ${passed}/${passed} assertions (0 failed).`)
+  console.log(`\n✅ ScanSafe 2.3.11 Mandatory Acceptance Suite Passed: ${passed}/${passed} assertions (0 failed).`)
 }
 
 main().catch((err) => {

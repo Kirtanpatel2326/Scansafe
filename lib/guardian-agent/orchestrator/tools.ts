@@ -363,7 +363,7 @@ async function fetchJsonWithTimeoutAndRetry(
       const res = await fetch(url, {
         signal: ctrl.signal,
         headers: {
-          'User-Agent': 'ScanSafe-Guardian/2.3.10 (audit@scansafe.co.in)',
+          'User-Agent': 'ScanSafe-Guardian/2.3.11 (audit@scansafe.co.in)',
           Accept: 'application/json',
         },
       })
@@ -587,7 +587,7 @@ export async function lookupOpenFoodFactsByBarcode(
         const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(candidateCode)}.json`, {
           signal: controller.signal,
           headers: {
-            'User-Agent': 'ScanSafe-Guardian/2.3.10 (audit@scansafe.co.in)',
+            'User-Agent': 'ScanSafe-Guardian/2.3.11 (audit@scansafe.co.in)',
             Accept: 'application/json',
           },
         })

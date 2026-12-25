@@ -35,7 +35,7 @@ const ApproveRequestSchema = z.object({
 })
 
 /**
- * ScanSafe Guardian AI 2.3.10 — Server-Side Final Approval Safety Gate
+ * ScanSafe Guardian AI 2.3.11 — Server-Side Final Approval Safety Gate
  *
  * Independently revalidates any replacement approval against the canonical
  * deterministic multilingual engine, category relevance, price provenance,
