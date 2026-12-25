@@ -187,6 +187,7 @@ export function SmartSwapPanel({
   const [serverDuplicatesRemoved, setServerDuplicatesRemoved] = useState<number>(0)
   const [serverTotalRaw, setServerTotalRaw] = useState<number>(0)
   const [allowAdjacentFormats, setAllowAdjacentFormats] = useState<boolean>(false)
+  const [onlyReadyPriceLeads, setOnlyReadyPriceLeads] = useState<boolean>(false)
   const [executionStatus, setExecutionStatus] = useState<PublicSearchExecutionStatus | null>(null)
   const [completedSources, setCompletedSources] = useState<string[]>([])
   const [incompleteProviders, setIncompleteProviders] = useState<string[]>([])
@@ -829,6 +830,18 @@ export function SmartSwapPanel({
     })
   })()
 
+  const isReadyToPriceLead = (c: SmartSwapCandidate): boolean =>
+    Boolean(
+      c.evaluation.allergenStatus === 'NO_RESTRICTED_TOKENS_DETECTED' &&
+        c.product.labelComplete &&
+        (c.categoryRelevance?.tier === 'TIER_1_DIRECT' || c.categoryRelevance?.tier === 'TIER_2_RELATED')
+    )
+  const readyToPriceCount = swapResult ? swapResult.researchLeads.filter(isReadyToPriceLead).length : 0
+  const displayedResearchLeads =
+    swapResult && onlyReadyPriceLeads && readyToPriceCount > 0
+      ? swapResult.researchLeads.filter(isReadyToPriceLead)
+      : swapResult?.researchLeads || []
+
   const selectedSwap: SmartSwapCandidate | null = (() => {
     if (!swapResult) return null
     const all = [...swapResult.recommended, ...swapResult.additionalAlternatives]
@@ -924,12 +937,24 @@ export function SmartSwapPanel({
             </p>
           )}
           <div className="flex flex-wrap items-center gap-1.5">
+            {disp.primaryLabel !== 'PRICE_MISSING' && !disp.isForeign && (
+              <span className="text-[10px] text-zinc-400 mr-1">Current: {disp.primaryLabel}</span>
+            )}
             <input
+              autoFocus
               type="number"
               min="0"
               step="0.01"
               value={editingPriceVal}
               onChange={(e) => setEditingPriceVal(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  saveInlinePrice(product.id)
+                } else if (e.key === 'Escape') {
+                  setEditingPriceId(null)
+                }
+              }}
               placeholder={`Local ${currency} price`}
               aria-label={`Confirmed local ${currency} shelf price`}
               className="w-28 rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-white"
@@ -1209,6 +1234,47 @@ export function SmartSwapPanel({
                   {arabic ? 'مسح منتج آخر كبديل' : 'Scan another product as an alternative'}
                 </button>
               )}
+              {!liveBusy && swapResult && swapResult.researchLeads.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="jump-verify-price-btn"
+                  onClick={() => {
+                    if (readyToPriceCount > 0) setOnlyReadyPriceLeads(true)
+                    if (typeof document !== 'undefined') {
+                      document.getElementById('needs-verification-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 px-2.5 py-1 text-[10px] font-extrabold text-emerald-200 cursor-pointer"
+                >
+                  <DollarSign className="w-3 h-3 text-emerald-400" />
+                  {readyToPriceCount > 0
+                    ? arabic
+                      ? `تأكيد السعر (${readyToPriceCount} جاهز بدون حساسية)`
+                      : `Verify & Add ${currency} Price (${readyToPriceCount} allergen-clear)`
+                    : arabic
+                    ? `عرض عناصر التحقق (${swapResult.researchLeads.length})`
+                    : `Review & Add ${currency} Price (${swapResult.researchLeads.length})`}
+                </button>
+              )}
+              {!liveBusy && activeOriginalProduct && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingPriceId(activeOriginalProduct.id)
+                    setEditingPriceVal(activeOriginalProduct.price != null ? String(activeOriginalProduct.price) : '')
+                    setEditingPriceCur(activeOriginalProduct.currency === 'INR' || activeOriginalProduct.currency === 'USD' || activeOriginalProduct.currency === 'GBP' || activeOriginalProduct.currency === 'AED' ? activeOriginalProduct.currency : currency)
+                    if (typeof document !== 'undefined') {
+                      document.getElementById('original-product-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 hover:border-emerald-500/50 bg-zinc-900 px-2.5 py-1 text-[10px] font-bold text-zinc-200 cursor-pointer"
+                >
+                  <DollarSign className="w-3 h-3 text-emerald-400" />
+                  {activeOriginalProduct.price != null
+                    ? arabic ? 'تعديل سعر المنتج الأصلي' : `Edit Original Price (${activeOriginalProduct.currency || currency} ${activeOriginalProduct.price.toFixed(2)})`
+                    : arabic ? 'إضافة سعر المنتج الأصلي' : `Add Original ${currency} Price`}
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -1381,7 +1447,7 @@ export function SmartSwapPanel({
       {swapResult && activeOriginalProduct && (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-red-500/35 bg-red-950/15 p-5 space-y-2.5">
+            <div id="original-product-card" className="rounded-2xl border border-red-500/35 bg-red-950/15 p-5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] font-black uppercase tracking-wider text-red-300">
                   {mode === 'LIVE_PRODUCT'
@@ -1652,16 +1718,31 @@ export function SmartSwapPanel({
 
             <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 space-y-3">
               {swapResult.researchLeads.length > 0 && (
-                <div className="space-y-2">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    Needs Verification ({swapResult.researchLeads.length})
-                  </h3>
-                  {swapResult.researchLeads.slice(0, 25).map((c) => {
-                    const isAllergenClear =
-                      c.evaluation.allergenStatus === 'NO_RESTRICTED_TOKENS_DETECTED' &&
-                      c.product.labelComplete &&
-                      (c.categoryRelevance?.tier === 'TIER_1_DIRECT' || c.categoryRelevance?.tier === 'TIER_2_RELATED')
+                <div id="needs-verification-panel" className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      Needs Verification ({displayedResearchLeads.length}{onlyReadyPriceLeads && readyToPriceCount > 0 ? ` of ${swapResult.researchLeads.length}` : ''})
+                    </h3>
+                    {readyToPriceCount > 0 && (
+                      <button
+                        type="button"
+                        data-testid="toggle-ready-price-leads-btn"
+                        onClick={() => setOnlyReadyPriceLeads((v) => !v)}
+                        className={`rounded-lg border px-2 py-0.5 text-[10px] font-extrabold cursor-pointer ${
+                          onlyReadyPriceLeads
+                            ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
+                            : 'border-zinc-700 bg-black text-zinc-300 hover:border-emerald-500/45'
+                        }`}
+                      >
+                        {onlyReadyPriceLeads
+                          ? arabic ? `عرض الكل (${swapResult.researchLeads.length})` : `Show All (${swapResult.researchLeads.length})`
+                          : arabic ? `جاهز لإضافة السعر فقط (${readyToPriceCount})` : `Ready to Add Price Only (${readyToPriceCount})`}
+                      </button>
+                    )}
+                  </div>
+                  {displayedResearchLeads.slice(0, 25).map((c) => {
+                    const isAllergenClear = isReadyToPriceLead(c)
                     return (
                     <div key={c.product.id} className={`rounded-xl border p-2.5 text-xs space-y-1 ${isAllergenClear ? 'border-emerald-500/40 bg-emerald-950/15' : 'border-amber-500/30 bg-amber-950/15'}`}>
                       <div className="flex justify-between gap-2">
