@@ -218,6 +218,7 @@ export function SmartSwapPanel({
   >({})
   const [editingPriceId, setEditingPriceId] = useState<string | null>(null)
   const [editingPriceVal, setEditingPriceVal] = useState('')
+  const [editingPriceStore, setEditingPriceStore] = useState('')
   const [editingPriceCur, setEditingPriceCur] = useState<Currency>(currency)
 
   // Approval, rejection & idempotency state
@@ -905,18 +906,22 @@ export function SmartSwapPanel({
   const saveInlinePrice = (productId: string) => {
     const num = Number(editingPriceVal.trim())
     if (!Number.isFinite(num) || num < 0 || editingPriceVal.trim() === '') return
+    const cleanStore = editingPriceStore.trim().slice(0, 48)
     invalidate()
     setPriceOverrides((prev) => ({
       ...prev,
       [productId]: {
         amount: Number(num.toFixed(2)),
         currency: editingPriceCur,
-        source: `User-confirmed shelf price (Smart Swap ${APP_VERSION})`,
+        source: cleanStore
+          ? `User-confirmed shelf price at ${cleanStore} (Smart Swap ${APP_VERSION})`
+          : `User-confirmed shelf price (Smart Swap ${APP_VERSION})`,
         observedAt: new Date().toISOString(),
       },
     }))
     setEditingPriceId(null)
     setEditingPriceVal('')
+    setEditingPriceStore('')
   }
 
   const renderPriceVerifyBox = (product: SwapProductInput, currentStatus: PriceEvidenceStatus) => {
@@ -970,6 +975,24 @@ export function SmartSwapPanel({
               <option value="GBP">GBP</option>
               <option value="INR">INR</option>
             </select>
+            <input
+              type="text"
+              maxLength={48}
+              value={editingPriceStore}
+              onChange={(e) => setEditingPriceStore(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  saveInlinePrice(product.id)
+                } else if (e.key === 'Escape') {
+                  setEditingPriceId(null)
+                  setEditingPriceStore('')
+                }
+              }}
+              placeholder={arabic ? 'المتجر (اختياري)' : 'Store (e.g. Carrefour)'}
+              aria-label="Store name for confirmed shelf price"
+              className="w-36 rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-white placeholder:text-zinc-500"
+            />
             <button
               type="button"
               onClick={() => saveInlinePrice(product.id)}
@@ -979,7 +1002,10 @@ export function SmartSwapPanel({
             </button>
             <button
               type="button"
-              onClick={() => setEditingPriceId(null)}
+              onClick={() => {
+                setEditingPriceId(null)
+                setEditingPriceStore('')
+              }}
               className="rounded border border-zinc-700 text-zinc-400 px-2 py-1 text-[10px] cursor-pointer"
             >
               Cancel
@@ -1002,6 +1028,7 @@ export function SmartSwapPanel({
             typeof product.priceEvidence.amount === 'number'
           setEditingPriceVal(hasConfirmedLocal ? String(product.priceEvidence!.amount) : '')
           setEditingPriceCur(currency)
+          setEditingPriceStore('')
         }}
         className="mt-1.5 inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 cursor-pointer"
       >

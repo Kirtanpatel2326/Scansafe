@@ -6,8 +6,19 @@ import { supabase } from '@/lib/supabase'
 
 export default function VercelAnalytics() {
   const [isAdmin, setIsAdmin] = useState(false)
+  const [isVercelHost, setIsVercelHost] = useState(false)
 
   useEffect(() => {
+    const host = typeof window !== 'undefined' ? window.location.hostname : ''
+    setIsVercelHost(
+      Boolean(
+        process.env.NEXT_PUBLIC_VERCEL_ENV ||
+          host.endsWith('.vercel.app') ||
+          host === 'scansafe.co.in' ||
+          host.endsWith('.scansafe.co.in')
+      )
+    )
+
     // Check initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       const email = session?.user?.email?.toLowerCase()
@@ -30,6 +41,8 @@ export default function VercelAnalytics() {
       subscription.unsubscribe()
     }
   }, [])
+
+  if (!isVercelHost) return null
 
   return (
     <Analytics

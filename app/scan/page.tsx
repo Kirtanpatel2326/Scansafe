@@ -378,6 +378,33 @@ export default function ScanPage() {
     }
   }
 
+  const [loadingGuestSample, setLoadingGuestSample] = useState(false)
+
+  const handleGuestSampleScan = async (sampleName: string = 'Lotte Choco Pie') => {
+    setLoadingGuestSample(true)
+    setErrorMsg(null)
+    try {
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          isSample: true,
+          productName: sampleName,
+          preferences: selectedAllergies,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data?.analysis) {
+        throw new Error(data?.message || data?.error || 'Could not load sample analysis.')
+      }
+      await handleScanComplete(data.analysis, data.scanId || 'sample_demo_id')
+    } catch (err: any) {
+      handleScanError(err?.message || 'Could not load sample analysis.')
+    } finally {
+      setLoadingGuestSample(false)
+    }
+  }
+
   const resetScanner = () => {
     setScanResult(null)
     setScanId('')
@@ -841,7 +868,7 @@ export default function ScanPage() {
                 )}
               </AnimatePresence>
 
-              {!user ? (
+              {!user && !scanResult ? (
                 <motion.div
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -853,7 +880,7 @@ export default function ScanPage() {
                     </div>
                     <h3 className="text-2xl font-black tracking-tight text-white mb-2">Scan Food Ingredients</h3>
                     <p className="text-zinc-400 text-sm max-w-md mx-auto mb-7 leading-relaxed">
-                      Sign in or create a free account to scan packaged food labels and detect hidden toxins, allergens, and harmful additives.
+                      Sign in or create a free account to scan packaged food labels and detect hidden toxins, allergens, and harmful additives—or try an instant zero-credit sample first.
                     </p>
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                       <Link
@@ -862,6 +889,24 @@ export default function ScanPage() {
                       >
                         Sign In to Scan
                       </Link>
+                      <button
+                        type="button"
+                        disabled={loadingGuestSample}
+                        onClick={() => handleGuestSampleScan('Lotte Choco Pie')}
+                        className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 disabled:opacity-60 px-6 py-3 text-sm font-bold text-emerald-300 transition cursor-pointer"
+                      >
+                        {loadingGuestSample ? (
+                          <>
+                            <RefreshCw className="w-4 h-4 animate-spin" />
+                            Loading Sample...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-4 h-4" />
+                            Try Sample Scan (0 Credits)
+                          </>
+                        )}
+                      </button>
                     </div>
                   </div>
                 </motion.div>
